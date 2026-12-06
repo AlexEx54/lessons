@@ -30,6 +30,26 @@
     return normalized;
   }
 
+  // An edited field gets <br> (Chrome) or <div> lines (Safari, Firefox) on Enter and paste,
+  // and textContent drops both, so line breaks are read from the markup.
+  function editableText(element) {
+    let text = '';
+    function read(node) {
+      if (node.nodeType === 3) {
+        text += node.textContent;
+        return;
+      }
+      if (node.tagName === 'BR') {
+        text += '\n';
+        return;
+      }
+      if ((node.tagName === 'DIV' || node.tagName === 'P') && text && !text.endsWith('\n')) text += '\n';
+      Array.from(node.childNodes).forEach(read);
+    }
+    Array.from(element.childNodes).forEach(read);
+    return text;
+  }
+
   function normalizeAudioPlayerPresentation(data) {
     if (!data || data.type !== 'audioPlayer' || !KEBAB_CASE.test(String(data.id || ''))) {
       throw new Error('AudioPlayer requires type "audioPlayer" and a kebab-case id.');
@@ -255,7 +275,7 @@
     function snapshot() {
       return JSON.stringify({
         title: normalizeTitle(title.textContent || ''),
-        script: normalizeScript(scriptText ? scriptText.textContent : current.script),
+        script: normalizeScript(scriptText ? editableText(scriptText) : current.script),
       });
     }
 
@@ -393,7 +413,7 @@
       try {
         const clipboard = root.navigator && root.navigator.clipboard;
         if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Clipboard unavailable');
-        await clipboard.writeText(editing && scriptText ? scriptText.textContent : current.script);
+        await clipboard.writeText(editing && scriptText ? editableText(scriptText) : current.script);
         button.classList.add('audio-player__copy--done');
         notify('Текст для озвучки скопирован.');
         root.setTimeout(() => button.classList.remove('audio-player__copy--done'), 900);
@@ -406,7 +426,7 @@
       if (!file || audioBusy || typeof settings.onUpload !== 'function') return;
       const editorDraft = editing ? {
         title: title.textContent,
-        script: scriptText ? scriptText.textContent : current.script,
+        script: scriptText ? editableText(scriptText) : current.script,
       } : null;
       audioBusy = true;
       section.classList.add('audio-player--busy');
@@ -434,7 +454,7 @@
       }
       const editorDraft = editing ? {
         title: title.textContent,
-        script: scriptText ? scriptText.textContent : current.script,
+        script: scriptText ? editableText(scriptText) : current.script,
       } : null;
       audioBusy = true;
       section.classList.add('audio-player--busy');
@@ -631,7 +651,7 @@
       try {
         changes = {
           title: normalizeTitle(title.textContent || ''),
-          script: normalizeScript(scriptText ? scriptText.textContent : ''),
+          script: normalizeScript(scriptText ? editableText(scriptText) : ''),
         };
         normalizeAudioPlayer({ ...current, ...changes });
       } catch (_error) {

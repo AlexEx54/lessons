@@ -30,7 +30,6 @@ function createFakeDocument() {
       listeners: {},
       style: { setProperty() {} },
       _className: '',
-      _text: '',
       hidden: false,
       disabled: false,
       type: '',
@@ -77,12 +76,10 @@ function createFakeDocument() {
       click() { (this.listeners.click || []).forEach(handler => handler()); },
       focus() {},
       get textContent() {
-        if (this.childNodes.length === 0) return this._text;
         return this.childNodes.map(node => node.textContent || '').join('');
       },
       set textContent(value) {
-        this.childNodes = [];
-        this._text = String(value);
+        this.childNodes = value === '' ? [] : [textNode(value)];
       },
     };
     return el;
@@ -223,6 +220,28 @@ test('audioPlayer always shows the full script and makes it editable with the ti
   });
   assert.equal(byClass(editor, 'audio-player__script-text')[0].contentEditable, 'false');
   assert.equal(dirtyStates.at(-1), false);
+});
+
+test('audioPlayer saves line breaks the browser adds as <br> and <div> while editing', async () => {
+  const doc = createFakeDocument();
+  let savedChanges;
+  const editor = renderAudioPlayer(player({ script: 'Alex: Hi, Mia!\nMia: Yes!' }), {
+    onSave(changes) { savedChanges = changes; },
+  }, doc);
+  byClass(editor, 'audio-player__edit')[0].click();
+  const editableScript = byClass(editor, 'audio-player__script-text')[0];
+  const emptyLine = doc.createElement('div');
+  emptyLine.append(doc.createElement('br'));
+  const pastedLine = doc.createElement('div');
+  pastedLine.append('Mia: See you!');
+  editableScript.replaceChildren(
+    'Alex: Hi, Mia!', doc.createElement('br'), 'Alex: Ready?\nMia: Yes!',
+    emptyLine, pastedLine,
+  );
+
+  byClass(editor, 'audio-player__edit')[0].click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(savedChanges.script, 'Alex: Hi, Mia!\nAlex: Ready?\nMia: Yes!\n\nMia: See you!');
 });
 
 test('audioPlayer keeps unsaved transcript edits during upload and Escape restores saved text', async () => {
