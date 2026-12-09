@@ -21,6 +21,7 @@ const {
   updateSpeakingSupport,
   updateThreeTwoOne,
   updateSelfAssessment,
+  updateEmbeddedActivity,
   updateIllustratedTextPanel,
   updateIllustratedTextPanelImage,
   updateMiniSituation,
@@ -1109,6 +1110,37 @@ test('self-assessment updates the title but keeps the scale in the UI', () => {
   assert.throws(() => updateSelfAssessment({
     id: ready.id, ownerAdminId: owner.id, componentId: 'missing-scale', title: 'How do you feel?',
   }, database), /не найден/);
+  database.close();
+});
+
+test('embedded activity replaces its fields and clears the ones sent as null', () => {
+  const database = openDatabase(':memory:');
+  const owner = admin(database, 'embedded-activity-owner');
+  const pending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Games', template: 'template-1' }, database);
+  const ready = completeLessonDraft(pending.id, owner.id, {
+    stages: [{ content: [{
+      type: 'embeddedActivity',
+      id: 'warm-up-game',
+      title: 'Play the game',
+      instruction: 'Play together.',
+      src: 'https://wordwall.net/embed/old',
+      aspectRatio: 1.5,
+    }] }],
+  }, database);
+  const save = changes => updateEmbeddedActivity({
+    id: ready.id, ownerAdminId: owner.id, componentId: 'warm-up-game',
+    title: 'Play the game', instruction: null, src: null, aspectRatio: null, ...changes,
+  }, database).content.stages[0].content[0];
+
+  assert.deepEqual(save({ title: ' Quiz ', src: 'https://wordwall.net/embed/new', aspectRatio: 1.3157 }), {
+    type: 'embeddedActivity', id: 'warm-up-game', title: 'Quiz', src: 'https://wordwall.net/embed/new', aspectRatio: 1.316,
+  });
+  assert.deepEqual(save({}), { type: 'embeddedActivity', id: 'warm-up-game', title: 'Play the game' });
+  assert.throws(() => save({ src: 'http://wordwall.net/embed/new' }), error => error.statusCode === 400);
+  assert.throws(() => save({ title: ' ' }), error => error.statusCode === 400);
+  assert.throws(() => updateEmbeddedActivity({
+    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-game', title: 'Quiz',
+  }, database), error => error.statusCode === 404);
   database.close();
 });
 

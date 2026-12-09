@@ -78,6 +78,7 @@ const {
   updateSpeakingSupport,
   updateThreeTwoOne,
   updateSelfAssessment,
+  updateEmbeddedActivity,
   updateHomeworkWriting,
   updateFillInBlanks,
   updateDragWordsInText,
@@ -1025,6 +1026,18 @@ function getAudioPlayerRouteParams(pathname) {
       draftId: decodeURIComponent(match[1]).trim(),
       componentId: decodeURIComponent(match[2]).trim(),
     };
+  } catch (_error) {
+    return null;
+  }
+}
+
+function getEmbeddedActivityRouteParams(pathname) {
+  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/embedded-activity\/([^/]+)$/);
+  if (!match) return null;
+  try {
+    const values = match.slice(1).map(value => decodeURIComponent(value).trim());
+    if (values.some(value => !value)) return null;
+    return { draftId: values[0], componentId: values[1] };
   } catch (_error) {
     return null;
   }
@@ -2668,6 +2681,7 @@ async function handleRequest(req, res) {
     const speakingSupportRoute = getSpeakingSupportRouteParams(pathname);
     const threeTwoOneRoute = getThreeTwoOneRouteParams(pathname);
     const selfAssessmentRoute = getSelfAssessmentRouteParams(pathname);
+    const embeddedActivityRoute = getEmbeddedActivityRouteParams(pathname);
     const homeworkWritingRoute = getHomeworkWritingRouteParams(pathname);
     const textPanelRoute = getTextPanelRouteParams(pathname);
     const illustratedTextPanelRoute = getIllustratedTextPanelRouteParams(pathname);
@@ -2699,6 +2713,7 @@ async function handleRequest(req, res) {
       && (!speakingSupportRoute || !speakingSupportRoute.draftId || !speakingSupportRoute.componentId)
       && (!threeTwoOneRoute || !threeTwoOneRoute.draftId || !threeTwoOneRoute.componentId)
       && (!selfAssessmentRoute || !selfAssessmentRoute.draftId || !selfAssessmentRoute.componentId)
+      && !embeddedActivityRoute
       && (!homeworkWritingRoute || !homeworkWritingRoute.draftId || !homeworkWritingRoute.componentId)
       && (!textPanelRoute || !textPanelRoute.draftId || !textPanelRoute.panelId)
       && (!illustratedTextPanelRoute || !illustratedTextPanelRoute.draftId || !illustratedTextPanelRoute.panelId)
@@ -2916,6 +2931,16 @@ async function handleRequest(req, res) {
           ownerAdminId: user.id,
           componentId: selfAssessmentRoute.componentId,
           title: body.title,
+        }, database);
+      } else if (embeddedActivityRoute) {
+        draft = updateEmbeddedActivity({
+          id: embeddedActivityRoute.draftId,
+          ownerAdminId: user.id,
+          componentId: embeddedActivityRoute.componentId,
+          title: body.title,
+          instruction: body.instruction,
+          src: body.src,
+          aspectRatio: body.aspectRatio,
         }, database);
       } else if (homeworkWritingRoute) {
         draft = updateHomeworkWriting({

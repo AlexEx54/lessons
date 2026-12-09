@@ -35,6 +35,7 @@
     }],
     ['personalizedQuestions', staticContent],
     ['threeTwoOne', staticContent],
+    ['embeddedActivity', staticContent],
     ['selfAssessment', {
       clearState({ component, state }) { delete state.selfAssessments?.[component.id]; },
       studentContent: component => component,

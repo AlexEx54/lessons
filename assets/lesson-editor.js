@@ -276,6 +276,14 @@
       },
       onError: showToast,
     }),
+    embeddedActivity: () => ({
+      onSave: state.draftStatus === 'review' ? saveEmbeddedActivity : undefined,
+      onDirtyChange: (dirty, componentId) => {
+        if (dirty) state.dirtyComponents.add(componentId);
+        else state.dirtyComponents.delete(componentId);
+      },
+      onError: showToast,
+    }),
     homeworkWriting: () => ({
       onSave: state.draftStatus === 'review' ? saveHomeworkWriting : undefined,
       onDirtyChange: (dirty, componentId) => {
@@ -1509,6 +1517,27 @@
       showToast(error.message || 'Не удалось сохранить Self-assessment.');
       throw error;
     }
+  }
+
+  // The block reports a failed save itself, through onError.
+  async function saveEmbeddedActivity(changes, componentId) {
+    const response = await fetch(
+      `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/embedded-activity/${encodeURIComponent(componentId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changes),
+      },
+    );
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить упражнение.');
+    if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
+    state.lesson = payload.draft.content;
+    state.draftStatus = payload.draft.status;
+    const saved = findComponent(state.lesson, 'embeddedActivity', componentId);
+    if (!saved) throw new Error('Сохранённое упражнение не найдено в черновике.');
+    showToast('Упражнение сохранено.');
+    return saved;
   }
 
   async function saveHomeworkWriting(changes, componentId) {

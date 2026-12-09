@@ -22,6 +22,7 @@
     speakingSupport: ['SpeakingSupportComponent', 'renderSpeakingSupport'],
     threeTwoOne: ['ThreeTwoOneComponent', 'renderThreeTwoOne'],
     selfAssessment: ['SelfAssessmentComponent', 'renderSelfAssessment'],
+    embeddedActivity: ['EmbeddedActivityComponent', 'renderEmbeddedActivity'],
     homeworkWriting: ['HomeworkWritingComponent', 'renderHomeworkWriting'],
     textPanel: ['TextPanelComponent', 'renderTextPanel'],
     illustratedTextPanel: ['IllustratedTextPanelComponent', 'renderIllustratedTextPanel'],

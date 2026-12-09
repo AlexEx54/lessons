@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const { createDocument } = require('./helpers/lesson-dom.js');
 const {
@@ -179,4 +181,17 @@ test('cancel restores the saved view without saving', () => {
   assert.equal(node.querySelector('h3').textContent, 'Play the game');
   assert.equal(node.querySelector('textarea'), null);
   assert.equal(dirty.at(-1), false);
+});
+
+test('component is wired into the lesson page, its view and the class rules', () => {
+  const root = path.join(__dirname, '..');
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const { studentComponent } = require('../assets/class-rules.js');
+  const component = { type: 'embeddedActivity', id: 'warm-up-game', title: 'Play', src: 'https://wordwall.net/embed/x' };
+  assert.equal(studentComponent(component, {}), component);
+  assert.match(read('assets/lesson-view.js'), /embeddedActivity: \['EmbeddedActivityComponent', 'renderEmbeddedActivity'\]/);
+  assert.match(read('assets/lesson-editor.js'), /onSave: state\.draftStatus === 'review' \? saveEmbeddedActivity/);
+  const page = read('lesson-editor.html');
+  assert.match(page, /<script src="\/assets\/components\/embedded-activity\.js" defer><\/script>/);
+  assert.match(page, /<link rel="stylesheet" href="\/assets\/components\/embedded-activity\.css" \/>/);
 });
