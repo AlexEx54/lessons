@@ -12,6 +12,10 @@ const {
   sourceHint,
   renderEmbeddedActivity,
 } = require('../assets/components/embedded-activity.js');
+const Edits = require('../assets/lesson-template-edits.js');
+const { STATIC_BLOCKS } = require('../assets/lesson-template-statics.js');
+const { createControlCatalog } = require('../lib/lesson-templates/control-catalog.js');
+const { validateTemplate } = require('../lib/lesson-templates/validate-template.js');
 
 const WORDWALL_EMBED = '<iframe style="max-width:100%" src="https://wordwall.net/embed/0f1e2d3c?themeId=1&amp;templateId=5&amp;fontStackId=0" width="500" height="380" frameborder="0" allowfullscreen></iframe>';
 
@@ -183,7 +187,7 @@ test('cancel restores the saved view without saving', () => {
   assert.equal(dirty.at(-1), false);
 });
 
-test('component is wired into the lesson page, its view and the class rules', () => {
+test('component is wired into the lesson and template pages, its view and the class rules', () => {
   const root = path.join(__dirname, '..');
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   const { studentComponent } = require('../assets/class-rules.js');
@@ -191,7 +195,31 @@ test('component is wired into the lesson page, its view and the class rules', ()
   assert.equal(studentComponent(component, {}), component);
   assert.match(read('assets/lesson-view.js'), /embeddedActivity: \['EmbeddedActivityComponent', 'renderEmbeddedActivity'\]/);
   assert.match(read('assets/lesson-editor.js'), /onSave: state\.draftStatus === 'review' \? saveEmbeddedActivity/);
-  const page = read('lesson-editor.html');
-  assert.match(page, /<script src="\/assets\/components\/embedded-activity\.js" defer><\/script>/);
-  assert.match(page, /<link rel="stylesheet" href="\/assets\/components\/embedded-activity\.css" \/>/);
+  for (const page of ['lesson-editor.html', 'lesson-template-editor.html'].map(read)) {
+    assert.match(page, /<script src="\/assets\/components\/embedded-activity\.js" defer><\/script>/);
+    assert.match(page, /<link rel="stylesheet" href="\/assets\/components\/embedded-activity\.css" \/>/);
+  }
+});
+
+test('a template holds the block as a static one, with or without its link', () => {
+  const block = { id: 'practice-game', kind: 'static', component: { ...STATIC_BLOCKS.embeddedActivity.sample } };
+  const template = {
+    schemaVersion: 'lesson-template-v1',
+    id: 'embed',
+    title: 'Embed',
+    inputs: { topic: { label: 'Тема' } },
+    stages: [{ id: 'practice', title: 'Practice', blocks: [block] }],
+  };
+  const errors = () => validateTemplate(template, createControlCatalog([])).errors.map(error => error.message);
+  assert.deepEqual(errors(), []);
+
+  // The template editor saves what the block's editor sends: null clears a field.
+  Edits.applyStaticChanges(block, { title: 'Play', instruction: null, src: 'https://wordwall.net/embed/x', aspectRatio: 1.5 });
+  assert.deepEqual(block.component, { type: 'embeddedActivity', title: 'Play', src: 'https://wordwall.net/embed/x', aspectRatio: 1.5 });
+  assert.deepEqual(errors(), []);
+  assert.throws(() => Edits.applyStaticChanges(block, { src: 'http://wordwall.net/embed/x' }), /https URL/);
+  assert.equal(block.component.src, 'https://wordwall.net/embed/x');
+
+  block.component.src = 'javascript:alert(1)';
+  assert.match(errors().join('\n'), /Блок practice-game: содержимое не подходит компоненту: EmbeddedActivity src must be an https URL/);
 });

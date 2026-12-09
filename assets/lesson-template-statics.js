@@ -18,6 +18,7 @@
     howToPlay: ['HowToPlayComponent', 'normalizeHowToPlay', './components/how-to-play.js'],
     selfAssessment: ['SelfAssessmentComponent', 'normalizeSelfAssessment', './components/self-assessment.js'],
     homeworkWriting: ['HomeworkWritingComponent', 'normalizeHomeworkWriting', './components/homework-writing.js'],
+    embeddedActivity: ['EmbeddedActivityComponent', 'normalizeEmbeddedActivity', './components/embedded-activity.js'],
   };
 
   const isStaticType = type => Object.hasOwn(STATIC_COMPONENTS, type);
@@ -142,6 +143,12 @@
           rule: 'Write a short audio script on the topic of the lesson. Write every spoken turn on a separate line in the plain-text format Speaker: words.',
         },
       },
+    },
+    embeddedActivity: {
+      label: 'Упражнение с сайта',
+      group: 'external',
+      description: 'Упражнение с Wordwall или другого сайта. Ссылку добавляют в уроке или в шаблоне.',
+      sample: { type: 'embeddedActivity', title: 'Play the game' },
     },
   });
 

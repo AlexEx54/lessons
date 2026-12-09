@@ -124,13 +124,13 @@ test('controls are described for the editor with labelled parameters and chrome'
 
 test('every block of the catalog has a group and a description; static ones come with a sample', () => {
   const { controls, statics, groups } = describeControls();
-  assert.equal(controls.length + statics.length, 38);
+  assert.equal(controls.length + statics.length, 39);
   for (const block of [...controls, ...statics]) {
     assert.ok(groups.some(group => group.key === block.group), `${block.type}: группа ${block.group}`);
     assert.ok(block.description.trim().length > 0, block.type);
     assert.ok(block.description.length <= 90, `${block.type}: описание длиннее одной строки`);
   }
-  assert.deepEqual(groups.map(group => group.label), ['Заметки и карточки', 'Лексика', 'Грамматика', 'Чтение и аудирование', 'Говорение']);
+  assert.deepEqual(groups.map(group => group.label), ['Заметки и карточки', 'Лексика', 'Грамматика', 'Чтение и аудирование', 'Говорение', 'С других сайтов']);
   for (const { key } of groups) assert.ok([...controls, ...statics].some(block => block.group === key), key);
   assert.deepEqual(statics.map(block => block.type).sort(), Object.keys(Statics.STATIC_BLOCKS).sort());
   for (const { type, sample } of statics) {
