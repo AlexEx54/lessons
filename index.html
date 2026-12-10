@@ -12,14 +12,6 @@
 <body>
   <main class="landing">
     <section class="hero" aria-labelledby="hero-title">
-      <!-- A silent loop of real lessons behind the hero; landing.js starts it unless the visitor prefers reduced motion. -->
-      <div class="hero__media" aria-hidden="true">
-        <video class="hero__video" muted loop playsinline disablepictureinpicture preload="none">
-          <source src="/assets/video/landing/promo-mobile.mp4" type="video/mp4" media="(max-width: 860px)" />
-          <source src="/assets/video/landing/promo-desktop.mp4" type="video/mp4" />
-        </video>
-      </div>
-
       <header class="landing-header">
         <a class="landing-brand" href="/" aria-label="EasyClass — главная">
           <img src="/assets/images/easyclass-mark-cropped.png" alt="" width="43" height="35" />
@@ -50,6 +42,24 @@
             <span>Попробовать бесплатно</span>
             <span aria-hidden="true">→</span>
           </button>
+        </div>
+
+        <!-- A silent loop of real lessons framed as a product preview; landing.js loads the matching viewport clip unless reduced motion is set. -->
+        <div class="hero__stage" aria-hidden="true">
+          <div class="hero__window">
+            <div class="hero__screen">
+              <video
+                class="hero__video"
+                data-src-desktop="/assets/video/landing/promo-desktop.mp4"
+                data-src-mobile="/assets/video/landing/promo-mobile.mp4"
+                muted
+                loop
+                playsinline
+                disablepictureinpicture
+                preload="none"
+              ></video>
+            </div>
+          </div>
         </div>
 
         <img class="scribble scribble--bottom-left" src="/assets/images/landing/lime-scribble.webp" alt="" width="170" height="255" aria-hidden="true" />

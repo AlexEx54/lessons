@@ -487,12 +487,26 @@
 
   renderShowcase();
 
-  // The hero video is decoration: it loads only when motion is welcome, otherwise its poster stays in place.
+  // The hero video matches desktop (16:10) and mobile (4:5) viewports and loads only when motion is welcome.
   const heroVideo = document.querySelector('.hero__video');
-  if (heroVideo && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    heroVideo.addEventListener('playing', () => heroVideo.classList.add('hero__video--playing'), { once: true });
-    heroVideo.autoplay = true;
-    heroVideo.load();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (heroVideo && !reducedMotion.matches) {
+    const mobileHeroQuery = window.matchMedia('(max-width: 860px)');
+    let activeHeroSrc = '';
+    const syncHeroVideo = () => {
+      const nextSrc = mobileHeroQuery.matches ? heroVideo.dataset.srcMobile : heroVideo.dataset.srcDesktop;
+      if (!nextSrc || nextSrc === activeHeroSrc) return;
+      activeHeroSrc = nextSrc;
+      heroVideo.classList.remove('hero__video--playing');
+      heroVideo.muted = true;
+      heroVideo.autoplay = true;
+      heroVideo.src = nextSrc;
+      heroVideo.load();
+      heroVideo.play().catch(() => {});
+    };
+    heroVideo.addEventListener('playing', () => heroVideo.classList.add('hero__video--playing'));
+    syncHeroVideo();
+    mobileHeroQuery.addEventListener('change', syncHeroVideo);
   }
 
   // The server sends guests here from closed pages such as the library.
