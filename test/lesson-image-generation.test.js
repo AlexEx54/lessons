@@ -68,7 +68,16 @@ test('image slot traversal finds all nested prompts and only returns empty slots
   assert.equal(pendingImageSlots(synthetic).length, 22);
 });
 
-test('Draw Things config keeps output at one 512x512 image while allowing model overrides', () => {
+test('Draw Things config defaults to Krea 2 Turbo and keeps output at one 512x512 image while allowing model overrides', () => {
+  const defaults = configuredGenerationConfig({});
+  assert.equal(defaults.width, 512);
+  assert.equal(defaults.height, 512);
+  assert.equal(defaults.model, 'krea_2_turbo_i6x.ckpt');
+  assert.equal(defaults.steps, 8);
+  assert.equal(defaults.guidanceScale, 1);
+  assert.equal(defaults.resolutionDependentShift, true);
+  assert.deepEqual(defaults.loras, []);
+
   const config = configuredGenerationConfig({
     DRAWTHINGS_CONFIG_JSON: JSON.stringify({ width: 1024, height: 768, steps: 7 }),
     DRAWTHINGS_MODEL: 'custom-model.ckpt',

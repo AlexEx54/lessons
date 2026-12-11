@@ -48,7 +48,7 @@ Set these environment variables in the production `.env` on the VPS:
 - `OPENROUTER_SITE_URL` and `OPENROUTER_APP_NAME`: optional attribution headers sent to OpenRouter.
 - `DRAWTHINGS_GRPC_ADDRESS`: Draw Things gRPC endpoint; production tunnel default is `127.0.0.1:17859`.
 - `DRAWTHINGS_CONNECT_TIMEOUT_MS`: fast availability-check deadline; defaults to 2000 ms.
-- `DRAWTHINGS_MODEL`, `DRAWTHINGS_LORA`, and `DRAWTHINGS_LORA_WEIGHT`: exact installed Qwen Image 2512/Lightning filenames and weight.
+- `DRAWTHINGS_MODEL`, `DRAWTHINGS_LORA`, and `DRAWTHINGS_LORA_WEIGHT`: optional exact Draw Things model/LoRA filenames and weight (defaults to Krea 2 Turbo `krea_2_turbo_i6x.ckpt`, 8 steps, CFG 1, no LoRA).
 - `DRAWTHINGS_CONFIG_JSON`: optional generation-config overrides. Output size and batch size are always forced to one `512×512` PNG.
 - `DRAWTHINGS_NEGATIVE_PROMPT`: optional negative prompt override.
 - `WEBRTC_STUN_URLS`: comma-separated STUN URLs; defaults to Google's public STUN endpoint.
