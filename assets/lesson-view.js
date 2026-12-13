@@ -32,6 +32,7 @@
     multipleChoice: ['MultipleChoiceComponent', 'renderMultipleChoice'],
     checkboxChoice: ['CheckboxChoiceComponent', 'renderCheckboxChoice'],
     storyCards: ['StoryCardsComponent', 'renderStoryCards'],
+    messageThread: ['MessageThreadComponent', 'renderMessageThread'],
     textReading: ['TextReadingComponent', 'renderTextReading'],
     audioPlayer: ['AudioPlayerComponent', 'renderAudioPlayer'],
     videoPlayer: ['VideoPlayerComponent', 'renderVideoPlayer'],

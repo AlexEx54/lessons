@@ -1,0 +1,47 @@
+.message-thread { container: message-thread / inline-size; min-width: 0; padding: clamp(14px, 3vw, 22px); border: 1px solid #e6e3f1; border-radius: 14px; color: #24233c; background: #fff; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.message-thread [hidden] { display: none !important; }
+.message-thread__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.message-thread__title { margin: 0; font-size: 18px; line-height: 1.4; }
+
+/* The first person is the reader's side of the chat, on the right; each person keeps one colour. */
+.message-thread__messages { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 12px; background: #f7f7fb; }
+.message-thread__message { --tint: #12695f; box-sizing: border-box; min-width: min(150px, 100%); max-width: 85%; padding: 9px 13px; border: 1px solid #e5e3ef; border-radius: 15px 15px 15px 4px; background: #fff; }
+.message-thread__message[data-speaker="0"] { --tint: #5630cc; align-self: flex-end; border-color: #dfd6ff; border-radius: 15px 15px 4px 15px; background: #ebe6ff; }
+.message-thread__message[data-speaker="2"] { --tint: #a44613; }
+.message-thread__message[data-speaker="3"] { --tint: #a13564; }
+.message-thread__by { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--tint); font-size: 13px; }
+.message-thread__by time { color: #68677b; font-size: 11px; font-variant-numeric: tabular-nums; }
+.message-thread__text { margin: 2px 0 0; white-space: pre-wrap; }
+.message-thread__day { align-self: center; margin: 4px 0; padding: 2px 10px; border-radius: 999px; color: #5d5a73; background: #ebeaf3; font-size: 12px; font-weight: 650; }
+
+/* A voice message is a bubble with a play bar. The player's heading shows only while there
+   is nothing to play yet, so a student still sees that a voice message is there. */
+.message-thread__message--voice { position: relative; width: min(360px, 85%); }
+.message-thread__message .audio-player__header { position: absolute; top: 6px; right: 6px; }
+.message-thread__message .audio-player:has(.audio-player__slot[hidden]) .audio-player__header { position: static; }
+.message-thread__message .audio-player:has(.audio-player__slot:not([hidden])) .audio-player__title { display: none; }
+.message-thread__message .audio-player__title { color: #68677b; font-size: 13px; font-weight: 600; font-style: italic; }
+.message-thread__message .audio-player__slot { margin-top: 6px; }
+.message-thread__message .audio-player__controls { min-height: 44px; padding: 4px 12px 4px 4px; background: rgba(255, 255, 255, .7); }
+
+.message-thread__edit, .message-thread__cancel, .message-thread__save { border: 1px solid #ded8ef; border-radius: 8px; padding: 7px 12px; color: var(--purple, #6545f5); background: #faf8ff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.message-thread__save { border-color: transparent; color: #fff; background: var(--purple, #6545f5); }
+.message-thread button:disabled { opacity: .55; cursor: default; }
+.message-thread__form { display: grid; gap: 12px; }
+.message-thread__field { display: grid; gap: 4px; color: #575471; font-size: 12px; font-weight: 650; }
+.message-thread__input { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px; border: 1px solid #ccc9df; border-radius: 7px; color: #26223d; font: inherit; font-size: 14px; font-weight: 400; resize: vertical; }
+textarea.message-thread__input { min-height: 56px; field-sizing: content; }
+.message-thread__form-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.message-thread__form-message { display: grid; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid #e7e3f4; border-radius: 10px; }
+.message-thread__form-message legend { padding: 0 4px; color: #6b6585; font-size: 12px; font-weight: 700; }
+.message-thread__form-stamp { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; }
+.message-thread__form-note { margin: 0; color: #7b7794; font-size: 12px; }
+.message-thread__form-actions { display: flex; gap: 8px; }
+.message-thread__error { margin: 0; color: #ad2935; font-size: 13px; }
+.message-thread__error:empty { display: none; }
+
+@container message-thread (max-width: 420px) {
+  .message-thread__messages { padding: 8px; }
+  .message-thread__message { max-width: 92%; padding: 8px 10px; }
+  .message-thread__message--voice { width: 92%; }
+}

@@ -11,6 +11,7 @@
   const { guidedRoleCardsPresentation } = load('GuidedRoleCardsComponent', './components/guided-role-cards.js');
   // Composite components register their children in ComponentTree when loaded.
   load('CardRowComponent', './components/card-row.js');
+  load('MessageThreadComponent', './components/message-thread.js');
   load('MiniSituationComponent', './components/mini-situation.js');
   function fail(message, statusCode = 400) { throw Object.assign(new Error(message), { statusCode }); }
   function assertCanAnswer(role) {
@@ -88,6 +89,11 @@
     }],
     ['textReading', staticContent],
     ['storyCards', staticContent],
+    // Voice messages follow the rules of an audio player: the transcript waits for the teacher.
+    ['messageThread', {
+      studentContent: (component, state) => ({ ...component, messages: component.messages.map(message => (
+        message.audio ? { ...message, audio: studentComponent(message.audio, state) } : message)) }),
+    }],
     ['guidedCommunicationCards', staticContent],
     ['illustratedTextPanel', staticContent],
     ['thisOrThat', {

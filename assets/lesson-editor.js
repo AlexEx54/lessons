@@ -366,6 +366,15 @@
       },
       onMessage: showToast,
     }),
+    messageThread: () => ({
+      onSave: state.draftStatus === 'review' ? saveMessageThread : undefined,
+      onDirtyChange: (dirty, componentId) => {
+        if (dirty) state.dirtyComponents.add(componentId);
+        else state.dirtyComponents.delete(componentId);
+      },
+      // Voice messages are audio players with their own recording and transcript.
+      componentOptions: child => componentOptions[child.type]?.() || {},
+    }),
     storyCards: () => ({
       onSave: state.draftStatus === 'review' ? saveStoryCards : undefined,
       onDirtyChange: (dirty, componentId) => {
@@ -928,6 +937,31 @@
       return saved;
     } catch (error) {
       showToast(error.message || 'Не удалось сохранить карточки общения.');
+      throw error;
+    }
+  }
+
+  async function saveMessageThread(changes, componentId) {
+    try {
+      const response = await fetch(
+        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/message-thread/${encodeURIComponent(componentId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(changes),
+        },
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить переписку.');
+      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
+      state.lesson = payload.draft.content;
+      state.draftStatus = payload.draft.status;
+      const saved = findComponent(state.lesson, 'messageThread', componentId);
+      if (!saved) throw new Error('Сохранённая переписка не найдена в черновике.');
+      showToast('Переписка сохранена.');
+      return saved;
+    } catch (error) {
+      showToast(error.message || 'Не удалось сохранить переписку.');
       throw error;
     }
   }

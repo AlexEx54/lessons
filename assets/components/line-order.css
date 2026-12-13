@@ -28,6 +28,14 @@
 .line-order__num { flex: 0 0 auto; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--purple); background: var(--purple-soft); font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .line-order__text { min-width: 0; color: #2c2933; font-size: 14px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
 
+/* Timeline: the numbers of a story become points on one line to the left of the cards.
+   A point sits on a fixed axis at the top of its card, whatever the column width or the
+   text length; each card draws the line down into the next point, the last draws none. */
+.line-order--timeline .line-order__card { position: relative; align-self: stretch; margin-left: 34px; }
+.line-order--timeline .line-order__num { position: absolute; top: 13px; left: -22px; transform: translateX(-50%); box-shadow: 0 0 0 3px #fff; }
+.line-order--timeline .line-order__card::before { content: ''; position: absolute; top: 13px; left: -23px; width: 2px; height: calc(100% + 14px); background: #c4b8ff; }
+.line-order--timeline .line-order__row:last-child .line-order__card::before { content: none; }
+
 /* Dialogue: messenger bubbles, the first speaker on the left, the second on the right. */
 .line-order__line { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .line-order__row--right .line-order__line { align-items: flex-end; }

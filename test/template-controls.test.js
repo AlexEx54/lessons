@@ -439,7 +439,7 @@ test('a Line Order block asks for the lines in order, finds its two speakers and
   assert.deepEqual([component.title, component.instruction], ['Put the dialogue in order.', 'Drag a line by the handle or use the arrows, then press Check.']);
   assert.match(key.sections.map(section => section.text).join('\n\n'),
     /^\*\*1\.\*\* Waiter: Good evening! Are you ready to order\?\n\n\*\*2\.\*\* Customer: Yes, I’d like the chicken soup, please\./);
-  for (const look of ['dialogue', 'story']) {
+  for (const look of ['dialogue', 'story', 'timeline']) {
     for (let count = 3; count <= 8; count++) {
       const built = control.build(control.example({ params: { lines: count, look } }), { id: 'order', params: { lines: count, look }, chrome: {} });
       assert.equal(built.lines.length, count, `${look} ${count}`);
@@ -458,6 +458,8 @@ test('a Line Order block asks for the lines in order, finds its two speakers and
   const told = control.build({ lines: [{ text: 'Anna woke up.' }, { text: 'She had breakfast.' }, { text: 'She went to school.' }] },
     { ...context, params: { lines: 3, look: 'story' }, chrome: {} });
   assert.deepEqual([told.title, told.speakers, Object.keys(told.lines[0])], ['Put the story in order.', undefined, ['id', 'text']]);
+  const timeline = control.build({ lines: told.lines }, { ...context, params: { lines: 3, look: 'timeline' }, chrome: {} });
+  assert.deepEqual([timeline.title, timeline.look, timeline.lines], ['Build the timeline.', 'timeline', told.lines]);
   const line = (speaker, text) => ({ speaker, text });
   const two = [line('Customer', 'Hello!'), line('Waiter', 'Good evening.')];
   for (const [lines, message] of [

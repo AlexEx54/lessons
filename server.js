@@ -99,6 +99,7 @@ const {
   updatePersonalizedQuestions,
   updateTaskPrompt,
   updateTeacherNote,
+  updateMessageThread,
   updateStoryCards,
   updateGuidedCommunicationCards,
   updateTextReading,
@@ -1033,6 +1034,18 @@ function getAudioPlayerRouteParams(pathname) {
 
 function getEmbeddedActivityRouteParams(pathname) {
   const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/embedded-activity\/([^/]+)$/);
+  if (!match) return null;
+  try {
+    const values = match.slice(1).map(value => decodeURIComponent(value).trim());
+    if (values.some(value => !value)) return null;
+    return { draftId: values[0], componentId: values[1] };
+  } catch (_error) {
+    return null;
+  }
+}
+
+function getMessageThreadRouteParams(pathname) {
+  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/message-thread\/([^/]+)$/);
   if (!match) return null;
   try {
     const values = match.slice(1).map(value => decodeURIComponent(value).trim());
@@ -2686,6 +2699,7 @@ async function handleRequest(req, res) {
     const textPanelRoute = getTextPanelRouteParams(pathname);
     const illustratedTextPanelRoute = getIllustratedTextPanelRouteParams(pathname);
     const guidedCommunicationCardsRoute = getGuidedCommunicationCardsRouteParams(pathname);
+    const messageThreadRoute = getMessageThreadRouteParams(pathname);
     const storyCardsRoute = getStoryCardsRouteParams(pathname);
     const textReadingRoute = getTextReadingRouteParams(pathname);
     const audioPlayerRoute = getAudioPlayerRouteParams(pathname);
@@ -2718,6 +2732,7 @@ async function handleRequest(req, res) {
       && (!textPanelRoute || !textPanelRoute.draftId || !textPanelRoute.panelId)
       && (!illustratedTextPanelRoute || !illustratedTextPanelRoute.draftId || !illustratedTextPanelRoute.panelId)
       && (!guidedCommunicationCardsRoute || !guidedCommunicationCardsRoute.draftId || !guidedCommunicationCardsRoute.componentId)
+      && !messageThreadRoute
       && (!storyCardsRoute || !storyCardsRoute.draftId || !storyCardsRoute.componentId)
       && (!textReadingRoute || !textReadingRoute.draftId || !textReadingRoute.componentId)
       && (!audioPlayerRoute || !audioPlayerRoute.draftId || !audioPlayerRoute.componentId)
@@ -2966,6 +2981,9 @@ async function handleRequest(req, res) {
       } else if (guidedCommunicationCardsRoute) {
         draft = updateGuidedCommunicationCards({ id: guidedCommunicationCardsRoute.draftId, ownerAdminId: user.id,
           componentId: guidedCommunicationCardsRoute.componentId, items: body.items }, database);
+      } else if (messageThreadRoute) {
+        draft = updateMessageThread({ id: messageThreadRoute.draftId, ownerAdminId: user.id,
+          componentId: messageThreadRoute.componentId, title: body.title, people: body.people, messages: body.messages }, database);
       } else if (storyCardsRoute) {
         draft = updateStoryCards({ id: storyCardsRoute.draftId, ownerAdminId: user.id,
           componentId: storyCardsRoute.componentId, title: body.title, items: body.items }, database);

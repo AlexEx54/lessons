@@ -29,7 +29,7 @@
     const dialogue = data?.look === 'dialogue', speakerKey = dialogue ? ['speakerId'] : [];
     keys(data, ['type', 'id', 'title', 'instruction', 'look', ...(dialogue ? ['speakers'] : []), 'lines']);
     if (data.type !== 'lineOrder' || !validId(data.id)) fail('Некорректный id задания.');
-    if (!dialogue && data.look !== 'story') fail('Вид задания — диалог или история.');
+    if (!dialogue && !['story', 'timeline'].includes(data.look)) fail('Выберите диалог, историю или шкалу времени.');
     if (!Array.isArray(data.lines) || data.lines.length < MIN_LINES || data.lines.length > MAX_LINES) fail(`Нужно от ${MIN_LINES} до ${MAX_LINES} строк.`);
     let speakers = null;
     if (dialogue) {

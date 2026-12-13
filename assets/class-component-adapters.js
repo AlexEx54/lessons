@@ -188,6 +188,7 @@
       }
     },
   });
+  adapters.set('messageThread', adapters.get('cardRow'));
   window.ClassComponentAdapters = {
     options(component, session) {
       return { viewerRole: session.role, showImagePrompts: false, ...adapters.get(component.type)?.options(component, session) };
