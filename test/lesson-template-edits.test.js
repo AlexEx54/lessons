@@ -670,3 +670,68 @@ test('a block whose field passes its text on takes the context lines with it and
   });
   assert.deepEqual(validateTemplate(definition, CONTROL_CATALOG).errors, []);
 });
+
+// A static block of First Try that puts the Warm Up scene in its text.
+function sceneInNote() {
+  const definition = sceneTemplate();
+  const note = block(definition, 'first-try-teacher-note');
+  Edits.appendNoteField(note, 'openingScene', null);
+  return { definition, note, firstTry: stage(definition, 'first-try') };
+}
+
+test('a static block reads a text variable it puts in its text', () => {
+  const { definition, note, firstTry } = sceneInNote();
+  assert.deepEqual(validateTemplate(definition, CONTROL_CATALOG).errors, []);
+  const producers = Edits.variableProducers(definition);
+  assert.deepEqual(Edits.blockReads(note, firstTry, producers), ['openingScene']);
+  assert.deepEqual(Edits.blockReads(block(definition, 'first-try-task'), firstTry, producers), [],
+    'its own fields are not variables');
+  assert.deepEqual([...Edits.contextVariablesInUse(sceneTemplate(), stage(sceneTemplate(), 'first-try'))], []);
+  assert.deepEqual([...Edits.contextVariablesInUse(definition, firstTry)], ['openingScene']);
+  assert.deepEqual(Edits.blockLinks(definition, block(definition, 'warm-up-situation'), controls).exports.scene.readers.blocks,
+    [{ block: 'first-try-teacher-note', stage: 'first-try', port: null }]);
+});
+
+test('a static block that reads a variable goes and moves with its producer', () => {
+  const { definition } = sceneInNote();
+  assert.deepEqual(blockIds(Edits.deletionPlan(definition, { block: 'warm-up-situation' })),
+    ['warm-up-situation', 'first-try-teacher-note']);
+
+  assert.deepEqual(Edits.moveBlockers(definition, 'first-try-teacher-note', 'warm-up', controls),
+    [{ kind: 'input', block: 'warm-up-situation', stage: 'warm-up', type: 'text' }]);
+  assert.deepEqual(Edits.moveBlockers(definition, 'warm-up-situation', 'first-try', controls)
+    .filter(({ stage: at }) => at === 'first-try'),
+  [{ kind: 'reader', block: 'first-try-teacher-note', stage: 'first-try', type: 'text' }]);
+
+  // The line goes with its only reader, as when an input switches; the toast tells.
+  assert.deepEqual(Edits.moveToStage(definition, 'first-try-teacher-note', 'wrap-up', controls), {
+    addedLines: [{ stage: 'wrap-up', label: 'Opening scene' }],
+    removedLines: [{ stage: 'first-try', label: 'Opening scene' }],
+  });
+  assert.deepEqual(validateTemplate(definition, CONTROL_CATALOG).errors, []);
+});
+
+test('text variables of earlier stages are offered to a static block, not those of its stage', () => {
+  const definition = sceneTemplate();
+  assert.deepEqual(Edits.lessonVariables(definition, stage(definition, 'first-try'), controls),
+    [{ variable: 'openingScene', block: 'warm-up-situation', stage: 'warm-up' }]);
+  assert.deepEqual(Edits.lessonVariables(definition, stage(definition, 'warm-up'), controls), []);
+});
+
+test('context lines follow the variables a static block puts in its text', () => {
+  const definition = sceneTemplate();
+  const wrapUp = stage(definition, 'wrap-up');
+  const note = block(definition, 'wrap-up-teacher-note');
+  const { text } = note.component;
+  const context = { ...wrapUp.context };
+
+  Edits.appendNoteField(note, 'openingScene', null);
+  assert.deepEqual(Edits.syncReadLines(definition, wrapUp, note, []), { addedLines: ['Opening scene'], removedLines: [] });
+  assert.equal(wrapUp.context['Opening scene'], '$var.openingScene');
+  assert.deepEqual(validateTemplate(definition, CONTROL_CATALOG).errors, []);
+  assert.deepEqual(Edits.syncReadLines(definition, wrapUp, note, ['openingScene']), { addedLines: [], removedLines: [] });
+
+  Edits.applyStaticChanges(note, { text });
+  assert.deepEqual(Edits.syncReadLines(definition, wrapUp, note, ['openingScene']), { addedLines: [], removedLines: ['Opening scene'] });
+  assert.deepEqual(wrapUp.context, context);
+});

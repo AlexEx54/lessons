@@ -53,12 +53,12 @@
   }
 
   // Variables the stage's blocks read from other stages: the model sees them through
-  // the context, so their lines must stay.
+  // the context, and a static block's text waits for them there, so their lines must stay.
   function contextVariablesInUse(definition, stage) {
     const producers = variableProducers(definition);
     const used = new Set();
     for (const block of flattenBlocks(stage.blocks)) {
-      for (const variable of Object.values(block.inputs || {})) {
+      for (const variable of blockReads(block, stage, producers)) {
         const producer = producers.get(variable);
         if (producer && producer.stage !== stage) used.add(variable);
       }
@@ -299,8 +299,8 @@
   // What a block reads and gives away, worked out from the definition, so the links show
   // while the template has problems too. An input reads `variable` from the block `from`;
   // both are null while it is not connected, and `from` is null for a variable nobody
-  // gives away. An output's readers are the blocks that read its variable and the stages
-  // whose context passes it.
+  // gives away. An output's readers are the blocks that read its variable (`port` null for
+  // a static block that puts it in its text) and the stages whose context passes it.
   function blockLinks(definition, block, controls) {
     const control = controls.get(block.control);
     const producers = variableProducers(definition);
@@ -322,6 +322,9 @@
         for (const reader of flattenBlocks(stage.blocks)) {
           for (const [readerPort, read] of Object.entries(reader.inputs || {})) {
             if (read === variable) readers.blocks.push({ block: reader.id, stage: stage.id, port: readerPort });
+          }
+          if (reader.kind === 'static' && blockReads(reader, stage, producers).includes(variable)) {
+            readers.blocks.push({ block: reader.id, stage: stage.id, port: null });
           }
         }
       }
@@ -389,6 +392,44 @@
     return [...new Set([...sources, ...sharedFields(block, stage).map(({ owner }) => owner.id)])];
   }
 
+  // The variables a block reads: the inputs of a generated block; for a static block, the
+  // {{names}} that name a variable of the lesson rather than a field of its stage. The
+  // server puts the variable's text there as it is: the lesson's picture, an opening scene.
+  function blockReads(block, stage, producers) {
+    if (block.kind !== 'static') return Object.values(block.inputs || {});
+    const fields = stageFields(stage);
+    return [...placeholders(block.component)].filter(name => producers.has(name) && !fields.has(name));
+  }
+
+  // Text variables a static block of `stage` may put in its text: those of earlier stages,
+  // the nearest first, but for names the stage's fields take.
+  function lessonVariables(definition, stage, controls) {
+    const fields = stageFields(stage);
+    return inputSources(definition, stage, { type: 'text' }, controls).filter(source => !fields.has(source.variable));
+  }
+
+  // Context lines follow the variables a static block puts in its text, once the text is
+  // saved: a variable of another stage gets a line, as the stage waits for it and the
+  // model writing the stage sees it; a variable the text dropped loses its line once no
+  // block of the stage reads it, as when an input switches. `readBefore` is what the block
+  // read before the change. Returns the labels of the lines added and removed.
+  function syncReadLines(definition, stage, block, readBefore) {
+    const producers = variableProducers(definition);
+    const lines = contextLines(stage).filter(line => line.source === 'var');
+    const passes = name => lines.some(line => line.name === name);
+    const fromElsewhere = name => producers.get(name) && producers.get(name).stage !== stage;
+    const read = blockReads(block, stage, producers);
+    const addedLines = read.filter(name => fromElsewhere(name) && !passes(name))
+      .map(name => addContextLine(stage, 'var', name));
+    const inUse = contextVariablesInUse(definition, stage);
+    const dropped = new Set(readBefore.filter(name => !read.includes(name) && fromElsewhere(name) && !inUse.has(name)));
+    const removedLines = lines.filter(line => dropped.has(line.name)).map(line => line.label);
+    if (removedLines.length > 0) {
+      setContextLines(stage, contextLines(stage).filter(line => !(line.source === 'var' && dropped.has(line.name))));
+    }
+    return { addedLines, removedLines };
+  }
+
   // A task's answer key is on or off; turned on, it starts with the defaults.
   function setAnswerKey(block, on) {
     if (on) block.answerKey = block.answerKey || {};
@@ -414,7 +455,7 @@
   // What goes away with a block, a row or a stage (`target` is `{ block }` or `{ stage }`;
   // a row is a block). A deleted block takes its variables with it, and the loop goes on
   // until nothing else breaks:
-  //   - a block whose input reads a gone variable goes;
+  //   - a block that reads a gone variable goes: by its input or, a static block, in its text;
   //   - a static block whose slot reads a deleted block, or that uses a field of one, goes.
   // Then emptied rows and stages go, and context lines lose the gone variables.
   // The definition is not changed: `applyDeletion` does it once the user agrees.
@@ -435,10 +476,9 @@
     const goneVariables = () => new Set(entries
       .filter(({ block }) => deleted.has(block.id))
       .flatMap(({ block }) => exportedVariables([block])));
-    const breaks = (block, stage, gone) => {
-      if (block.kind === 'static') return fieldSources(block, stage).some(source => deleted.has(source));
-      return Object.values(block.inputs || {}).some(variable => gone.has(variable));
-    };
+    const producers = variableProducers(definition);
+    const breaks = (block, stage, gone) => blockReads(block, stage, producers).some(variable => gone.has(variable))
+      || fieldSources(block, stage).some(source => deleted.has(source));
     let grown = true;
     while (grown) {
       grown = false;
@@ -503,8 +543,8 @@
   //   - `builtFrom`: it is built from blocks of its stage (a slot's `from` or a field
   //     another block describes);
   //   - `usedBy`: blocks of its stage are built from it;
-  //   - `input`: its input reads a block of the target stage or a later one: the model
-  //     writes a stage in one answer;
+  //   - `input`: it reads a variable of a block of the target stage or a later one, by an
+  //     input or in a static block's text: the model writes a stage in one answer;
   //   - `reader`: a block of the target stage or an earlier one reads its variable;
   //     `block` is null for a context line of an earlier stage.
   // `input` and `reader` carry the variable's `type`.
@@ -528,7 +568,7 @@
     const producers = variableProducers(definition);
     const typeOf = variable => producerType(producers.get(variable), controls);
     for (const block of blocks) {
-      for (const variable of Object.values(block.inputs || {})) {
+      for (const variable of blockReads(block, home, producers)) {
         const producer = producers.get(variable);
         if (!producer || ids.has(producer.block.id)) continue;
         if (position(producer.stage.id) >= target) {
@@ -543,7 +583,7 @@
       let readByBlock = false;
       for (const reader of flattenBlocks(stage.blocks)) {
         if (ids.has(reader.id)) continue;
-        for (const variable of Object.values(reader.inputs || {})) {
+        for (const variable of blockReads(reader, stage, producers)) {
           if (!variables.has(variable)) continue;
           readByBlock = true;
           if (at <= target) blockers.push({ kind: 'reader', block: reader.id, stage: stage.id, type: typeOf(variable) });
@@ -611,7 +651,8 @@
   function moveToStage(definition, id, targetId, controls) {
     const { stage: home, index, blocks } = moving(definition, id);
     const target = definition.stages.find(stage => stage.id === targetId);
-    const read = new Set(blocks.flatMap(block => Object.values(block.inputs || {})));
+    const before = variableProducers(definition);
+    const read = new Set(blocks.flatMap(block => blockReads(block, home, before)));
     const exported = exportedVariables(blocks);
     renameAnswerNames(blocks, target, controls);
     target.blocks.push(...home.blocks.splice(index, 1));
@@ -625,7 +666,7 @@
         if (!producer) continue;
         const lines = contextLines(stage);
         const passing = lines.filter(line => line.source === 'var' && line.name === variable);
-        const readByBlock = flattenBlocks(stage.blocks).some(block => Object.values(block.inputs || {}).includes(variable));
+        const readByBlock = flattenBlocks(stage.blocks).some(block => blockReads(block, stage, producers).includes(variable));
         const forsaken = stage === home && read.has(variable) && !readByBlock;
         if (passing.length > 0 && (producer.stage === stage || forsaken)) {
           setContextLines(stage, lines.filter(line => !passing.includes(line)));
@@ -787,6 +828,9 @@
     slotSourceBlock,
     stageFields,
     sharedFields,
+    blockReads,
+    lessonVariables,
+    syncReadLines,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.LessonTemplateEdits = api;

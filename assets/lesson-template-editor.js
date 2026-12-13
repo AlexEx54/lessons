@@ -344,6 +344,7 @@
   window.addEventListener('resize', placeSourcePicker);
 
   const addedLinesText = lines => `В контекст этапа ${plural(lines.length, ['добавлена строка', 'добавлены строки', 'добавлены строки'])} ${quoted(lines)}`;
+  const removedLinesText = lines => `Из контекста этапа ${plural(lines.length, ['убрана строка', 'убраны строки', 'убраны строки'])} ${quoted(lines)}`;
 
   // A new source; the toast names the context lines it adds and takes away. «Вернуть»
   // brings a line taken away back to its place, and the new source stays: the model may
@@ -359,7 +360,7 @@
       if (messages.length > 0) showToast(messages[0]);
       return;
     }
-    messages.push(`Из контекста этапа ${plural(lines.removedLines.length, ['убрана строка', 'убраны строки', 'убраны строки'])} ${quoted(lines.removedLines)}`);
+    messages.push(removedLinesText(lines.removedLines));
     const added = Edits.contextLines(stage).filter(line => lines.addedLines.includes(line.label));
     showToast(messages.join('. '), {
       label: 'Вернуть',
@@ -606,10 +607,11 @@
   function saveStatic(id, changes) {
     const { block } = state.blocks.get(id);
     let component;
+    let lines;
     try {
       change(() => {
         const pending = state.newSlots.get(id) || {};
-        component = Edits.applyStaticChanges(block, changes, pending);
+        lines = withReadLines(block, () => { component = Edits.applyStaticChanges(block, changes, pending); });
         // A field the saved text lacks stays pending: another open sub-block of Teacher's Notes may hold it.
         const left = Object.entries(pending).filter(([name]) => !block.slots?.[name]);
         if (left.length > 0) state.newSlots.set(id, Object.fromEntries(left));
@@ -621,7 +623,26 @@
       showToast(`Не удалось применить изменения: ${error.message}`);
       throw error;
     }
+    showReadLines(lines);
     return { id, ...component };
+  }
+
+  // A change of a static block's text with the context lines of the lesson variables it
+  // puts there (`Edits.syncReadLines`).
+  function withReadLines(block, mutate) {
+    const { definition } = state.template;
+    const { stage } = state.blocks.get(block.id);
+    const readBefore = Edits.blockReads(block, stage, Edits.variableProducers(definition));
+    mutate();
+    return Edits.syncReadLines(definition, stage, block, readBefore);
+  }
+
+  function showReadLines({ addedLines, removedLines }) {
+    const messages = [
+      ...(addedLines.length > 0 ? [addedLinesText(addedLines)] : []),
+      ...(removedLines.length > 0 ? [removedLinesText(removedLines)] : []),
+    ];
+    if (messages.length > 0) showToast(messages.join('. '));
   }
 
   const currentStage = () => state.template.definition.stages[state.stageIndex];
@@ -1681,14 +1702,31 @@
     return field;
   }
 
-  // Buttons that put a field of another block of the stage into the text: the block shows
-  // the same text there.
+  // A variable of the lesson an earlier stage gives away: its text goes here as it is.
+  function variableField(block, name, producer) {
+    const value = el('span');
+    value.append('переменная урока из блока ', linkButton(placedName(producer.block.id, state.blocks.get(block.id).stage.id), producer.block.id));
+    const field = el('div', 'template-slot');
+    field.append(fieldRow(name, value, ' ← '));
+    return field;
+  }
+
+  // Buttons that put a field of another block of the stage into the text, the block
+  // showing the same text there, and those that put a text variable of an earlier stage.
   function stageFieldButtons(block) {
-    const names = [...Edits.stageFields(state.blocks.get(block.id).stage, block).keys()]
-      .filter(name => !block.slots?.[name]);
+    const { stage } = state.blocks.get(block.id);
+    const fields = [...Edits.stageFields(stage, block).keys()].filter(name => !block.slots?.[name]);
+    const variables = Edits.lessonVariables(state.template.definition, stage, state.controls).map(source => source.variable);
+    return [
+      fieldButtons(block, 'Поле другого блока этапа:', fields),
+      fieldButtons(block, 'Переменная урока:', variables),
+    ];
+  }
+
+  function fieldButtons(block, label, names) {
     if (names.length === 0) return null;
     const row = el('div', 'template-slot__stage-fields');
-    row.append(el('span', 'template-field__label', 'Поле другого блока этапа:'));
+    row.append(el('span', 'template-field__label', label));
     for (const name of names) {
       const insert = button('template-slot__insert', '', () => insertField(block, name));
       insert.append('+ ', fieldChip(name));
@@ -1699,12 +1737,16 @@
     return row;
   }
 
-  // «Поля для ИИ»: the {{slots}} of a static block and the fields of the stage it uses. A
-  // copy inserts new ones into the text, or fields of other blocks of the stage.
+  // «Поля для ИИ»: the {{slots}} of a static block, the fields of the stage and the lesson
+  // variables it uses. A copy inserts new ones into the text, fields of other blocks of the
+  // stage or variables of earlier stages.
   function fieldsSection(block) {
     if (block.component.type === 'videoPlayer') return null;
+    const { stage } = state.blocks.get(block.id);
     const slots = Object.entries(block.slots || {});
-    const shared = Edits.sharedFields(block, state.blocks.get(block.id).stage);
+    const shared = Edits.sharedFields(block, stage);
+    const producers = Edits.variableProducers(state.template.definition);
+    const variables = Edits.blockReads(block, stage, producers);
     const pending = Object.entries(state.newSlots.get(block.id) || {});
     const fields = [
       ...slots.map(([name, slot]) => {
@@ -1712,6 +1754,7 @@
         return editable() ? ruleField(block, name, slot, false) : fieldRow(name, slot.rule || '—');
       }),
       ...shared.map(({ name, owner }) => sharedField(block, name, owner)),
+      ...variables.map(name => variableField(block, name, producers.get(name))),
       ...pending.map(([name, slot]) => ruleField(block, name, slot, true)),
     ];
     if (!editable()) return fields.length > 0 ? panelSection('Поля для ИИ', ...fields) : null;
@@ -1721,7 +1764,7 @@
     const hint = pending.length > 0 || slots.some(([, slot]) => writtenByModel(slot))
       ? 'Что писать — по-английски: текст идёт в запрос к ИИ.'
       : 'Поставьте курсор в текст блока и вставьте поле: его напишет ИИ вместе с этапом.';
-    return panelSection('Поля для ИИ', el('p', 'template-panel__hint', hint), ...fields, insert, stageFieldButtons(block));
+    return panelSection('Поля для ИИ', el('p', 'template-panel__hint', hint), ...fields, insert, ...stageFieldButtons(block).filter(Boolean));
   }
 
   const writable = field => field.isConnected
@@ -1743,7 +1786,8 @@
 
   // At the caret of the block's open editor; into a closed Teacher's Notes, at the end of
   // its text. A new field takes a name new in the stage, so it never takes over an answer
-  // field; `shared`, the name of a field of another block of the stage, is only used.
+  // field; `shared`, the name of a field of another block of the stage or of a lesson
+  // variable, is only used.
   function insertField(block, shared = null) {
     const target = caretIn(staticFrames.get(block.id)?.frame);
     const taken = [...state.newSlots.values()].flatMap(Object.keys);
@@ -1757,7 +1801,9 @@
         renderPanel();
       }
     } else if (block.component.type === 'teacherNote' && !state.openEdits.has(block.id)) {
-      change(() => Edits.appendNoteField(block, name, slot));
+      let lines;
+      change(() => { lines = withReadLines(block, () => Edits.appendNoteField(block, name, slot)); });
+      showReadLines(lines);
     } else {
       showToast('Поставьте курсор в текст блока: откройте его редактор кнопкой ✎.');
       return;
@@ -1798,8 +1844,11 @@
     if (slot && !writtenByModel(slot)) return `Подставляется из блока «${placedName(Edits.slotSourceBlock(slot.from), stage.id)}»`;
     if (slot) return `ИИ пишет: ${slot.rule || 'не сказано, что'}`;
     const owner = stage && Edits.stageFields(stage, block).get(name);
-    if (!owner) return 'Поле не описано';
-    return `Тот же текст, что в поле блока «${placedName(owner.id, stage.id)}». ${fieldTitle(owner.id, name)}`;
+    if (owner) return `Тот же текст, что в поле блока «${placedName(owner.id, stage.id)}». ${fieldTitle(owner.id, name)}`;
+    const producer = stage && Edits.variableProducers(state.template.definition).get(name);
+    if (!producer) return 'Поле не описано';
+    const from = `Переменная урока из блока «${placedName(producer.block.id, stage.id)}»`;
+    return producer.slot ? `${from}. ${fieldTitle(producer.block.id, producer.slot)}` : from;
   }
 
   function blockPanel({ block, stage, row }) {
@@ -1821,9 +1870,12 @@
     } else if (block.kind === 'static') {
       const written = Object.values(block.slots || {}).some(writtenByModel)
         || Edits.sharedFields(block, stage).some(({ owner, name }) => writtenByModel(owner.slots[name]));
-      sections.push(el('p', 'template-panel__hint', written
-        ? 'Попадает в урок как есть, кроме полей для ИИ: их ИИ пишет вместе с этапом.'
-        : 'Попадает в урок как есть: ИИ его не меняет.'));
+      let hint = 'Попадает в урок как есть: ИИ его не меняет.';
+      if (written) hint = 'Попадает в урок как есть, кроме полей для ИИ: их ИИ пишет вместе с этапом.';
+      else if (Edits.blockReads(block, stage, Edits.variableProducers(state.template.definition)).length > 0) {
+        hint = 'Попадает в урок как есть, кроме переменных урока: их текст приходит из этапов выше.';
+      }
+      sections.push(el('p', 'template-panel__hint', hint));
       if (editable() && block.component.type !== 'videoPlayer') {
         sections.push(el('p', 'template-panel__hint', 'Текст правится прямо в блоке: кнопка ✎ в его углу.'));
       }
@@ -1951,12 +2003,17 @@
     return select;
   }
 
-  function contextSection(stage) {
+  // A stage without the model shows its context only for the lesson variables its blocks
+  // put in their texts: nothing else there reaches the lesson.
+  function contextSection(stage, { usesModel = true } = {}) {
     const { definition } = state.template;
     const producers = Edits.variableProducers(definition);
     const scope = { producers, inUse: Edits.contextVariablesInUse(definition, stage) };
     const list = el('ul', 'template-context');
     list.append(...Edits.contextLines(stage).map((line, index) => contextLine(stage, line, index, scope)));
+    if (!usesModel) {
+      return panelSection('Контекст', el('p', 'template-panel__hint', 'Этап ждёт переменные урока, которые его блоки подставляют в текст.'), list);
+    }
     return panelSection(
       'Контекст',
       el('p', 'template-panel__hint', 'Что ИИ получает перед заданием этапа. Подписи — по-английски, как в запросе.'),
@@ -2019,7 +2076,7 @@
     return panelSection('Указания для ИИ', head, input);
   }
 
-  function readOnlyStagePanel(stage, usesModel) {
+  function readOnlyStagePanel(stage, { usesModel, readsVariables }) {
     const icon = el('span', 'template-icon template-icon--shown');
     icon.append(stageIcon(iconName(stage.icon)));
     const settings = el('section', 'template-panel__section');
@@ -2030,12 +2087,12 @@
       settingRow('Иконка', icon),
     );
     const sections = [settings];
-    if (!usesModel) return sections;
-    sections.push(panelSection('Указания для ИИ', el('p', 'template-instructions', stage.instructions || '—')));
+    if (!usesModel && !readsVariables) return sections;
+    if (usesModel) sections.push(panelSection('Указания для ИИ', el('p', 'template-instructions', stage.instructions || '—')));
     const producers = Edits.variableProducers(state.template.definition);
     sections.push(panelSection(
       'Контекст',
-      ...profileRows(),
+      ...(usesModel ? profileRows() : []),
       ...Edits.contextLines(stage).map(line => settingRow(line.label, contextSource(line, producers))),
     ));
     return [...sections, answerFieldsSection(stage)].filter(Boolean);
@@ -2046,10 +2103,16 @@
     const facts = state.stageFacts[stage.id];
     // Before the first preview without problems the stage is taken to use the model.
     const usesModel = facts?.usesModel ?? true;
+    // A stage without the model still waits for the lesson variables its blocks show.
+    const readsVariables = Edits.contextVariablesInUse(state.template.definition, stage).size > 0;
     const header = el('header', 'template-panel__header');
     header.append(el('h2', '', `Этап ${state.stageIndex + 1}`));
-    if (!usesModel) header.append(el('p', '', 'Собирается без ИИ: указания и контекст ему не нужны.'));
-    if (!editable()) return [header, ...readOnlyStagePanel(stage, usesModel)];
+    if (!usesModel) {
+      header.append(el('p', '', readsVariables
+        ? 'Собирается без ИИ: указания ему не нужны, а из контекста в блоки приходят переменные урока.'
+        : 'Собирается без ИИ: указания и контекст ему не нужны.'));
+    }
+    if (!editable()) return [header, ...readOnlyStagePanel(stage, { usesModel, readsVariables })];
     header.append(...orderButtons(state.stageIndex, state.template.definition.stages.length, reorderStage));
 
     const titleHint = fieldError('Без названия этап не сохранить.', Boolean(stage.title));
@@ -2090,6 +2153,8 @@
         fallback: facts?.defaultInstructions,
         apply: text => setOptional(stage, 'instructions', text),
       }), contextSection(stage), ...[answerFieldsSection(stage)].filter(Boolean));
+    } else if (readsVariables) {
+      sections.push(contextSection(stage, { usesModel }));
     }
     sections.push(deleteSection('Удалить этап', { stage: stage.id }));
     return sections;
