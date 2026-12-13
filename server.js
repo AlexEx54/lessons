@@ -2657,8 +2657,11 @@ async function handleRequest(req, res) {
           }, database);
           }
         }
-        const previousFile = assetFileFromUrl(result.previousImageSrc);
-        if (previousFile && previousFile !== newFile) fs.rmSync(previousFile, { force: true });
+        // Only files no slot shows any more: one picture can stand in several slots.
+        for (const src of result.unusedImageSrcs) {
+          const unusedFile = assetFileFromUrl(src);
+          if (unusedFile && unusedFile !== newFile) fs.rmSync(unusedFile, { force: true });
+        }
         json(res, 200, { draft: result.draft });
       } catch (error) {
         if (newFile) fs.rmSync(newFile, { force: true });

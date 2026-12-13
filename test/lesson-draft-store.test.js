@@ -1294,12 +1294,12 @@ test('text panel image URL changes only an existing requested side', () => {
   const added = updateIllustratedTextPanelImage({
     id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', side: 'leading', imageSrc: '/asset.png',
   }, database);
-  assert.equal(added.previousImageSrc, null);
+  assert.deepEqual(added.unusedImageSrcs, []);
   assert.equal(added.draft.content.stages[0].content[0].leadingPicture.imageSrc, '/asset.png');
   const removed = updateIllustratedTextPanelImage({
     id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', side: 'leading', imageSrc: null,
   }, database);
-  assert.equal(removed.previousImageSrc, '/asset.png');
+  assert.deepEqual(removed.unusedImageSrcs, ['/asset.png']);
   assert.equal(removed.draft.content.stages[0].content[0].leadingPicture.imageSrc, undefined);
   assert.throws(() => updateIllustratedTextPanelImage({
     id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', side: 'middle', imageSrc: '/bad.png',
@@ -1367,7 +1367,7 @@ test('text reading fields and image slots can be updated only in an owned review
   const headerAdded = updateTextReadingImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'header', imageSrc: '/header.png',
   }, database);
-  assert.equal(headerAdded.previousImageSrc, null);
+  assert.deepEqual(headerAdded.unusedImageSrcs, []);
   assert.equal(headerAdded.draft.content.stages[0].content[0].headerImage.imageSrc, '/header.png');
   const textAdded = updateTextReadingImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'text', imageSrc: '/text.png',
@@ -1376,7 +1376,7 @@ test('text reading fields and image slots can be updated only in an owned review
   const headerRemoved = updateTextReadingImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'header', imageSrc: null,
   }, database);
-  assert.equal(headerRemoved.previousImageSrc, '/header.png');
+  assert.deepEqual(headerRemoved.unusedImageSrcs, ['/header.png']);
   assert.equal(headerRemoved.draft.content.stages[0].content[0].headerImage.imageSrc, undefined);
   assert.throws(() => updateTextReadingImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'middle', imageSrc: '/bad.png',
@@ -1516,12 +1516,12 @@ test('this or that image URL can be added and removed only from an owned review 
   const added = updateThisOrThatImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: '/asset.png',
   }, database);
-  assert.equal(added.previousImageSrc, null);
+  assert.deepEqual(added.unusedImageSrcs, []);
   assert.equal(added.draft.content.stages[0].content[0].items[0].options[0].imageSrc, '/asset.png');
   const removed = updateThisOrThatImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: null,
   }, database);
-  assert.equal(removed.previousImageSrc, '/asset.png');
+  assert.deepEqual(removed.unusedImageSrcs, ['/asset.png']);
   assert.equal(removed.draft.content.stages[0].content[0].items[0].options[0].imageSrc, undefined);
   assert.throws(() => updateThisOrThatImage({
     id: ready.id, ownerAdminId: outsider.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: '/other.png',
@@ -1551,12 +1551,12 @@ test('match words image URL can be added and removed only from an owned review d
   const added = updateMatchWordsImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'match-words', itemId: 'first-word', imageSrc: '/asset.png',
   }, database);
-  assert.equal(added.previousImageSrc, null);
+  assert.deepEqual(added.unusedImageSrcs, []);
   assert.equal(added.draft.content.stages[0].content[0].items[0].imageSrc, '/asset.png');
   const removed = updateMatchWordsImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'match-words', itemId: 'first-word', imageSrc: null,
   }, database);
-  assert.equal(removed.previousImageSrc, '/asset.png');
+  assert.deepEqual(removed.unusedImageSrcs, ['/asset.png']);
   assert.equal(removed.draft.content.stages[0].content[0].items[0].imageSrc, undefined);
   assert.throws(() => updateMatchWordsImage({
     id: ready.id, ownerAdminId: outsider.id, componentId: 'match-words', itemId: 'first-word', imageSrc: '/other.png',
@@ -1627,7 +1627,7 @@ test('mini situation copy and slots update without clobbering the nested situati
     side: 'leading',
     imageSrc: '/tent-2.png',
   }, database);
-  assert.equal(image.previousImageSrc, '/tent.png');
+  assert.deepEqual(image.unusedImageSrcs, ['/tent.png']);
   assert.equal(
     image.draft.content.stages[0].content[0].situation.leadingPicture.imageSrc,
     '/tent-2.png',

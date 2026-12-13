@@ -12,6 +12,7 @@ const {
   createLessonDraft,
   findLessonDraft,
   installGeneratedImage,
+  updateThisOrThatImage,
 } = require('../lib/lesson-draft-store.js');
 const {
   createLessonImageGeneration,
@@ -20,8 +21,8 @@ const {
   startLessonImageGeneration,
   stopInterruptedLessonImageGenerations,
 } = require('../lib/lesson-image-generation-store.js');
-const { LessonImageGenerator } = require('../lib/lesson-image-generator.js');
-const { imageSlots, pendingImageSlots } = require('../lib/lesson-image-slots.js');
+const { LessonImageGenerator, progressForContent } = require('../lib/lesson-image-generator.js');
+const { imageSlots, pendingImageSlots, setSlotImage } = require('../lib/lesson-image-slots.js');
 const { configuredGenerationConfig } = require('../lib/drawthings-image-client.js');
 const { syntheticLesson } = require('./helpers/synthetic-lessons.js');
 const { createUser } = require('../lib/user-store.js');
@@ -120,16 +121,81 @@ test('generated image installation uses the latest draft and never overwrites a 
   const ready = completeLessonDraft(pendingDraft.id, owner.id, lesson(['Prompt']), database);
   const [slot] = pendingImageSlots(ready.content);
   const installed = installGeneratedImage({
-    id: ready.id, ownerAdminId: owner.id, path: slot.path, prompt: slot.prompt, imageSrc: '/generated.png',
+    id: ready.id, ownerAdminId: owner.id, prompt: slot.prompt, imageSrc: '/generated.png',
   }, database);
   assert.equal(installed.installed, true);
   const conflict = installGeneratedImage({
-    id: ready.id, ownerAdminId: owner.id, path: slot.path, prompt: slot.prompt, imageSrc: '/late.png',
+    id: ready.id, ownerAdminId: owner.id, prompt: slot.prompt, imageSrc: '/late.png',
   }, database);
   assert.equal(conflict.installed, false);
-  assert.equal(conflict.reason, 'image-exists');
+  assert.equal(conflict.reason, 'slot-changed');
   assert.equal(imageSlots(findLessonDraft(ready.id, owner.id, database).content)[0].imageSrc, '/generated.png');
   database.close();
+});
+
+test('slots with one prompt get one picture: generated once, counted once, replaced and removed together', async t => {
+  const { database, owner } = setup('image-shared');
+  const assetsDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'lesson-shared-'));
+  t.after(() => {
+    database.close();
+    fs.rmSync(assetsDirectory, { recursive: true, force: true });
+  });
+  const generatedPng = await sharp({ create: { width: 512, height: 512, channels: 3, background: '#88aacc' } }).png().toBuffer();
+  const requested = [];
+  const client = {
+    async available() { return true; },
+    async generate(prompt) {
+      requested.push(prompt);
+      return { buffer: generatedPng, width: 512, height: 512 };
+    },
+  };
+  const generator = new LessonImageGenerator({ database, assetsDirectory, clientFactory: () => client });
+  const content = lesson(['Scene', 'Cat', ' Scene ']);
+  assert.deepEqual(progressForContent(content), { completed: 0, total: 2 });
+  const pending = createLessonDraft({
+    ownerAdminId: owner.id, topic: 'Shared', template: 'template-1', content,
+  }, database);
+  const ready = completeLessonDraft(pending.id, owner.id, content, database);
+  generator.initialize(ready.id, ready.content);
+  generator.enqueue(ready.id, owner.id);
+  await waitFor(
+    () => findLessonImageGeneration(ready.id, database).status === 'completed',
+    'Image generation did not complete.',
+  );
+  assert.deepEqual(requested, ['Scene', 'Cat']);
+  const generation = findLessonImageGeneration(ready.id, database);
+  assert.deepEqual([generation.completed, generation.total], [2, 2]);
+  const [scene, cat, sceneAgain] = imageSlots(findLessonDraft(ready.id, owner.id, database).content);
+  assert.equal(scene.imageSrc, sceneAgain.imageSrc);
+  assert.notEqual(scene.imageSrc, cat.imageSrc);
+
+  const replaced = updateThisOrThatImage({
+    id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'item-2', optionId: 'option-2', imageSrc: '/manual.png',
+  }, database);
+  assert.deepEqual(replaced.unusedImageSrcs, [scene.imageSrc]);
+  assert.deepEqual(imageSlots(replaced.draft.content).map(slot => slot.imageSrc), ['/manual.png', cat.imageSrc, '/manual.png']);
+  assert.deepEqual(progressForContent(replaced.draft.content), { completed: 2, total: 2 });
+
+  const removed = updateThisOrThatImage({
+    id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'item-0', optionId: 'option-0', imageSrc: null,
+  }, database);
+  assert.deepEqual(removed.unusedImageSrcs, ['/manual.png']);
+  assert.equal(pendingImageSlots(removed.draft.content).length, 2);
+  assert.deepEqual(progressForContent(removed.draft.content), { completed: 1, total: 2 });
+});
+
+test('a replaced picture stays on disk while another prompt still shows it', () => {
+  const content = lesson(['Scene', 'Cat']);
+  const [first, second] = content.stages[0].content[0].items.map(item => item.options[0]);
+  first.imageSrc = '/shared.png';
+  second.imageSrc = '/shared.png';
+  assert.deepEqual(setSlotImage(content, first, '/new.png'), []);
+  assert.equal(second.imageSrc, '/shared.png');
+  assert.deepEqual(setSlotImage(content, second, null), ['/shared.png']);
+  const untitled = { stages: [{ content: [{ type: 'thisOrThat', items: [{ options: [{ imageSrc: '/old.png' }] }] }] }] };
+  const option = untitled.stages[0].content[0].items[0].options[0];
+  assert.deepEqual(setSlotImage(untitled, option, '/old.png'), []);
+  assert.deepEqual(setSlotImage(untitled, option, '/fresh.png'), ['/old.png']);
 });
 
 test('coordinator serializes drafts and persists each generated 512x512 image immediately', async t => {
