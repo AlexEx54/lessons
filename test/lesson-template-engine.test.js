@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { createControlCatalog } = require('../lib/lesson-templates/control-catalog.js');
 const { flag, integer } = require('../lib/template-controls/helpers.js');
+const { recoverLessonGeneration } = require('../lib/lesson-generation-recovery.js');
 const { compileTemplate } = require('../lib/lesson-templates/template-engine.js');
 const { TemplateValidationError, validateTemplate } = require('../lib/lesson-templates/validate-template.js');
 
@@ -273,7 +274,7 @@ test('a static block may use a field another static block of its stage describes
     slots: { firstCheck: { from: 'guess-game.items[1]' } } });
   assert.deepEqual(validateTemplate(broken, catalog).errors.map(({ block: id, slot, message }) => [id, slot, message]), [
     ['guess-copy', 'firstCheck', 'Поле firstCheck описано дважды в этапе guess: в guess-note и в guess-copy.'],
-    ['vocabulary-note', undefined, 'В блоке vocabulary-note поле {{success}} не описано ни в нём, ни в другом блоке этапа.'],
+    ['vocabulary-note', undefined, 'В блоке vocabulary-note поле {{success}} не описано ни в нём, ни в другом блоке этапа, и в context этапа нет такой переменной.'],
   ]);
 });
 
@@ -627,4 +628,93 @@ test('only a field the AI writes exports, under a free variable name read by oth
     }).join('\n'),
     /context этапа guess не может ссылаться на переменную своего этапа successLine/,
   );
+});
+
+// Guess exports the success line; Closing, shown last, repeats it as written.
+function withClosing({ ownField = false } = {}) {
+  const template = definition();
+  block(template, 'guess', 'guess-note').slots.success.export = 'successLine';
+  template.stages.push({
+    id: 'closing', title: 'Closing',
+    context: { 'Success line': '$var.successLine' },
+    blocks: [{
+      id: 'closing-note', kind: 'static',
+      component: { type: 'teacherNote', text: `Remember: {{successLine}}${ownField ? ' Tip: {{tip}}' : ''}` },
+      ...(ownField ? { slots: { tip: { rule: 'One tip.' } } } : {}),
+    }],
+  });
+  return template;
+}
+
+test('a static block puts a text variable of an earlier stage in its texts', () => {
+  const plan = compileTemplate(withClosing(), catalog);
+  // The model writes nothing in Closing, yet it waits for Guess.
+  assert.deepEqual(plan.steps.map(step => [step.key, step.needsModel]), [
+    ['guess', true], ['vocabulary', true], ['recap', true], ['closing', false],
+  ]);
+  assert.deepEqual(plan.createSkeleton().stages.at(-1).content, []);
+  assert.throws(() => plan.request('closing', {}), /собирается без нейросети/);
+  assert.throws(
+    () => plan.apply('closing', { lesson: plan.createSkeleton(), variables: {} }, {}),
+    /Переменная successLine ещё не готова для этапа closing/,
+  );
+
+  const state = runAll(plan, ANSWERS);
+  assert.deepEqual(state.lesson.stages.at(-1).content, [
+    { type: 'teacherNote', id: 'closing-note', text: 'Remember: The student explains two answers.' },
+  ]);
+
+  let example = { lesson: plan.createSkeleton(), variables: {} };
+  for (const step of plan.steps) example = plan.applyExample(step.key, example, { random: () => 0 });
+  assert.equal(example.lesson.stages.at(-1).content[0].text, 'Remember: One measurable sentence.');
+});
+
+test('a stage with its own fields shows the variable to the model as well', () => {
+  const plan = compileTemplate(withClosing({ ownField: true }), catalog);
+  assert.equal(plan.steps.at(-1).needsModel, true);
+  const state = runAll(plan, { ...ANSWERS, closing: { tip: 'Speak slowly.' } });
+  assert.equal(state.requests.closing.messages[1].content, 'Success line: The student explains two answers.');
+  assert.deepEqual(state.requests.closing.schema.required, ['tip']);
+  assert.equal(state.lesson.stages.at(-1).content[0].text, 'Remember: The student explains two answers. Tip: Speak slowly.');
+});
+
+test('recovery replays a stage the model writes nothing in', () => {
+  // Shown second, Closing goes right after Guess: the answers of later stages follow it.
+  const template = withClosing();
+  template.stages.splice(1, 0, template.stages.pop());
+  const plan = compileTemplate(template, catalog);
+  assert.deepEqual(plan.steps.map(step => step.key), ['guess', 'closing', 'vocabulary', 'recap']);
+  const steps = plan.steps.filter(step => step.needsModel);
+  const output = steps.map(step => `=== ${step.name} ===\n${JSON.stringify(ANSWERS[step.key])}`).join('\n\n');
+  const replay = { steps: plan.steps, start: lesson => ({ lesson, variables: {} }), apply: plan.apply };
+  const recovered = recoverLessonGeneration(output, plan.createSkeleton(), replay);
+  assert.equal(recovered.complete, true);
+  assert.deepEqual(Object.keys(recovered.recoveredSections), ['guess', 'vocabulary', 'recap']);
+});
+
+test('a static block reads only a text variable its stage has in context, under a name of its own', () => {
+  const errors = change => {
+    const template = withClosing();
+    change(template);
+    return validateTemplate(template, catalog).errors.map(({ block: id, message }) => [id, message]);
+  };
+  assert.deepEqual(errors(template => { delete stage(template, 'closing').context; }), [
+    ['closing-note', 'В блоке closing-note поле {{successLine}} не описано ни в нём, ни в другом блоке этапа, и в context этапа нет такой переменной.'],
+  ]);
+  assert.deepEqual(errors(template => {
+    stage(template, 'closing').context.Words = '$var.lessonWords';
+    block(template, 'closing', 'closing-note').component.text += ' {{lessonWords}}';
+  }), [
+    ['closing-note', 'В блок closing-note можно подставить только текстовую переменную, а lessonWords — словарь.'],
+  ]);
+  assert.deepEqual(errors(template => {
+    const note = block(template, 'closing', 'closing-note');
+    note.slots = { successLine: { rule: 'Clashes with the variable.' } };
+  }), [
+    ['closing-note', 'В блоке closing-note поле {{successLine}} неоднозначно: так называется и поле этапа, и переменная из context.'],
+  ]);
+  // A context line nobody feeds is reported once, on the line.
+  assert.deepEqual(errors(template => { block(template, 'guess', 'guess-note').slots.success.export = undefined; }), [
+    [undefined, 'context этапа closing ссылается на переменную successLine, которую никто не отдаёт.'],
+  ]);
 });
