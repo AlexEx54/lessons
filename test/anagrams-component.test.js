@@ -132,10 +132,12 @@ test('a solved word stays on the board for a moment, a restored page skips it, a
   assert.equal(lettersOf(node), 'sofa');
   assert.equal(state().currentItemId, 'word-2');
   assert.equal(node.querySelector('.anagrams__status').textContent, 'Solved!');
+  assert.ok(node.classList.contains('anagrams--celebrating'), 'the hop plays while the word is celebrated');
   await swap(node, 0, 1);
   assert.equal(sent.length, 1, 'the solved word takes no moves');
   await wait(1300);
   assert.equal(lettersOf(node), 'kcolc');
+  assert.ok(!node.classList.contains('anagrams--celebrating'));
   assert.ok(node.querySelector('.anagrams__pictures').children[1].classList.contains('anagrams__picture--current'));
   assert.equal(node.querySelectorAll('.anagrams__cat').filter(cat => !cat.hidden)[0].src, '/assets/anagrams/cat-idle.webp');
   node.updateState({}, { feedback: false });
@@ -151,6 +153,7 @@ test('a solved word stays on the board for a moment, a restored page skips it, a
   }, createDocument());
   assert.equal(lettersOf(restored), 'kcolc');
   assert.equal(restored.querySelector('.anagrams__status').textContent, '');
+  assert.ok(!restored.classList.contains('anagrams--celebrating'), 'a restored page does not replay the hop');
   restored.dispose();
 });
 

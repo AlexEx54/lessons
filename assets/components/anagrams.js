@@ -208,6 +208,7 @@
       const solved = solvedIds().length;
       score.textContent = String(solved); score.setAttribute('aria-label', `Solved: ${solved} of ${task.items.length}`);
       sound.setAttribute('aria-pressed', String(soundOn));
+      section.classList.toggle('anagrams--celebrating', celebrating);
       section.setAttribute('aria-busy', String(pending));
       tickClock();
     }
