@@ -91,7 +91,7 @@ const {
   updateSentenceBuilder,
   updateMiniSituation,
   updateMarkdownCard,
-  updateMatchWordsImage,
+  updateItemImage,
   updateCheckboxChoice,
   updateMultipleChoice,
   updateOddOneOut,
@@ -1143,13 +1143,24 @@ function getThisOrThatImageRouteParams(pathname) {
   }
 }
 
-function getMatchWordsImageRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/match-words\/([^/]+)\/items\/([^/]+)\/image$/);
+// URL segment → component type for pictures of list items.
+const ITEM_IMAGE_ROUTE_COMPONENTS = {
+  'match-words': 'matchWords',
+  anagrams: 'anagrams',
+};
+
+function getItemImageRouteParams(pathname) {
+  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/(match-words|anagrams)\/([^/]+)\/items\/([^/]+)\/image$/);
   if (!match) return null;
   try {
     const values = match.slice(1).map(value => decodeURIComponent(value).trim());
     if (values.some(value => !value)) return null;
-    return { draftId: values[0], componentId: values[1], itemId: values[2] };
+    return {
+      draftId: values[0],
+      componentType: ITEM_IMAGE_ROUTE_COMPONENTS[values[1]],
+      componentId: values[2],
+      itemId: values[3],
+    };
   } catch (_error) {
     return null;
   }
@@ -2594,10 +2605,10 @@ async function handleRequest(req, res) {
     }
 
     const thisOrThatImageRoute = getThisOrThatImageRouteParams(pathname);
-    const matchWordsImageRoute = getMatchWordsImageRouteParams(pathname);
+    const itemImageRoute = getItemImageRouteParams(pathname);
     const illustratedTextPanelImageRoute = getIllustratedTextPanelImageRouteParams(pathname);
     const textReadingImageRoute = getTextReadingImageRouteParams(pathname);
-    const imageRoute = thisOrThatImageRoute || matchWordsImageRoute || illustratedTextPanelImageRoute || textReadingImageRoute;
+    const imageRoute = thisOrThatImageRoute || itemImageRoute || illustratedTextPanelImageRoute || textReadingImageRoute;
     if (imageRoute) {
       const user = requireAdminAuth(req, res);
       if (!user) return;
@@ -2630,10 +2641,11 @@ async function handleRequest(req, res) {
             optionId: imageRoute.optionId,
             imageSrc,
           }, database);
-        } else if (matchWordsImageRoute) {
-          result = updateMatchWordsImage({
+        } else if (itemImageRoute) {
+          result = updateItemImage({
             id: imageRoute.draftId,
             ownerAdminId: user.id,
+            componentType: imageRoute.componentType,
             componentId: imageRoute.componentId,
             itemId: imageRoute.itemId,
             imageSrc,

@@ -1029,6 +1029,16 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.equal((await fetch(matchWordsImageEndpoint, { method: 'DELETE', headers: { Cookie: firstAdminCookie } })).status, 200);
   assert.equal((await fetch(`${baseUrl}${matchWordsImageSrc}`, { headers: { Cookie: firstAdminCookie } })).status, 404);
 
+  // Template 1 has no anagrams: the address is served, the store refuses, and the upload is not kept.
+  const draftAssets = () => fs.readdirSync(path.join(temporaryDirectory, 'draft-assets', created.id));
+  const assetsBeforeAnagram = draftAssets();
+  const anagramImageResponse = await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/anagrams/room-words/items/word-1/image`, {
+    method: 'PUT', headers: { 'Content-Type': 'image/png', Cookie: firstAdminCookie }, body: png,
+  });
+  assert.equal(anagramImageResponse.status, 404);
+  assert.match((await anagramImageResponse.json()).error, /Элемент «Анаграммы» не найден/);
+  assert.deepEqual(draftAssets(), assetsBeforeAnagram);
+
   const panelEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/illustrated-text-panels/lead-in-gamer-message`;
   assert.equal((await fetch(panelEndpoint, {
     method: 'PATCH',

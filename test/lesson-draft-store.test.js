@@ -29,7 +29,7 @@ const {
   updateGapFill,
   updateDragWordsInText,
   updateMarkdownCard,
-  updateMatchWordsImage,
+  updateItemImage,
   updateCheckboxChoice,
   updateMultipleChoice,
   updatePersonalizedQuestions,
@@ -1548,26 +1548,72 @@ test('match words image URL can be added and removed only from an owned review d
       items: [{ id: 'first-word', term: 'First', imagePrompt: 'First prompt' }],
     }] }],
   }, database);
-  const added = updateMatchWordsImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'match-words', itemId: 'first-word', imageSrc: '/asset.png',
+  const added = updateItemImage({
+    id: ready.id, ownerAdminId: owner.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/asset.png',
   }, database);
   assert.deepEqual(added.unusedImageSrcs, []);
   assert.equal(added.draft.content.stages[0].content[0].items[0].imageSrc, '/asset.png');
-  const removed = updateMatchWordsImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'match-words', itemId: 'first-word', imageSrc: null,
+  const removed = updateItemImage({
+    id: ready.id, ownerAdminId: owner.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: null,
   }, database);
   assert.deepEqual(removed.unusedImageSrcs, ['/asset.png']);
   assert.equal(removed.draft.content.stages[0].content[0].items[0].imageSrc, undefined);
-  assert.throws(() => updateMatchWordsImage({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'match-words', itemId: 'first-word', imageSrc: '/other.png',
+  assert.throws(() => updateItemImage({
+    id: ready.id, ownerAdminId: outsider.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/other.png',
   }, database), /не найден/);
-  assert.throws(() => updateMatchWordsImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'match-words', itemId: 'missing', imageSrc: '/missing.png',
+  assert.throws(() => updateItemImage({
+    id: ready.id, ownerAdminId: owner.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'missing', imageSrc: '/missing.png',
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateMatchWordsImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'match-words', itemId: 'first-word', imageSrc: '/late.png',
+  assert.throws(() => updateItemImage({
+    id: ready.id, ownerAdminId: owner.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/late.png',
   }, database), /только черновик на проверке/);
+  database.close();
+});
+
+test('anagram pictures are replaced per word, one file per prompt, only in an owned review draft', () => {
+  const database = openDatabase(':memory:');
+  const owner = admin(database, 'anagram-image-owner');
+  const outsider = admin(database, 'anagram-image-outsider');
+  const pending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Anagram images', template: 'template-1' }, database);
+  const ready = completeLessonDraft(pending.id, owner.id, {
+    stages: [{ content: [{
+      type: 'anagrams',
+      id: 'room-words',
+      items: [
+        { id: 'word-1', word: 'sofa', imagePrompt: 'A sofa' },
+        { id: 'word-2', word: 'lamp', imagePrompt: 'A lamp' },
+        { id: 'word-3', word: 'clock' },
+      ],
+    }, {
+      type: 'matchWords',
+      id: 'match-words',
+      items: [{ id: 'word-1', term: 'Sofa', imagePrompt: 'A sofa' }],
+    }] }],
+  }, database);
+  const update = (fields, by = owner) => updateItemImage({
+    id: ready.id, ownerAdminId: by.id, componentType: 'anagrams', componentId: 'room-words', itemId: 'word-1', ...fields,
+  }, database);
+  const pictures = draft => draft.content.stages[0].content.map(component => component.items[0].imageSrc);
+
+  const added = update({ imageSrc: '/sofa-one.webp' });
+  assert.deepEqual(added.unusedImageSrcs, []);
+  assert.deepEqual(pictures(added.draft), ['/sofa-one.webp', '/sofa-one.webp']);
+  assert.equal(added.draft.content.stages[0].content[0].items[1].imageSrc, undefined);
+  const replaced = update({ imageSrc: '/sofa-two.webp' });
+  assert.deepEqual(replaced.unusedImageSrcs, ['/sofa-one.webp']);
+  assert.deepEqual(pictures(replaced.draft), ['/sofa-two.webp', '/sofa-two.webp']);
+  const removed = update({ imageSrc: null });
+  assert.deepEqual(removed.unusedImageSrcs, ['/sofa-two.webp']);
+  assert.deepEqual(pictures(removed.draft), [undefined, undefined]);
+
+  assert.throws(() => update({ imageSrc: '/other.webp' }, outsider), /Черновик урока не найден/);
+  assert.throws(() => update({ itemId: 'missing', imageSrc: '/missing.webp' }), /Элемент «Анаграммы» не найден/);
+  assert.throws(() => update({ componentId: 'match-words', imageSrc: '/other-type.webp' }), /Элемент «Анаграммы» не найден/);
+  assert.throws(() => update({ itemId: 'word-3', imageSrc: '/no-prompt.webp' }), /Слот изображения «Анаграммы» повреждён/);
+  assert.throws(() => update({ componentType: 'thisOrThat', imageSrc: '/wrong.webp' }), /нет картинок у элементов/);
+  publishLessonDraft(ready.id, owner.id, database);
+  assert.throws(() => update({ imageSrc: '/late.webp' }), /только черновик на проверке/);
   database.close();
 });
 
