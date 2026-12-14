@@ -8,6 +8,7 @@
     dropdownChoice: ['DropdownChoiceComponent', 'renderDropdownChoice'],
     gapFill: ['GapFillComponent', 'renderGapFill'],
     sentenceBuilder: ['SentenceBuilderComponent', 'renderSentenceBuilder'],
+    anagrams: ['AnagramsComponent', 'renderAnagrams'],
     sentenceMatching: ['SentenceMatchingComponent', 'renderSentenceMatching'],
     categorySort: ['CategorySortComponent', 'renderCategorySort'],
     lineOrder: ['LineOrderComponent', 'renderLineOrder'],
