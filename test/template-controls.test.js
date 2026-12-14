@@ -196,6 +196,33 @@ test('an anagrams block tidies the words, numbers them neutrally and names the b
   assert.match(lines[rule + 2], /no text, letters or numbers/);
 });
 
+// The order of the sectors is dealt by id on the server; the ids say nothing about the tasks.
+test('a spin-the-wheel block tidies the sectors, numbers them neutrally and names the block in its errors', () => {
+  const control = CONTROL_CATALOG.get('spinWheel');
+  const context = { id: 'try-again', params: { sectors: 4 }, chrome: { title: 'Try again' } };
+  const items = [
+    { label: ' The **cat** ', task: 'Describe the cat\nin the picture.' },
+    { label: 'Colours', task: 'Name five colours you can see.' },
+    { label: 'Use "cosy"', task: 'Make a sentence with the word "cosy".' },
+    { label: 'Spelling', task: 'Spell two new words without looking.' },
+  ];
+  const component = control.build({ items }, context);
+  assert.equal(component.title, 'Try again');
+  assert.deepEqual(component.items.map(({ id, label }) => [id, label]),
+    [['option-1', 'The cat'], ['option-2', 'Colours'], ['option-3', 'Use "cosy"'], ['option-4', 'Spelling']]);
+  assert.equal(component.items[0].task, 'Describe the cat in the picture.');
+  for (const [sector, message] of [
+    [{ label: 'A label that is far too long', task: 'Talk.' }, /«Try again»: подпись сектора 1 длиннее 24 символов/],
+    [{ label: 'Colours', task: 'Talk.' }, /«Try again»: подписи секторов не должны повторяться/],
+    [{ label: 'Draw', task: 'Draw <b>it</b>.' }, /«Try again»: Нужен обычный текст/],
+  ]) assert.throws(() => control.build({ items: [sector, ...items.slice(1)] }, context), message);
+  assert.throws(() => control.build({ items: items.slice(1) }, context), /нужно ровно 4/);
+
+  const template = compileTemplate(singleBlockTemplate(control, { sectors: 8 }), CONTROL_CATALOG);
+  const { messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
+  assert.match(messages[0].content, /items: exactly eight sectors of a spin-the-wheel game.*at most 24 characters.*at most 200 characters\./);
+});
+
 // The words of the gaps come from the instructions too: the lesson vocabulary or any
 // other words the teacher names.
 test('a Vocabulary in Context block takes the words of its gaps from its instructions', () => {
