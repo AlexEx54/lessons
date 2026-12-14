@@ -27,30 +27,37 @@
       "context": {
         "Picture topic": "$input.topic"
       },
-      "instructions": "This is a four-minute Warm-Up: the learner reads a tongue twister on the topic of the lesson three times, faster each time.\nAll content must be natural English at the target CEFR level.",
+      "instructions": "This is a four-minute Warm-Up: the learner reads a tongue twister on the topic of the lesson three times, faster each time.\nAll content must be natural English at the target CEFR level. Image prompts must be in English.",
       "blocks": [
         {
           "id": "warm-up-teacher-note",
           "kind": "static",
           "component": {
             "type": "teacherNote",
-            "text": "**Goal:** Warm up the mouth and the mind before the lesson.\n\n**Say:** “Let’s start with a tongue twister! Read it three times. Each time, try to read it faster.”\n\n**Then:** Read it once yourself, slowly and clearly. Time each try of the student and celebrate the fastest one.\n\n**Keep it fun:** Laugh at the mistakes together and do not correct anything here."
+            "text": "**Goal:** Warm up the mouth and the mind before the lesson.\n\n**Say:** “Let’s start with a tongue twister! Look at the picture and read it three times. Each time, try to read it faster.”\n\n**Then:** Read it once yourself, slowly and clearly. Time each try of the student and celebrate the fastest one.\n\n**Keep it fun:** Laugh at the mistakes together and do not correct anything here."
           }
         },
         {
           "id": "warm-up-tongue-twister",
           "kind": "static",
           "component": {
-            "type": "textPanel",
-            "text": "{l}**Tongue Twister**{/l}\n\n{muted}{s}Read this tongue twister 3 times. Each time try to read faster.{/s}{/muted}\n\n{{tongueTwister}}",
-            "backgroundColor": "#FFF4E8",
-            "accentColor": "#20243B",
-            "showBorder": true
+            "type": "illustratedTextPanel",
+            "text": "{l}**{{tongueTwister}}**{/l}\n\n{s}Read it three times. Each time, read faster!{/s}",
+            "layout": "scene",
+            "label": "Tongue Twister",
+            "backgroundColor": "#252A38",
+            "leadingPicture": {
+              "imagePrompt": "{{twisterImagePrompt}}"
+            }
           },
           "slots": {
             "tongueTwister": {
-              "rule": "A short, fun tongue twister of one or two lines on the Picture topic, in which most words start with the same sound, for example b or p. It makes sense and uses easy words at the target CEFR level. Plain text without Markdown.",
+              "rule": "A short, fun tongue twister on the Picture topic: one or two sentences on a single line, in which most words start with the same sound, for example b or p. Its hero is the main character of the Picture topic, and it makes sense and uses easy words at the target CEFR level. Plain text without Markdown.",
               "example": "Busy Olly bakes big brown buns, but the bubbling butter burns the buns!"
+            },
+            "twisterImagePrompt": {
+              "rule": "An image prompt for a large square picture of the tongue twister: its hero doing what the tongue twister says, with a funny face, close up on a plain light background. Show only the hero and the things the tongue twister names: no room, place or other people, because the next stage reveals the Picture of the lesson. Nothing in the picture carries writing. A bright, friendly modern educational illustration with flat colours, suitable for children and teenagers. End the prompt with “no text”.",
+              "example": "A cheerful purple octopus in a white chef’s hat holds a tray of big brown buns in two arms, while a small pan of bubbling butter smokes in another arm and the octopus looks at it in funny surprise, close up on a plain light background. Square picture, bright, friendly modern educational illustration, flat colours, no text."
             }
           }
         }

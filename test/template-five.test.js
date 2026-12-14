@@ -43,6 +43,12 @@ test('Template 5 builds its synthetic lesson from its examples without warnings'
   assert.equal(byId(stage('reading'), 'reading-text').textImage.imagePrompt, picture);
   assert.equal(byId(stage('picture-description'), 'picture-description-picture').leadingPicture.imagePrompt, picture);
 
+  // The Warm Up has a picture of its own: the tongue twister's hero, not the Picture it would give away.
+  const twister = byId(stage('warm-up'), 'warm-up-tongue-twister');
+  assert.equal(twister.text, '{l}**Busy Olly bakes big brown buns, but the bubbling butter burns the buns!**{/l}\n\n{s}Read it three times. Each time, read faster!{/s}');
+  assert.match(twister.leadingPicture.imagePrompt, /^A cheerful purple octopus in a white chef’s hat/);
+  assert.notEqual(twister.leadingPicture.imagePrompt, picture);
+
   const focus = stage('vocabulary-focus');
   const listen = byId(focus, 'vocabulary-focus-listen');
   assert.equal(listen.type, 'checkboxChoice');
