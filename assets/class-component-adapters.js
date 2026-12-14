@@ -124,7 +124,7 @@
       },
     }],
   ]);
-  for (const type of ['dragWordsInText', 'matchWords', 'sentenceBuilder', 'anagrams', 'sentenceMatching', 'categorySort', 'lineOrder', 'dropdownChoice', 'fillInBlanks', 'describeAndGuess', 'multipleChoice', 'oddOneOut', 'factOrMyth', 'checkboxChoice', 'gapFill', 'miniSituation', 'sentenceCorrection']) {
+  for (const type of ['dragWordsInText', 'matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'sentenceMatching', 'categorySort', 'lineOrder', 'dropdownChoice', 'fillInBlanks', 'describeAndGuess', 'multipleChoice', 'oddOneOut', 'factOrMyth', 'checkboxChoice', 'gapFill', 'miniSituation', 'sentenceCorrection']) {
     adapters.set(type, {
       options(component, session) {
         return {
@@ -150,7 +150,7 @@
         const previous = state.exercises?.[action.componentId] || {};
         let next = previous;
         // Reapply queued actions with the same rules as the component and server.
-        if (type === 'sentenceBuilder' || type === 'anagrams' || type === 'sentenceCorrection' || type === 'gapFill' || type === 'miniSituation' || type === 'dragWordsInText' || type === 'dropdownChoice' || type === 'matchWords' || type === 'sentenceMatching' || type === 'categorySort' || type === 'lineOrder' || type === 'multipleChoice' || type === 'oddOneOut' || type === 'factOrMyth' || type === 'checkboxChoice') {
+        if (type === 'sentenceBuilder' || type === 'anagrams' || type === 'spinWheel' || type === 'sentenceCorrection' || type === 'gapFill' || type === 'miniSituation' || type === 'dragWordsInText' || type === 'dropdownChoice' || type === 'matchWords' || type === 'sentenceMatching' || type === 'categorySort' || type === 'lineOrder' || type === 'multipleChoice' || type === 'oddOneOut' || type === 'factOrMyth' || type === 'checkboxChoice') {
           next = window.ExerciseState.apply(component.presentation, previous, action);
           state.exercises = { ...state.exercises, [action.componentId]: next };
           return;
@@ -168,7 +168,7 @@
       update(node, component, session) {
         node.updateState(session.state.exercises?.[component.id] || {}, {
           feedback: session.feedback,
-          pending: session.pendingActions?.some(action => action.componentId === component.id && (['sentenceBuilder', 'anagrams'].includes(type) || action.type === 'match-word')),
+          pending: session.pendingActions?.some(action => action.componentId === component.id && (['sentenceBuilder', 'anagrams', 'spinWheel'].includes(type) || action.type === 'match-word')),
         });
         node.setInteractive(canAnswer(session) && (type !== 'sentenceCorrection' || session.role === 'student'));
         if (type === 'describeAndGuess' || (type === 'gapFill' && (component.presentation || component).studentVisibility === 'controlled')) {
