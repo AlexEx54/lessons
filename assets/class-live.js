@@ -20,6 +20,10 @@
   }
   let feedback = false;
   let pointerComponentIds = [];
+  // How far the server's clock is ahead of this page's, so timed exercises count alike on every screen.
+  let clockOffset = 0;
+  const serverNow = () => Date.now() + clockOffset;
+  const syncClock = payload => { if (Number.isFinite(payload.serverTime)) clockOffset = payload.serverTime - Date.now(); };
   const sendEphemeral = message => {
     if (connected && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   };
@@ -90,7 +94,7 @@
     const stage = viewState.lesson?.stages.find(stage => stage.id === action.stageId);
     return stage && window.ComponentTree.collectComponents([stage]).find(component => component.id === action.componentId);
   }
-  function session(state = confirmed) { return { role, connected, peerPresent, sendMedia, state, students, send: enqueue, pendingActions: pending, feedback }; }
+  function session(state = confirmed) { return { role, connected, peerPresent, sendMedia, state, students, send: enqueue, pendingActions: pending, feedback, now: serverNow }; }
   function enqueue(action) {
     if (!connected) { paint(); return; }
     pending.push({ ...action, stageId: action.stageId || viewedStageId() });
@@ -137,6 +141,7 @@
   }
   function receiveState(payload) {
     feedback = payload.type === 'action';
+    syncClock(payload);
     const previousStage = viewState.lesson?.stages[viewState.activeIndex];
     const previousTeacherStageId = confirmed?.activeStageId;
     confirmed = payload.state;
@@ -270,6 +275,7 @@
       const response = await fetch(`/api/sessions/${sessionId}/live?role=${role}`, { cache: 'no-store' });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Не удалось открыть класс.');
+      syncClock(payload);
       confirmed = payload.state;
       students = payload.students || null;
       pointerComponentIds = payload.pointerComponentIds || [];

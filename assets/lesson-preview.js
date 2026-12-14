@@ -27,11 +27,12 @@
     byId('lesson-error').hidden = false;
     byId('lesson-error-message').textContent = message;
   }
-  // There is no server to wait for, so an action applies at once, as if it were already confirmed.
+  // There is no server to wait for, so an action applies at once, as if it were already confirmed,
+  // and the page's clock stands in for the server's.
   function act(action, actor = role) {
     const stageId = action.stageId || viewedStageId();
     try {
-      if (!rules.applyAction(lesson, state, actor, { ...action, stageId })) return;
+      if (!rules.applyAction(lesson, state, actor, { ...action, stageId, at: Date.now() })) return;
     } catch (error) { notify(error.message); return; }
     feedback = true;
     show(action.type === 'reset-stage' ? stageId : null);
