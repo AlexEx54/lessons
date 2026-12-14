@@ -45,7 +45,7 @@
             "text": "{l}**{{tongueTwister}}**{/l}\n\n{s}Read it three times. Each time, read faster!{/s}",
             "layout": "scene",
             "label": "Tongue Twister",
-            "backgroundColor": "#252A38",
+            "backgroundColor": "#DED6FA",
             "leadingPicture": {
               "imagePrompt": "{{twisterImagePrompt}}"
             }
@@ -91,7 +91,7 @@
             "text": "{{leadInQuestions}}",
             "layout": "poster",
             "label": "Look and Guess",
-            "backgroundColor": "#252A38",
+            "backgroundColor": "#FFFFFF",
             "leadingPicture": {
               "imagePrompt": "{{sceneImagePrompt}}"
             }
@@ -460,7 +460,7 @@
             "text": "Describe the picture using the words from the lesson.",
             "layout": "poster",
             "label": "Try Again",
-            "backgroundColor": "#252A38",
+            "backgroundColor": "#FFFFFF",
             "leadingPicture": {
               "imagePrompt": "{{pictureScene}}"
             }
