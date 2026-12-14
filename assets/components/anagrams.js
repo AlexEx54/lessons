@@ -108,14 +108,16 @@
     for (const cat of [idleCat, happyCat]) { cat.alt = ''; cat.draggable = false; }
     const pictures = el('ol', 'pictures'); pictures.style.setProperty('--an-words', task.items.length);
     pictures.setAttribute('aria-label', 'Pictures');
-    const thumbs = new Map(task.items.map((item, index) => {
+    // A word's picture, or its number while it has none.
+    function showPicture(holder, item, emptyClass) {
+      const index = task.items.indexOf(item), image = item.imageSrc ? el('img') : null;
+      if (image) { image.src = item.imageSrc; image.alt = `Picture ${index + 1}`; image.draggable = false; }
+      holder.replaceChildren(image || doc.createTextNode(String(index + 1)));
+      holder.classList.toggle(emptyClass, !image);
+    }
+    const thumbs = new Map(task.items.map(item => {
       const thumb = el('li', 'picture');
-      if (item.imageSrc) {
-        const image = el('img'); image.src = item.imageSrc; image.alt = `Picture ${index + 1}`; image.draggable = false;
-        thumb.append(image);
-      } else {
-        thumb.classList.add('anagrams__picture--empty'); thumb.textContent = String(index + 1);
-      }
+      showPicture(thumb, item, 'anagrams__picture--empty');
       pictures.append(thumb);
       return [item.id, thumb];
     }));
@@ -126,6 +128,77 @@
     if (answers.size) board.append(answer);
     board.append(done, idleCat, happyCat, pictures, timer, score);
     section.append(el('h2', 'title', task.title), el('p', 'instruction', task.instruction), board, status);
+    // Only the draft's editor passes `onUpload`: a class or library page never shows this list.
+    if (author && typeof settings.onUpload === 'function') section.append(pictureEditor());
+
+    // The pictures are put in by hand, one row per word, while the game on the board goes on.
+    function pictureEditor() {
+      const box = el('div', 'editor'), list = el('ol', 'edit-list');
+      box.append(el('h3', 'edit-title', 'Картинки к словам'), list);
+      const notify = message => settings.onMessage?.(message);
+      let saving = false;
+      const rows = author.items.map(source => {
+        const item = itemOf(source.id);
+        const row = el('li', 'edit-row'), picture = el('span', 'edit-picture'), text = el('div', 'edit-text');
+        const copy = el('button', 'edit-action', 'Скопировать промт');
+        const upload = el('button', 'edit-action'), remove = el('button', 'edit-action', 'Удалить');
+        remove.classList.add('anagrams__edit-action--remove');
+        const input = el('input'); input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp'; input.hidden = true;
+        const actions = el('div', 'edit-actions');
+        text.append(el('strong', 'edit-word', source.word), el('p', 'edit-prompt', source.imagePrompt));
+        actions.append(copy, upload, remove, input);
+        row.append(picture, text, actions);
+        list.append(row);
+        copy.addEventListener('click', async () => {
+          try {
+            await root.navigator.clipboard.writeText(source.imagePrompt);
+            notify('Промт скопирован.');
+          } catch {
+            notify('Не удалось скопировать промт.');
+          }
+        });
+        upload.addEventListener('click', () => input.click());
+        input.addEventListener('change', () => {
+          const file = input.files?.[0];
+          input.value = '';
+          if (file) save(() => settings.onUpload(file, task.id, item.id));
+        });
+        remove.addEventListener('click', () => {
+          if (typeof root.confirm === 'function' && !root.confirm(`Удалить картинку к слову «${source.word}»?`)) return;
+          save(() => settings.onDelete(task.id, item.id));
+        });
+        return { item, picture, upload, remove, buttons: [copy, upload, remove] };
+      });
+      function paintRows() {
+        box.setAttribute('aria-busy', String(saving));
+        for (const { item, picture, upload, remove, buttons } of rows) {
+          showPicture(picture, item, 'anagrams__edit-picture--empty');
+          upload.textContent = item.imageSrc ? 'Заменить' : 'Загрузить';
+          remove.hidden = !item.imageSrc || typeof settings.onDelete !== 'function';
+          for (const button of buttons) button.disabled = saving;
+        }
+      }
+      // The saved component brings every word's picture: one file can stand for several words.
+      async function save(change) {
+        if (saving) return;
+        saving = true; paintRows();
+        try {
+          const saved = model.normalizeAnagrams(await change());
+          for (const { id, imageSrc } of saved.items) {
+            const item = itemOf(id);
+            if (!item || item.imageSrc === imageSrc) continue;
+            if (imageSrc) item.imageSrc = imageSrc; else delete item.imageSrc;
+            showPicture(thumbs.get(id), item, 'anagrams__picture--empty');
+          }
+        } catch {
+          // The editor has already shown the error.
+        } finally {
+          saving = false; paintRows();
+        }
+      }
+      paintRows();
+      return box;
+    }
 
     function makeTile(tile) {
       const node = el('button', 'tile', tile.letter); node.dataset.tileId = tile.id;

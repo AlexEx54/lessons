@@ -141,11 +141,8 @@
       onDelete: state.draftStatus === 'review' ? deleteThisOrThatImage : undefined,
       onMessage: showToast,
     }),
-    matchWords: () => ({
-      onUpload: state.draftStatus === 'review' ? uploadMatchWordsImage : undefined,
-      onDelete: state.draftStatus === 'review' ? deleteMatchWordsImage : undefined,
-      onMessage: showToast,
-    }),
+    matchWords: () => itemImageOptions('matchWords'),
+    anagrams: () => itemImageOptions('anagrams'),
     dropdownChoice: () => ({
       onSave: state.draftStatus === 'review' ? saveDropdownChoice : undefined,
       onDirtyChange: (dirty, componentId) => {
@@ -480,10 +477,6 @@
     return findComponent(lesson, 'thisOrThat', componentId);
   }
 
-  function findMatchWords(lesson, componentId) {
-    return findComponent(lesson, 'matchWords', componentId);
-  }
-
   function findTextPanel(lesson, panelId) {
     return findComponent(lesson, 'textPanel', panelId);
   }
@@ -601,40 +594,44 @@
     return updateThisOrThatImage('DELETE', componentId, itemId, optionId);
   }
 
-  function matchWordsImageUrl(componentId, itemId) {
-    return `/api/lesson-drafts/${encodeURIComponent(state.draftId)}`
-      + `/match-words/${encodeURIComponent(componentId)}`
-      + `/items/${encodeURIComponent(itemId)}/image`;
+  // Components whose list items carry one picture each, by the server's URL segment.
+  const ITEM_IMAGE_COMPONENTS = {
+    matchWords: { path: 'match-words', name: 'Match the Words' },
+    anagrams: { path: 'anagrams', name: 'Анаграммы' },
+  };
+
+  function itemImageOptions(type) {
+    const editable = state.draftStatus === 'review';
+    return {
+      onUpload: editable ? (file, componentId, itemId) => updateItemImage(type, 'PUT', componentId, itemId, file) : undefined,
+      onDelete: editable ? (componentId, itemId) => updateItemImage(type, 'DELETE', componentId, itemId) : undefined,
+      onMessage: showToast,
+    };
   }
 
-  async function updateMatchWordsImage(method, componentId, itemId, file) {
+  async function updateItemImage(type, method, componentId, itemId, file) {
+    const { path, name } = ITEM_IMAGE_COMPONENTS[type];
     try {
-      const response = await fetch(matchWordsImageUrl(componentId, itemId), {
+      const url = `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/${path}`
+        + `/${encodeURIComponent(componentId)}/items/${encodeURIComponent(itemId)}/image`;
+      const response = await fetch(url, {
         method,
         headers: file ? { 'Content-Type': file.type } : undefined,
         body: file || undefined,
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить изображение Match the Words.');
+      if (!response.ok) throw new Error(payload.error || `Не удалось сохранить изображение «${name}».`);
       if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
       state.lesson = payload.draft.content;
       state.draftStatus = payload.draft.status;
-      const saved = findMatchWords(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Match the Words не найден в черновике.');
+      const saved = findComponent(state.lesson, type, componentId);
+      if (!saved) throw new Error(`Сохранённый компонент «${name}» не найден в черновике.`);
       showToast(method === 'DELETE' ? 'Изображение удалено.' : 'Изображение сохранено.');
       return saved;
     } catch (error) {
-      showToast(error.message || 'Не удалось сохранить изображение Match the Words.');
+      showToast(error.message || `Не удалось сохранить изображение «${name}».`);
       throw error;
     }
-  }
-
-  function uploadMatchWordsImage(file, componentId, itemId) {
-    return updateMatchWordsImage('PUT', componentId, itemId, file);
-  }
-
-  function deleteMatchWordsImage(componentId, itemId) {
-    return updateMatchWordsImage('DELETE', componentId, itemId);
   }
 
   function illustratedTextPanelImageUrl(panelId, side) {

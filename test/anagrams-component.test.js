@@ -56,7 +56,7 @@ test('the draft deals the letters and shows the answer; a student board carries 
   assert.equal(clock.children[0].alt, 'Picture 1');
   assert.ok(clock.classList.contains('anagrams__picture--current'));
   assert.ok(sofa.classList.contains('anagrams__picture--empty'));
-  assert.equal(sofa.textContent, '2');
+  assert.equal(sofa.children[0].textContent, '2');
   assert.equal(draft.querySelector('.anagrams__timer').textContent, '0');
   assert.equal(draft.querySelector('.anagrams__score').textContent, '0');
   assert.equal(draft.querySelectorAll('.anagrams__cat').filter(cat => !cat.hidden)[0].src, '/assets/anagrams/cat-idle.webp');
@@ -242,4 +242,95 @@ test('sounds are synthesized after the first press and the mute choice is rememb
   } finally {
     stored.clear(); delete globalThis.AudioContext;
   }
+});
+
+test('the draft editor lists every word with its prompt and replaces pictures without resetting the game', async () => {
+  const component = source('clock', 'sofa');
+  const calls = [];
+  let reply;
+  const node = renderAnagrams(component, {
+    onUpload: (file, componentId, itemId) => {
+      calls.push(['upload', file.name, componentId, itemId]);
+      return new Promise((resolve, reject) => { reply = { resolve, reject }; });
+    },
+    onDelete: (componentId, itemId) => {
+      calls.push(['delete', componentId, itemId]);
+      return Promise.resolve(component);
+    },
+  }, createDocument());
+  const rows = node.querySelectorAll('.anagrams__edit-row');
+  const row = index => {
+    const [copy, upload, remove] = rows[index].querySelectorAll('.anagrams__edit-action');
+    return { picture: rows[index].querySelector('.anagrams__edit-picture'), copy, upload, remove,
+      input: rows[index].querySelector('input') };
+  };
+  const thumb = index => node.querySelector('.anagrams__pictures').children[index];
+  assert.equal(node.querySelector('.anagrams__edit-title').textContent, 'Картинки к словам');
+  assert.deepEqual(rows.map(item => item.querySelector('.anagrams__edit-word').textContent), ['clock', 'sofa']);
+  assert.equal(rows[1].querySelector('.anagrams__edit-prompt').textContent, 'a sofa in a cosy room');
+  assert.ok(row(0).picture.classList.contains('anagrams__edit-picture--empty'));
+  assert.equal(row(0).picture.children[0].textContent, '1');
+  assert.equal(row(0).upload.textContent, 'Загрузить');
+  assert.equal(row(0).remove.hidden, true);
+  assert.equal(row(0).input.accept, 'image/jpeg,image/png,image/webp');
+
+  await swap(node, 0, 1);
+  const letters = lettersOf(node);
+  row(0).input.files = [{ name: 'clock.png' }];
+  await fire(row(0).input, 'change');
+  assert.deepEqual(calls, [['upload', 'clock.png', 'anagrams', 'word-1']]);
+  assert.equal(row(1).upload.disabled, true);
+  assert.equal(node.querySelector('.anagrams__editor').getAttribute('aria-busy'), 'true');
+  // One file for both words: the saved component brings every picture.
+  reply.resolve({ ...component, items: component.items.map(item => ({ ...item, imageSrc: '/media/room.webp' })) });
+  await wait(0);
+  for (const index of [0, 1]) {
+    assert.equal(thumb(index).children[0].src, '/media/room.webp');
+    assert.equal(row(index).picture.children[0].src, '/media/room.webp');
+    assert.equal(row(index).upload.textContent, 'Заменить');
+    assert.equal(row(index).remove.hidden, false);
+    assert.equal(row(index).upload.disabled, false);
+  }
+  assert.ok(!thumb(0).classList.contains('anagrams__picture--empty'));
+  assert.equal(lettersOf(node), letters);
+
+  // A failed upload leaves the pictures as they were.
+  row(1).input.files = [{ name: 'sofa.png' }];
+  await fire(row(1).input, 'change');
+  reply.reject(new Error('Too big'));
+  await wait(0);
+  assert.equal(thumb(1).children[0].src, '/media/room.webp');
+  assert.equal(row(1).upload.disabled, false);
+
+  globalThis.confirm = () => false;
+  await fire(row(0).remove);
+  assert.equal(calls.length, 2);
+  globalThis.confirm = () => true;
+  await fire(row(0).remove);
+  await wait(0);
+  assert.deepEqual(calls.at(-1), ['delete', 'anagrams', 'word-1']);
+  assert.ok(thumb(0).classList.contains('anagrams__picture--empty'));
+  assert.equal(thumb(0).children[0].textContent, '1');
+  assert.equal(row(0).upload.textContent, 'Загрузить');
+  assert.equal(row(0).remove.hidden, true);
+  delete globalThis.confirm;
+  node.dispose();
+});
+
+test('the prompt is copied for the image generator; class and library pages get no editor', async () => {
+  const messages = [], copied = [];
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { copied.push(text); } } });
+  const node = renderAnagrams(source('clock'), { onUpload() {}, onMessage: message => messages.push(message) }, createDocument());
+  await fire(node.querySelector('.anagrams__edit-action'));
+  assert.deepEqual(copied, ['a clock in a cosy room']);
+  assert.deepEqual(messages, ['Промт скопирован.']);
+  delete navigator.clipboard;
+  node.dispose();
+
+  const library = renderAnagrams(source('clock'), {}, createDocument());
+  assert.equal(library.querySelector('.anagrams__editor'), null);
+  library.dispose();
+  const { node: lesson } = classBoard(['clock'], [[4, 3, 2, 1, 0]], { onUpload() {} });
+  assert.equal(lesson.querySelector('.anagrams__editor'), null);
+  lesson.dispose();
 });

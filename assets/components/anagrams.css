@@ -54,6 +54,22 @@
 .anagrams__timer{bottom:11cqw;width:13cqw;height:13cqw;border-radius:50%;font-size:4.6cqw}
 .anagrams__score{bottom:2cqw;width:14cqw;height:7cqw;border-radius:3.5cqw;font-size:3.2cqw}
 
+/* Draft only: the list where the pictures are put in by hand, one row per word. */
+.anagrams__editor{margin-top:16px;padding:12px;border:1px solid #e1e6f0;border-radius:12px;background:#fbfcfe;font-family:system-ui,sans-serif}
+.anagrams__editor[aria-busy=true]{opacity:.72}
+.anagrams__edit-title{margin:0 0 10px;color:#172651;font-size:14px;font-weight:750}
+.anagrams__edit-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.anagrams__edit-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px;border:1px solid #e9edf4;border-radius:10px;background:#fff}
+.anagrams__edit-picture{display:grid;place-items:center;width:64px;height:64px;overflow:hidden;border-radius:8px}
+.anagrams__edit-picture img{width:100%;height:100%;object-fit:cover}
+.anagrams__edit-picture--empty{background:#eaf4fc;color:#8aa3b8;font-size:20px;font-weight:800}
+.anagrams__edit-word{color:#172651;font-size:14px;text-transform:uppercase;letter-spacing:.06em}
+.anagrams__edit-prompt{margin:3px 0 0;color:#656a80;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.anagrams__edit-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.anagrams__edit-action{min-height:31px;padding:0 10px;border:1px solid #d8d2f4;border-radius:7px;background:#fff;color:#4c35bd;font:750 12px/1 system-ui,sans-serif;cursor:pointer}
+.anagrams__edit-action:disabled{cursor:default;opacity:.6}
+.anagrams__edit-action--remove{border-color:#f2c9cd;color:#d53f4b}
+
 /* Phones: a taller board, counters move up next to the sound button, the strip spans the width. */
 @container (max-width:520px){
   .anagrams__board{aspect-ratio:4/5;border-radius:6cqw;background-position:30% bottom}
@@ -70,6 +86,9 @@
   .anagrams__picture img,.anagrams__picture--empty{border-radius:2.6cqw}
   .anagrams__picture--empty{font-size:5cqw}
   .anagrams__picture--solved::after{width:5.5cqw;height:5.5cqw;font-size:3.2cqw}
+  .anagrams__edit-row{grid-template-columns:56px minmax(0,1fr)}
+  .anagrams__edit-picture{width:56px;height:56px}
+  .anagrams__edit-actions{grid-column:1/-1;justify-content:flex-start}
 }
 
 @media (prefers-reduced-motion:reduce){
