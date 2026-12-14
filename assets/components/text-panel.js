@@ -8,9 +8,9 @@
   const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   const HEX_COLOR = /^#[0-9a-f]{6}$/i;
   const SIDES = new Set(['leading', 'trailing']);
-  // The scene layout shows one large leading picture beside the text and an optional
-  // label above the text.
-  const SCENE_LAYOUT = 'scene';
+  // Both scene layouts show one large leading picture and an optional label above the
+  // text: a scene puts the picture beside the text, a poster puts it bigger above.
+  const SCENE_LAYOUTS = new Set(['scene', 'poster']);
   const DARK_TEXT = '#171a2b';
   const LIGHT_TEXT = '#ffffff';
 
@@ -75,16 +75,16 @@
       trailingPicture: normalizePicture(data.trailingPicture, 'trailingPicture'),
     };
     if (data.layout == null) {
-      if (data.label != null) throw new Error('IllustratedTextPanel label needs the scene layout.');
+      if (data.label != null) throw new Error('IllustratedTextPanel label needs the scene or poster layout.');
       return normalized;
     }
-    if (data.layout !== SCENE_LAYOUT) throw new Error(`IllustratedTextPanel layout must be "${SCENE_LAYOUT}".`);
-    if (normalized.trailingPicture) throw new Error('IllustratedTextPanel scene layout has no trailingPicture.');
+    if (!SCENE_LAYOUTS.has(data.layout)) throw new Error('IllustratedTextPanel layout must be "scene" or "poster".');
+    if (normalized.trailingPicture) throw new Error(`IllustratedTextPanel ${data.layout} layout has no trailingPicture.`);
     if (data.label != null && typeof data.label !== 'string') {
       throw new Error('IllustratedTextPanel label must be a string.');
     }
     const label = data.label ? data.label.trim() : '';
-    return { ...normalized, layout: SCENE_LAYOUT, ...(label ? { label } : {}) };
+    return { ...normalized, layout: data.layout, ...(label ? { label } : {}) };
   }
 
   function linearChannel(channel) {
@@ -140,7 +140,8 @@
     // and whether each picture is there at all. While editing, a side holds its prompt,
     // or null for no picture.
     const editPrompts = illustrated && settings.editImagePrompts === true;
-    const scene = illustrated && current.layout === SCENE_LAYOUT;
+    const scene = illustrated && SCENE_LAYOUTS.has(current.layout);
+    const poster = scene && current.layout === 'poster';
     const pictureSides = scene ? ['leading'] : [...SIDES];
     let draftPrompts = null;
     const promptFields = {};
@@ -148,6 +149,7 @@
     const panel = doc.createElement('section');
     panel.className = `text-panel text-panel--${illustrated ? 'illustrated' : 'plain'}`;
     if (scene) panel.classList.add('text-panel--scene');
+    if (poster) panel.classList.add('text-panel--poster');
     panel.dataset.componentId = current.id;
 
     const controls = doc.createElement('div');
@@ -402,7 +404,8 @@
       field.value = prompt;
       field.rows = 4;
       field.placeholder = 'Промт картинки';
-      field.setAttribute('aria-label', side === 'leading' ? 'Промт картинки слева' : 'Промт картинки справа');
+      const place = side === 'trailing' ? 'справа' : poster ? 'сверху' : 'слева';
+      field.setAttribute('aria-label', `Промт картинки ${place}`);
       field.addEventListener('input', () => {
         draftPrompts[side] = field.value;
         updateDirty();

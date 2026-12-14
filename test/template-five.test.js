@@ -42,6 +42,9 @@ test('Template 5 builds its synthetic lesson from its examples without warnings'
   assert.match(picture, /^A cheerful purple octopus cooks breakfast/);
   assert.equal(byId(stage('reading'), 'reading-text').textImage.imagePrompt, picture);
   assert.equal(byId(stage('picture-description'), 'picture-description-picture').leadingPicture.imagePrompt, picture);
+  // Where the student looks at the Picture and talks about it, it is big, above the text.
+  assert.deepEqual(['lead-in-picture', 'picture-description-picture']
+    .map(id => byId(stage(id.replace(/-picture$/, '')), id).layout), ['poster', 'poster']);
 
   // The Warm Up has a picture of its own: the tongue twister's hero, not the Picture it would give away.
   const twister = byId(stage('warm-up'), 'warm-up-tongue-twister');

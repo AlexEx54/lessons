@@ -1254,7 +1254,7 @@ test('illustrated text panel content and background update independently from pl
   database.close();
 });
 
-test('scene panel label is saved, removed and allowed only in the scene layout', () => {
+test('scene panel label is saved, removed and allowed only in the scene and poster layouts', () => {
   const database = openDatabase(':memory:');
   const owner = admin(database, 'scene-label-owner');
   const pending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Scene', template: 'template-4' }, database);
@@ -1262,6 +1262,7 @@ test('scene panel label is saved, removed and allowed only in the scene layout',
     stages: [{ content: [
       { type: 'illustratedTextPanel', id: 'scene-panel', text: 'Scene', backgroundColor: '#252A38', layout: 'scene', label: 'Old' },
       { type: 'illustratedTextPanel', id: 'plain-panel', text: 'Plain', backgroundColor: '#252A38' },
+      { type: 'illustratedTextPanel', id: 'poster-panel', text: 'Poster', backgroundColor: '#252A38', layout: 'poster' },
     ] }],
   }, database);
   const save = (panelId, label) => updateIllustratedTextPanel({
@@ -1272,6 +1273,7 @@ test('scene panel label is saved, removed and allowed only in the scene layout',
   assert.equal(save('scene-panel', undefined)[0].label, 'The Situation', 'a save without a label keeps it');
   assert.equal('label' in save('scene-panel', null)[0], false);
   assert.equal('label' in save('plain-panel', null)[1], false);
+  assert.equal(save('poster-panel', 'Look and Guess')[2].label, 'Look and Guess');
   assert.throws(() => save('plain-panel', 'The Situation'), /только у панели с раскладкой/);
   assert.throws(() => save('scene-panel', 7), /строкой/);
   database.close();

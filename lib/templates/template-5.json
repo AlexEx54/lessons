@@ -89,7 +89,7 @@
           "component": {
             "type": "illustratedTextPanel",
             "text": "{{leadInQuestions}}",
-            "layout": "scene",
+            "layout": "poster",
             "label": "Look and Guess",
             "backgroundColor": "#252A38",
             "leadingPicture": {
@@ -458,7 +458,7 @@
           "component": {
             "type": "illustratedTextPanel",
             "text": "Describe the picture using the words from the lesson.",
-            "layout": "scene",
+            "layout": "poster",
             "label": "Try Again",
             "backgroundColor": "#252A38",
             "leadingPicture": {

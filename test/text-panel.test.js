@@ -194,19 +194,21 @@ test('without editImagePrompts the editor sends no picture fields', async () => 
   assert.deepEqual(Object.keys(saved[0]), ['text', 'backgroundColor']);
 });
 
-test('scene layout keeps one leading picture and rejects other layouts', () => {
-  const scene = normalizeIllustratedTextPanel(illustratedPanel({
-    layout: 'scene',
-    leadingPicture: { imagePrompt: 'Café' },
-  }));
-  assert.equal(scene.layout, 'scene');
-  assert.deepEqual(scene.leadingPicture, { imagePrompt: 'Café' });
+test('scene and poster layouts keep one leading picture and reject other layouts', () => {
+  for (const layout of ['scene', 'poster']) {
+    const panel = normalizeIllustratedTextPanel(illustratedPanel({
+      layout,
+      leadingPicture: { imagePrompt: 'Café' },
+    }));
+    assert.equal(panel.layout, layout);
+    assert.deepEqual(panel.leadingPicture, { imagePrompt: 'Café' });
+    assert.throws(() => normalizeIllustratedTextPanel(illustratedPanel({
+      layout,
+      trailingPicture: { imagePrompt: 'Symbol' },
+    })), new RegExp(`${layout} layout has no trailingPicture`));
+  }
   assert.equal('layout' in normalizeIllustratedTextPanel(illustratedPanel()), false, 'the default layout is not stored');
-  assert.throws(() => normalizeIllustratedTextPanel(illustratedPanel({ layout: 'poster' })), /layout must be "scene"/);
-  assert.throws(() => normalizeIllustratedTextPanel(illustratedPanel({
-    layout: 'scene',
-    trailingPicture: { imagePrompt: 'Symbol' },
-  })), /no trailingPicture/);
+  assert.throws(() => normalizeIllustratedTextPanel(illustratedPanel({ layout: 'banner' })), /layout must be "scene" or "poster"/);
 });
 
 test('scene label is an explicit optional field of the scene layout', () => {
@@ -214,7 +216,8 @@ test('scene label is an explicit optional field of the scene layout', () => {
   for (const label of [undefined, null, '', '   ']) {
     assert.equal('label' in normalizeIllustratedTextPanel(illustratedPanel({ layout: 'scene', label })), false);
   }
-  assert.throws(() => normalizeIllustratedTextPanel(illustratedPanel({ label: 'The Situation' })), /needs the scene layout/);
+  assert.equal(normalizeIllustratedTextPanel(illustratedPanel({ layout: 'poster', label: 'Look and Guess' })).label, 'Look and Guess');
+  assert.throws(() => normalizeIllustratedTextPanel(illustratedPanel({ label: 'The Situation' })), /needs the scene or poster layout/);
   assert.throws(() => normalizeIllustratedTextPanel(illustratedPanel({ layout: 'scene', label: 7 })), /must be a string/);
 });
 
@@ -286,10 +289,23 @@ test('scene layout edits only the leading picture prompt', async () => {
   assert.equal(saved[0].label, 'The Situation');
 });
 
+test('poster is a scene with the picture above the text', () => {
+  const panelNode = renderScene({ layout: 'poster', text: '1. Who is in the picture?', label: 'Look and Guess' }, {
+    editImagePrompts: true,
+    onSave: async changes => changes,
+  });
+  assert.match(panelNode.className, /text-panel--scene/);
+  assert.match(panelNode.className, /text-panel--poster/);
+  assert.equal(panelNode.querySelector('.text-panel__label').textContent, 'Look and Guess');
+  panelNode.querySelector('.text-panel__edit').click();
+  assert.equal(panelNode.querySelector('.text-panel__prompt-field').getAttribute('aria-label'), 'Промт картинки сверху');
+});
+
 test('scene layout CSS keeps the picture within the generated 512 px', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'components', 'text-panel.css'), 'utf8');
   assert.match(css, /\.text-panel--scene \.text-panel__picture \{[^}]*flex: 0 0 clamp\(220px, 40%, 340px\);/s);
   assert.match(css, /\.text-panel--scene \{[^}]*container-type: inline-size;/s);
   assert.match(css, /@container \(max-width: 560px\)/);
   assert.match(css, /\.text-panel--scene \.text-panel__label::before \{/);
+  assert.match(css, /\.text-panel--poster \.text-panel__layout \{[^}]*flex-direction: column;/s);
 });
