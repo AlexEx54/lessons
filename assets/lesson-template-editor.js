@@ -2329,7 +2329,7 @@
       if (spec.type === 'flag') return [`${spec.label} — ${spec.default ? 'да' : 'нет'}`];
       return [];
     });
-    if (entry.answerKey) items.push('Ключ ответов после задания — да');
+    if (entry.answerKey) items.push(`Ключ ответов после задания — ${entry.answerKey.off ? 'нет' : 'да'}`);
     if (items.length === 0) return null;
     const list = el('ul', 'template-setting__list');
     list.append(...items.map(item => el('li', '', item)));

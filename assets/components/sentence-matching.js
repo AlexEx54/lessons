@@ -88,9 +88,11 @@
     }
     function paint(animate = true) {
       const matches = state.matches || {}, locked = new Set(Object.values(matches));
-      const hint = settings.viewerRole === 'teacher' ? current.answerKey[state.selectedId] : null;
+      const teacher = settings.viewerRole === 'teacher';
+      const hint = teacher ? current.answerKey[state.selectedId] : null;
       leftCards.forEach((card, id) => {
         const correct = Boolean(matches[id]);
+        card.querySelector('.sentence-matching__answer').hidden = !teacher || correct;
         card.disabled = !interactive || correct || editing;
         card.classList.toggle('sentence-matching__card--selected', state.selectedId === id && !correct);
         card.classList.toggle('sentence-matching__card--correct', correct);
@@ -120,7 +122,13 @@
       const label = el('span', 'label', side === 'left' ? `${index + 1}.` : `${item.label}.`);
       const text = el('span', 'text', item.text), check = el('span', 'check', '✓');
       check.hidden = true;
-      node.append(label, text, check);
+      node.append(label, text);
+      // The teacher sees the letter of each start's ending until the pair is matched.
+      if (side === 'left') {
+        const ending = current.targets.find(target => target.id === current.answerKey[item.id]);
+        node.append(el('span', 'answer', `→ ${ending.label}`));
+      }
+      node.append(check);
       node.addEventListener('click', () => {
         if (node.disabled) return;
         if (side === 'left') dispatch({ type: 'select-word', itemId: state.selectedId === item.id ? null : item.id });

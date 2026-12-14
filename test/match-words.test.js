@@ -4,7 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { normalizeMatchWords } = require('../assets/components/match-words.js');
+const { normalizeMatchWords, renderMatchWords } = require('../assets/components/match-words.js');
+const model = require('../assets/components/exercise-state.js');
+const { createDocument } = require('./helpers/lesson-dom.js');
 
 function component(overrides = {}) {
   return {
@@ -59,4 +61,22 @@ test('match words CSS defines correct image overlay, wrong feedback, drag ghost,
   assert.match(css, /grid-template-columns: repeat\(5/);
   assert.match(css, /@media \(max-width: 820px\)/);
   assert.match(css, /@media \(max-width: 560px\)/);
+});
+
+test('teacher alone sees each picture\'s word on its drop zone until it is matched', () => {
+  const source = component({ items: [
+    { id: 'hang-out', term: 'to hang out', imagePrompt: 'Friends spending time together' },
+    { id: 'chill', term: 'to chill', imagePrompt: 'A teenager resting on a sofa' },
+  ] });
+  const layout = { order: [1, 0], wordIds: ['word-a', 'word-b'], pictureIds: ['picture-a', 'picture-b'] };
+  const presentation = model.presentation(source, layout);
+  const render = viewerRole => renderMatchWords(source, { presentation, viewerRole, showImagePrompts: false }, createDocument());
+  const labels = node => node.querySelectorAll('.match-words__drop-label')
+    .map(label => [label.textContent, label.classList.contains('match-words__drop-label--hint')]);
+  const teacher = render('teacher');
+  assert.deepEqual(labels(teacher), [['to hang out', true], ['to chill', true]]);
+  assert.deepEqual(labels(render('student')), [['Drop word here', false], ['Drop word here', false]]);
+  teacher.updateState({ matches: { 'word-b': 'picture-b' } }, { feedback: false });
+  assert.deepEqual(labels(teacher), [['to hang out', true], ['to chill', false]]);
+  teacher.dispose();
 });

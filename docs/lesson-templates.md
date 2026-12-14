@@ -413,7 +413,7 @@ warm-up, watch-and-interact — без связей
 | `quickRule` | markdownCard (sections) | |
 | `cueGaps` | gapFill (диалог или нумерованные предложения, подсказки — флажок) | |
 | `sentenceCorrection` | sentenceCorrection | |
-| `sentenceHalves` | sentenceMatching | |
+| `sentenceHalves` | sentenceMatching (учитель видит букву окончания у каждого начала; ключ — только пояснения по номерам начал, флажок, без него ключа нет) | |
 | `translationSentences` | gapFill | |
 | `communicationCards` | guidedCommunicationCards | vocabulary (выбор N слов) |
 | `threeTwoOne` | threeTwoOne | |
@@ -423,7 +423,7 @@ warm-up, watch-and-interact — без связей
 | Контрол | Компонент | Входы → выходы |
 |---|---|---|
 | `thisOrThat` | thisOrThat | |
-| `matchPictures` | matchWords | |
+| `matchPictures` | matchWords (учитель видит слово под каждой картинкой; ключа нет) | |
 | `fillInBlanks` | fillInBlanks | |
 | `describeAndGuess` | describeAndGuess | |
 | `readingText` | textReading | → text |
@@ -493,7 +493,8 @@ Homework идёт последним без длительности.
 части; `partTitles` меняет их заголовки. Ключ из одной части — обычная
 карточка: список или ответы в две колонки. Если при каких-то параметрах ключу
 нечего показать, контрол объясняет это в `answerKeyProblem(params)`, и
-проверка шаблона не даёт включить ключ. Собирает карточку
+проверка шаблона не даёт включить ключ, а новый блок в редакторе с
+параметрами по умолчанию начинается без ключа (`answerKey.off` в каталоге). Собирает карточку
 `lib/lesson-templates/answer-key.js`. Задание с ключом не ставится в ряд, а id
 ключа не может занимать другой блок.
 

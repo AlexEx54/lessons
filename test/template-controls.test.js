@@ -251,6 +251,37 @@ test('a choice questions block keys only its explanations and has no key without
   assert.equal(heard.key, undefined);
 });
 
+// The task shows the teacher the letter of each ending, so the key holds only explanations.
+test('a sentence halves block keys only its explanations and has no key without them', () => {
+  const control = CONTROL_CATALOG.get('sentenceHalves');
+  const definitionFor = (params, answerKey) => {
+    const definition = singleBlockTemplate(control, { pairs: 2, ...params });
+    if (answerKey) definition.stages[1].blocks[0].answerKey = answerKey;
+    return definition;
+  };
+  const run = params => {
+    const template = compileTemplate(definitionFor(params), CONTROL_CATALOG);
+    const { schema, messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
+    const [task, key] = exampleRun(template).lesson.stages[1].content;
+    return { schema, system: messages[0].content, task, key };
+  };
+  const plain = run({});
+  assert.deepEqual(plain.schema.properties.items.items.required, ['left', 'right']);
+  assert.doesNotMatch(plain.system, /explanation/);
+  assert.equal(plain.key, undefined);
+  const refused = validateTemplate(definitionFor({}, {}), CONTROL_CATALOG).errors;
+  assert.deepEqual(refused.map(({ block, answerKey, detail }) => [block, answerKey, detail]),
+    [['checked-block', null, 'без пояснений ключ не нужен: учитель видит верные буквы в задании']]);
+
+  const explained = run({ explanations: true });
+  assert.deepEqual(explained.schema.properties.items.items.required, ['left', 'right', 'explanation']);
+  assert.match(explained.system, /explanation is one short sentence/);
+  // The task keeps its shape; the explanations go only to the key, by start number.
+  assert.deepEqual(Object.keys(explained.task.items[0]), ['id', 'left', 'right']);
+  assert.deepEqual(explained.key.sections.map(section => section.text),
+    ['**1.** “Have got” shows what someone has.', '**2.** “Have got” shows what someone has.']);
+});
+
 // A dialogue and numbered sentences are the same control: the look of the text is in the
 // instructions, the cues are a flag.
 test('a typed-gaps block numbers its gaps in the text and shows cues only when they are on', () => {

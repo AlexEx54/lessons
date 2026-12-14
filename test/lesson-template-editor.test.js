@@ -112,6 +112,8 @@ test('controls are described for the editor with labelled parameters and chrome'
   assert.deepEqual(byType('dragSentences').answerKey, {});
   assert.deepEqual(byType('contextDropdown').answerKey.parts.explanations, { label: 'Пояснения', title: 'Short explanations' });
   assert.equal(byType('quickRule').answerKey, undefined);
+  // Without explanations by default, sentence halves start without a key.
+  assert.deepEqual(byType('sentenceHalves').answerKey, { off: true });
   assert.deepEqual(Object.keys(describeControls().answerKeyFields), ['title', 'format', 'layout']);
   // The editor names the learner profile as every stage prompt does.
   const profile = learnerProfileInstructions({ level: 'B1', ageGroup: '15-18' });
@@ -143,8 +145,9 @@ test('every control has a catalog sample built with its default parameters', () 
   for (const control of CONTROL_CATALOG.values()) {
     const { component, answerKey } = controlExample(control.type);
     assert.equal(component?.id, 'catalog-example', control.type);
-    // A task comes from the catalog with its answer key.
-    assert.equal(answerKey?.id, typeof control.answerKey === 'function' ? 'catalog-example-answer-key' : undefined, control.type);
+    // A task comes from the catalog with its answer key, unless the default parameters refuse one.
+    const keyed = typeof control.answerKey === 'function' && !describeControls().controls.find(entry => entry.type === control.type).answerKey.off;
+    assert.equal(answerKey?.id, keyed ? 'catalog-example-answer-key' : undefined, control.type);
   }
   // Inputs read sample variables.
   assert.equal(controlExample('contextDropdown').component.choices.length, CONTROL_CATALOG.get('contextDropdown').params.gaps.default);

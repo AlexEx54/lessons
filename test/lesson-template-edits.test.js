@@ -277,6 +277,8 @@ test('a task comes from the catalog with its answer key, which is set up and tur
   const task = addBlock(definition, 'grammar-focus', 'contextDropdown').block;
   assert.deepEqual(task.answerKey, {});
   assert.equal(Object.hasOwn(addBlock(definition, 'grammar-focus', 'quickRule').block, 'answerKey'), false);
+  // Without explanations by default, sentence halves have nothing for a key.
+  assert.equal(Object.hasOwn(addBlock(definition, 'grammar-focus', 'sentenceHalves').block, 'answerKey'), false);
 
   Edits.setAnswerKeySetting(task, 'title', 'Answers');
   Edits.setAnswerKeySetting(task, 'layout', 'stacked');

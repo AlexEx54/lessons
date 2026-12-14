@@ -273,7 +273,7 @@
         return [field, name];
       }).filter(([field, name]) => field !== name);
       if (renamed.length > 0) block.fields = Object.fromEntries(renamed);
-      if (entry.answerKey) block.answerKey = {};
+      if (entry.answerKey && !entry.answerKey.off) block.answerKey = {};
     }
     const links = plannedLinks(definition, stage, entry, controls);
     const addedLines = [];

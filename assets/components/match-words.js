@@ -66,6 +66,9 @@
     const matched = new Set();
     const cardsById = new Map();
     const targetsById = new Map();
+    // The teacher sees each picture's word on its empty drop zone, like the hinted options
+    // of a checkbox choice; the session presentation keeps the answer key word → picture.
+    let hintTerms = new Map();
     const section = doc.createElement('section');
     section.className = 'match-words';
     section.dataset.componentId = current.id;
@@ -184,7 +187,7 @@
         target.removeAttribute('tabindex');
         target.setAttribute('aria-disabled', 'true');
         target.querySelector('.match-words__feedback--correct').hidden = false;
-        target.querySelector('.match-words__drop-label').textContent = card.textContent;
+        paintDropLabel(target, termId);
         if (ghost) {
           ghost.style.transition = 'opacity 180ms ease, transform 180ms ease';
           ghost.style.opacity = '0';
@@ -437,7 +440,6 @@
 
       const dropLabel = doc.createElement('span');
       dropLabel.className = 'match-words__drop-label';
-      dropLabel.textContent = 'Drop word here';
       target.append(media, dropLabel);
       target.addEventListener('click', (event) => {
         if (!interactive || event.target.closest('button') || !selectedId || target.classList.contains('match-words__target--matched') || editing || busy) return;
@@ -453,8 +455,18 @@
       return target;
     }
 
+    function paintDropLabel(target, termId) {
+      const hint = termId ? null : hintTerms.get(target.dataset.itemId);
+      const label = target.querySelector('.match-words__drop-label');
+      label.textContent = termId ? cardsById.get(termId).textContent : hint || 'Drop word here';
+      label.classList.toggle('match-words__drop-label--hint', Boolean(hint));
+    }
+
     function renderItems() {
       if (!settings.presentation) exerciseState = {};
+      hintTerms = settings.viewerRole === 'teacher'
+        ? new Map(current.items.map(item => [current.answerKey ? current.answerKey[item.id] : item.id, item.term]))
+        : new Map();
       matched.clear();
       selectedId = null;
       cardsById.clear();
@@ -463,6 +475,7 @@
       cancelDrags.clear();
       pool.replaceChildren(...(settings.presentation ? current.items : shuffled(current.items)).map(createChip));
       grid.replaceChildren(...(current.targets || current.items).map(createTarget));
+      targetsById.forEach(target => paintDropLabel(target, null));
       section.classList.toggle('match-words--editing', editing);
       setStatus(`0 из ${current.items.length} сопоставлено.`);
     }
@@ -490,7 +503,7 @@
         target.setAttribute('aria-disabled', String(!interactive || Boolean(termId)));
         target.tabIndex = termId ? -1 : 0;
         target.querySelector('.match-words__feedback--correct').hidden = !termId;
-        target.querySelector('.match-words__drop-label').textContent = termId ? cardsById.get(termId).textContent : 'Drop word here';
+        paintDropLabel(target, termId);
       }
       updateSelection(exerciseState.selectedId || null);
       if (!selectedId) setStatus(matched.size === current.items.length ? 'Все слова сопоставлены.' : `${matched.size} из ${current.items.length} сопоставлено.`);

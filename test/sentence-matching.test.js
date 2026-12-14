@@ -84,6 +84,20 @@ test('teacher alone sees hint; both clients retain DOM, align green pairs, resto
   student.dispose(); teacher.dispose(); restored.dispose();
 });
 
+test('teacher alone sees the letter of every ending until its pair is matched', () => {
+  const letters = node => node.querySelectorAll('.sentence-matching__answer').filter(answer => !answer.hidden).map(answer => answer.textContent);
+  const teacher = renderSentenceMatching(source, { presentation: projected, viewerRole: 'teacher' }, createDocument());
+  const student = renderSentenceMatching(source, { presentation: projected, viewerRole: 'student' }, createDocument());
+  // The layout puts ending 0 fourth, so start 1 answers D.
+  const expected = source.items.map((_, i) => `→ ${projected.targets.find(target => target.id === `right-${i}`).label}`);
+  assert.equal(expected[0], '→ D');
+  assert.deepEqual(letters(teacher), expected);
+  assert.deepEqual(letters(student), []);
+  teacher.updateState(model.apply(projected, {}, action(0)));
+  assert.deepEqual(letters(teacher), expected.slice(1));
+  teacher.dispose(); student.dispose();
+});
+
 test('wrong feedback survives repeated acknowledgements and clears on a new selection', () => {
   const node = renderSentenceMatching(source, { presentation: projected }, createDocument());
   const wrong = model.apply(projected, {}, action(0, 1));
