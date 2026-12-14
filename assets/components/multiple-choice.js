@@ -29,8 +29,8 @@
   }
 
   function normalizeOptions(options, answer, mode) {
-    if (!Array.isArray(options) || options.length < 2 || options.length > 8) {
-      throw new Error('MultipleChoice items require between 2 and 8 options.');
+    if (!Array.isArray(options) || options.length < 2 || options.length > 12) {
+      throw new Error('MultipleChoice items require between 2 and 12 options.');
     }
     const normalized = options.map(option => plainText(option, 'an option'));
     if (new Set(normalized).size !== normalized.length) {
@@ -431,7 +431,7 @@
           paintEditor();
           updateDirty();
         });
-        addOption.disabled = saving || item.options.length >= 8;
+        addOption.disabled = saving || item.options.length >= 12;
 
         row.append(
           rowHeader,

@@ -337,6 +337,17 @@
   opacity: .7;
 }
 
+/* Compact: short options, such as the words of a listening task, in a grid. */
+.checkbox-choice--compact .checkbox-choice__options {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+
+.checkbox-choice--compact .checkbox-choice__option {
+  min-height: 40px;
+  padding: 7px 10px;
+  gap: 10px;
+}
+
 @media (max-width: 700px) {
   .checkbox-choice {
     padding: 15px 12px;

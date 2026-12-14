@@ -161,7 +161,7 @@ test('multiple choice rejects malformed counts, ids, markup, and unsupported fie
   ] })), /unique kebab-case/);
   assert.throws(() => normalizeMultipleChoice(component({ items: [{
     id: 'one-option', question: 'Question?', options: ['Only'], answer: 'Only',
-  }] })), /between 2 and 8/);
+  }] })), /between 2 and 12/);
   assert.throws(() => normalizeMultipleChoice(component({ items: [{
     id: 'duplicate-options', question: 'Question?', options: ['Same', 'Same'], answer: 'Same',
   }] })), /unique within each item/);

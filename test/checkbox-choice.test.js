@@ -42,6 +42,8 @@ function createFakeDocument() {
           el._className = [...tokens].join(' ');
         },
         contains(name) { return el._className.split(/\s+/).includes(name); },
+        add(name) { el.classList.toggle(name, true); },
+        remove(name) { el.classList.toggle(name, false); },
       },
       setAttribute(name, value) { this.attributes[name] = String(value); },
       getAttribute(name) { return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null; },
@@ -156,7 +158,12 @@ test('checkbox choice rejects malformed counts, ids, markup, and unsupported fie
   ] })), /unique kebab-case/);
   assert.throws(() => normalizeCheckboxChoice(component({ items: [{
     id: 'one-option', question: 'Question?', options: ['Only'], answers: ['Only'],
-  }] })), /between 2 and 8/);
+  }] })), /between 2 and 12/);
+  const words = Array.from({ length: 13 }, (_, index) => `word ${index + 1}`);
+  assert.throws(() => normalizeCheckboxChoice(component({ items: [{
+    id: 'thirteen', question: 'Question?', options: words, answers: ['word 1'],
+  }] })), /between 2 and 12/);
+  assert.throws(() => normalizeCheckboxChoice(component({ variant: 'grid' })), /compact variant/);
   assert.throws(() => normalizeCheckboxChoice(component({ items: [{
     id: 'duplicate-options', question: 'Question?', options: ['Same', 'Same'], answers: ['Same'],
   }] })), /unique within each item/);
@@ -288,6 +295,36 @@ test('student view does not hint answers, and several correct options stay indep
   finishedOptions[2].click();
   assert.equal(finishedOptions[1].disabled, true);
   assert.equal(finishedOptions[1].classList.contains('checkbox-choice__option--wrong'), false);
+});
+
+// "Tick the words you hear": up to twelve words, several of them heard, in a grid.
+test('the compact look keeps twelve options in a grid through normalization, rendering and saving', async () => {
+  const words = Array.from({ length: 12 }, (_, index) => `word ${index + 1}`);
+  const heard = ['word 2', 'word 5', 'word 7', 'word 9', 'word 11'];
+  const source = component({ variant: 'compact', items: [{
+    id: 'heard-words', question: 'Tick the words you hear.', options: words, answers: heard,
+  }] });
+  const normalized = normalizeCheckboxChoice(source);
+  assert.equal(normalized.variant, 'compact');
+  assert.equal(normalized.items[0].options.length, 12);
+  assert.equal(Object.hasOwn(normalizeCheckboxChoice(component()), 'variant'), false);
+
+  let saved = null;
+  const section = renderCheckboxChoice(source, {
+    viewerRole: 'teacher',
+    onSave: async changes => { saved = changes; return { ...normalized, ...changes }; },
+  }, createFakeDocument());
+  assert.equal(section.classList.contains('checkbox-choice--compact'), true);
+  assert.equal(byClass(section, 'checkbox-choice__option').length, 12);
+  assert.equal(byClass(renderCheckboxChoice(component(), { viewerRole: 'teacher' }, createFakeDocument()), 'checkbox-choice--compact').length, 0);
+
+  // The editor saves title, instruction and items; the look stays.
+  byClass(section, 'checkbox-choice__edit')[0].listeners.click[0]();
+  const addOption = descendants(section).find(node => node.getAttribute?.('aria-label') === 'Добавить вариант к вопросу 1');
+  assert.equal(addOption.disabled, true);
+  await byClass(section, 'checkbox-choice__save')[0].listeners.click[0]();
+  assert.equal(Object.hasOwn(saved, 'variant'), false);
+  assert.equal(section.classList.contains('checkbox-choice--compact'), true);
 });
 
 test('several questions render numbered items, and a single question does not', () => {

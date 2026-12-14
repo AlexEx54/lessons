@@ -9,8 +9,11 @@ const { TEMPLATE_TWO, templateTwoSkeleton } = require('./helpers/template-two.js
 
 // A two-stage template around one generated block: the first stage provides a vocabulary
 // and guesses, the second binds every input of the block to them. A task gets its key.
+// The block has an answer key wherever its control can give one for these params.
 function singleBlockTemplate(control, params) {
   const sources = { vocabulary: 'words', statements: 'guesses' };
+  const resolved = { ...Object.fromEntries(Object.entries(control.params).map(([name, spec]) => [name, spec.default])), ...params };
+  const keyed = typeof control.answerKey === 'function' && !control.answerKeyProblem?.(resolved);
   return {
     schemaVersion: 'lesson-template-v1',
     id: 'catalog-check',
@@ -35,7 +38,7 @@ function singleBlockTemplate(control, params) {
           control: control.type,
           params,
           inputs: Object.fromEntries(Object.entries(control.inputs).map(([port, spec]) => [port, sources[spec.type]])),
-          ...(typeof control.answerKey === 'function' ? { answerKey: {} } : {}),
+          ...(keyed ? { answerKey: {} } : {}),
         }],
       },
     ],
@@ -202,34 +205,50 @@ test('a dropdown block with explanations asks for them and keys them in a second
   assert.throws(() => control.build({ text: '**1.** He [[1]] a cape.', choices: [choice] }, context), /не заполнено: пояснение в пропуске 1/);
 });
 
-// Questions on the words of the lesson: no explanations, the compact look; a checkbox
-// choice has no compact look and keeps its explanations for the key.
-test('a choice questions block without explanations asks for none and keys the letters only', () => {
+// The task highlights the correct options for the teacher, so the key of a choice
+// questions block is its explanations, numbered when there are several questions.
+// Questions on the words of the lesson have no explanations and so no key.
+test('a choice questions block keys only its explanations and has no key without them', () => {
   const control = CONTROL_CATALOG.get('choiceQuestions');
-  const run = (params, chrome) => {
+  // `answerKey` null: the block asks for no key.
+  const definitionFor = (params, chrome, answerKey = {}) => {
     const definition = singleBlockTemplate(control, { questions: 2, options: 2, ...params });
-    definition.stages[1].blocks[0].chrome = chrome;
-    const template = compileTemplate(definition, CONTROL_CATALOG);
+    Object.assign(definition.stages[1].blocks[0], { chrome, ...(answerKey && { answerKey }) });
+    return definition;
+  };
+  const run = (params, chrome, answerKey) => {
+    const template = compileTemplate(definitionFor(params, chrome, answerKey), CONTROL_CATALOG);
     const { schema, messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
     const [task, key] = exampleRun(template).lesson.stages[1].content;
-    return { schema, system: messages[0].content, task, key: key.sections.map(section => section.text) };
+    return { schema, system: messages[0].content, task, key };
   };
-  const plain = run({ explanations: false }, { variant: 'compact' });
+  const plain = run({ explanations: false }, { variant: 'compact' }, null);
   assert.deepEqual(plain.schema.properties.questions.items.required, ['question', 'options', 'answer']);
   assert.doesNotMatch(plain.system, /explanation/);
   assert.equal(plain.task.variant, 'compact');
   assert.equal(plain.task.items.some(item => Object.hasOwn(item, 'explanation')), false);
-  assert.deepEqual(plain.key.map(text => text.replace(/[AB]/, '?')), ['1?', '2?']);
+  assert.equal(plain.key, undefined);
+  const refused = validateTemplate(definitionFor({ explanations: false }, {}), CONTROL_CATALOG).errors;
+  assert.deepEqual(refused.map(({ block, answerKey, detail }) => [block, answerKey, detail]),
+    [['checked-block', null, 'без пояснений ключ не нужен: верные ответы подсвечены в задании']]);
 
   const explained = run({}, {});
   assert.deepEqual(explained.schema.properties.questions.items.required, ['question', 'options', 'answer', 'explanation']);
   assert.equal(explained.task.variant, undefined);
-  assert.match(explained.key[0], /^1[AB] — The text says so/);
+  assert.deepEqual(explained.key.sections.map(section => section.text),
+    ['**1.** The text says so in the first paragraph.', '**2.** The text says so in the first paragraph.']);
 
-  const checkboxes = run({ options: 3, maxAnswers: 2 }, { variant: 'compact' });
+  const checkboxes = run({ questions: 1, options: 3, maxAnswers: 2 }, {});
   assert.equal(checkboxes.task.type, 'checkboxChoice');
   assert.equal(Object.hasOwn(checkboxes.task, 'variant'), false);
-  assert.match(checkboxes.key[0], / — The text says so/);
+  assert.deepEqual(checkboxes.key.sections.map(section => section.text), ['The text says so in the first paragraph.']);
+
+  // "Tick the words you hear": one question, twelve words, the compact grid.
+  const heard = run({ questions: 1, options: 12, maxAnswers: 10, explanations: false }, { variant: 'compact' }, null);
+  assert.equal(heard.task.type, 'checkboxChoice');
+  assert.equal(heard.task.variant, 'compact');
+  assert.equal(heard.task.items[0].options.length, 12);
+  assert.equal(heard.key, undefined);
 });
 
 // A dialogue and numbered sentences are the same control: the look of the text is in the

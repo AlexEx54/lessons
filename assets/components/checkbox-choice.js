@@ -3,7 +3,7 @@
 
   const KEBAB_CASE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
   const MARKUP = /<[^>]*>|\*\*|__|`|!\[|\[[^\]]+\]\(|^\s{0,3}#{1,6}\s|^\s*(?:[-*+]\s|\d+\.\s)/m;
-  const COMPONENT_KEYS = ['type', 'id', 'title', 'instruction', 'items'];
+  const COMPONENT_KEYS = ['type', 'id', 'title', 'instruction', 'items', 'variant'];
   const ITEM_KEYS = ['id', 'question', 'options', 'answers'];
   const model = root.ExerciseState || (typeof require === 'function' ? require('./exercise-state.js') : null);
 
@@ -28,8 +28,8 @@
   }
 
   function normalizeChoice(options, answers) {
-    if (!Array.isArray(options) || options.length < 2 || options.length > 8) {
-      throw new Error('CheckboxChoice items require between 2 and 8 options.');
+    if (!Array.isArray(options) || options.length < 2 || options.length > 12) {
+      throw new Error('CheckboxChoice items require between 2 and 12 options.');
     }
     const normalizedOptions = options.map(option => plainText(option, 'an option'));
     if (new Set(normalizedOptions).size !== normalizedOptions.length) {
@@ -81,11 +81,16 @@
     if (Object.keys(data).some(key => !COMPONENT_KEYS.includes(key))) {
       throw new Error('CheckboxChoice contains unsupported fields.');
     }
+    // The compact look lays short options, such as single words, out in a grid.
+    if (data.variant !== undefined && data.variant !== 'compact') {
+      throw new Error('CheckboxChoice only supports the compact variant.');
+    }
     return {
       type: 'checkboxChoice',
       id: data.id,
       title: plainText(data.title, 'a title'),
       instruction: plainText(data.instruction, 'an instruction'),
+      ...(data.variant ? { variant: data.variant } : {}),
       items: normalizeItems(data.items),
     };
   }
@@ -255,6 +260,7 @@
 
     function paintView() {
       itemNodes.clear();
+      section.classList.toggle('checkbox-choice--compact', current.variant === 'compact');
       title.textContent = current.title;
       instruction.textContent = current.instruction;
       if (current.items.length === 1) {
@@ -400,7 +406,7 @@
           paintEditor();
           updateDirty();
         });
-        addOption.disabled = saving || item.options.length >= 8;
+        addOption.disabled = saving || item.options.length >= 12;
 
         row.append(
           rowHeader,

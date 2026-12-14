@@ -34,7 +34,8 @@ test('Template 2 generates discovery and checkbox grammar while preserving stati
   assert.match(ruleKey.sections[0].text, /^1 /);
   const key = byId(content, 'grammar-presentation-check-the-rule-answer-key');
   assert.deepEqual(key.sections.map(section => section.id), ['answers-left']);
-  assert.equal(key.sections[0].text, `B, C, F, H — ${question.explanation}`);
+  // The task highlights the correct sentences for the teacher: the key is the explanation.
+  assert.equal(key.sections[0].text, question.explanation);
   // The lead-in line keeps the explanations a list of their own.
   const [lead, list] = parseMarkdown(key.sections[0].text);
   assert.equal(lead.type, 'paragraph');
