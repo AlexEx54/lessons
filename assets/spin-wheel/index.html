@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Spin the wheel — предпросмотр</title>
+  <link rel="stylesheet" href="/assets/components/spin-wheel.css">
+  <link rel="stylesheet" href="/assets/sentence-builder/preview.css">
+  <style>
+    .preview-frame{margin:34px 0 0}
+    .preview-frame>p{margin:0 0 10px;color:#7c8790;font-size:14px}
+    .preview-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+    .preview-phone{width:360px;max-width:100%}
+  </style>
+  <script src="/assets/components/exercise-state.js" defer></script>
+  <script src="/assets/components/game-sound.js" defer></script>
+  <script src="/assets/components/spin-wheel-model.js" defer></script>
+  <script src="/assets/components/spin-wheel.js" defer></script>
+  <script src="/assets/spin-wheel/preview.js" defer></script>
+</head>
+<body><main>
+  <header><span>PICTURE DESCRIPTION · ПРЕДПРОСМОТР КОМПОНЕНТА</span><h1>Spin the wheel.</h1>
+    <p>Живой компонент. Нажмите Spin: колесо остановится на секторе, под ним появится задание. Выпавшие сектора бледнеют до конца круга.</p></header>
+  <section class="preview-frame" id="draft"><p>1. Черновик учителя: колесо крутится прямо на странице.</p></section>
+  <section class="preview-frame"><p>2. Занятие: учитель и ученик на одном «сервере» (он отвечает через 150 мс). Крутит любой — колесо поворачивается на обоих экранах.</p>
+    <div class="preview-pair" id="class"></div></section>
+  <section class="preview-frame" id="phone"><p>3. Ученик с телефона, восемь секторов с длинными подписями.</p></section>
+</main></body>
+</html>

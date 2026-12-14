@@ -2,7 +2,7 @@
   'use strict';
   const model = root.AnagramsModel || (typeof require === 'function' ? require('./anagrams-model.js') : null);
   const exercises = root.ExerciseState || (typeof require === 'function' ? require('./exercise-state.js') : null);
-  const SVG = 'http://www.w3.org/2000/svg';
+  const gameSound = root.GameSound || (typeof require === 'function' ? require('./game-sound.js') : null);
   // A solved word stays on the board this long before the next one comes.
   const CELEBRATION_MS = 1200;
   // A press that travels less than this is a tap, not a drag.
@@ -10,8 +10,6 @@
   const SOUND_KEY = 'easyclass.anagrams.sound';
   const IDLE_CAT = '/assets/anagrams/cat-idle.webp', HAPPY_CAT = '/assets/sentence-builder/happy-cat.png';
 
-  // Sounds are synthesized, so there are no files to load. A browser lets audio start only after
-  // the person has pressed something on the page, so the context is made on the first press.
   // Each note: [frequency in Hz, start and length in seconds, volume, wave].
   const TUNES = {
     tick: [[1320, 0, .05, .06, 'sine']],
@@ -19,33 +17,6 @@
     melody: [[523, 0, .2, .16], [659, .13, .2, .16], [784, .26, .2, .16], [1047, .39, .45, .18],
       [784, .62, .15, .14], [1047, .75, .7, .18]],
   };
-  let audio = null;
-  function unlockAudio() {
-    const Context = root.AudioContext || root.webkitAudioContext;
-    if (!Context) return;
-    audio ||= new Context();
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
-  }
-  function play(name) {
-    if (!audio || audio.state !== 'running') return;
-    const start = audio.currentTime;
-    for (const [frequency, offset, length, volume, wave = 'triangle'] of TUNES[name]) {
-      const oscillator = audio.createOscillator(), gain = audio.createGain(), at = start + offset;
-      oscillator.type = wave; oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(.0001, at);
-      gain.gain.exponentialRampToValueAtTime(volume, at + .01);
-      gain.gain.exponentialRampToValueAtTime(.0001, at + length);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(at); oscillator.stop(at + length + .02);
-    }
-  }
-  // The mute button is this browser's choice, kept across lessons.
-  function soundSetting() {
-    try { return root.localStorage?.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
-  }
-  function saveSoundSetting(on) {
-    try { if (on) root.localStorage?.removeItem(SOUND_KEY); else root.localStorage?.setItem(SOUND_KEY, 'off'); } catch { /* private mode */ }
-  }
   function formatTime(milliseconds) {
     const seconds = Math.max(0, Math.floor(milliseconds / 1000));
     return seconds < 60 ? String(seconds) : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -63,7 +34,7 @@
     const answers = new Map(((author || data).items || []).filter(item => item.word).map(item => [item.id, item.word]));
     const now = settings.now || (() => Date.now());
     let state = settings.exerciseState || {}, interactive = settings.interactive !== false;
-    let pending = false, disposed = false, celebrating = false, soundOn = soundSetting();
+    let pending = false, disposed = false, celebrating = false;
     let selectedId = null, drag = null, suppressClick = false, celebrationTimer = null, clockTimer = null;
     let tiles = new Map(), tilesOf = null;
     const itemOf = id => task.items.find(item => item.id === id);
@@ -83,23 +54,10 @@
       if (tag === 'button') node.type = 'button';
       return node;
     };
-    function icon(name, path) {
-      const svg = doc.createElementNS(SVG, 'svg');
-      for (const [key, value] of Object.entries({ class: `anagrams__${name}`, viewBox: '0 0 24 24', fill: 'none',
-        stroke: 'currentColor', 'stroke-width': '2.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) {
-        svg.setAttribute(key, value);
-      }
-      const speaker = doc.createElementNS(SVG, 'path'), mark = doc.createElementNS(SVG, 'path');
-      speaker.setAttribute('d', 'M4 9.5h3.5L12 5.5v13l-4.5-4H4z'); speaker.setAttribute('fill', 'currentColor');
-      mark.setAttribute('d', path);
-      svg.append(speaker, mark);
-      return svg;
-    }
     const section = el('section'); section.className = 'anagrams'; section.dataset.componentId = task.id;
     section.setAttribute('aria-label', task.title);
     const board = el('div', 'board');
-    const sound = el('button', 'sound'); sound.setAttribute('aria-label', 'Sound');
-    sound.append(icon('sound-on', 'M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11'), icon('sound-off', 'M16 9.5l5 5M21 9.5l-5 5'));
+    const sound = gameSound.createSoundToggle(doc, { className: 'anagrams__sound', storageKey: SOUND_KEY, tunes: TUNES });
     const word = el('div', 'word'); word.setAttribute('role', 'group');
     word.setAttribute('aria-label', 'Letters. Tap two letters to swap them, drag a letter, or use Alt + ← / →.');
     const answer = el('div', 'answer'), done = el('div', 'done', 'Well done! All words solved.');
@@ -124,7 +82,7 @@
     const timer = el('div', 'timer'), score = el('div', 'score');
     timer.setAttribute('role', 'timer');
     const status = el('p', 'status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-    board.append(sound, word);
+    board.append(sound.button, word);
     if (answers.size) board.append(answer);
     board.append(done, idleCat, happyCat, pictures, timer, score);
     section.append(el('h2', 'title', task.title), el('p', 'instruction', task.instruction), board, status);
@@ -280,7 +238,6 @@
       }
       const solved = solvedIds().length;
       score.textContent = String(solved); score.setAttribute('aria-label', `Solved: ${solved} of ${task.items.length}`);
-      sound.setAttribute('aria-pressed', String(soundOn));
       section.classList.toggle('anagrams--celebrating', celebrating);
       section.setAttribute('aria-busy', String(pending));
       tickClock();
@@ -288,7 +245,7 @@
     function dispatch(action) {
       if (!allowed()) { paint(); return; }
       const full = { ...action, componentId: task.id, itemId: shownId, actionId: root.crypto.randomUUID() };
-      if (soundOn) play('tick');
+      sound.play('tick');
       if (settings.onAction) {
         // Only the move is predicted here: the check and the stopwatch belong to the server.
         section.updateState(model.apply(task, state, full), { pending: true });
@@ -298,7 +255,7 @@
     function celebrate() {
       celebrating = true; selectedId = null; cancelDrag();
       status.textContent = state.completed ? 'Well done! All words solved.' : 'Solved!';
-      if (soundOn) play(state.completed ? 'melody' : 'chime');
+      sound.play(state.completed ? 'melody' : 'chime');
       celebrationTimer = root.setTimeout(() => {
         celebrating = false; celebrationTimer = null; shownId = currentId(); paint();
       }, CELEBRATION_MS);
@@ -387,18 +344,13 @@
       } else paint();
     }
 
-    sound.addEventListener('click', () => {
-      soundOn = !soundOn; saveSoundSetting(soundOn);
-      if (soundOn) play('tick');
-      paint();
-    });
     // A press on the board outside the tiles drops the selection.
     board.addEventListener('click', event => {
       if (selectedId && !event.target?.closest?.('.anagrams__tile')) { selectedId = null; paint(); }
     });
-    section.addEventListener('pointerdown', unlockAudio);
+    section.addEventListener('pointerdown', gameSound.unlockAudio);
     section.addEventListener('keydown', event => {
-      unlockAudio();
+      gameSound.unlockAudio();
       if (event.key === 'Escape' && (drag || selectedId)) { selectedId = null; cancelDrag(); paint(); }
     });
     const visibility = () => { if (doc.hidden) cancelDrag(); };

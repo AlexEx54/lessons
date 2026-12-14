@@ -15,7 +15,8 @@ function createDocument() {
         const index = before ? this.children.indexOf(before) : this.children.length;
         this.children.splice(index, 0, child);
       },
-      setAttribute(key, value) { this.attributes[key] = String(value); },
+      // As in a browser, the class attribute and className are one thing; SVG nodes are classed this way.
+      setAttribute(key, value) { if (key === 'class') this.className = String(value); else this.attributes[key] = String(value); },
       toggleAttribute(key, force = this.getAttribute(key) === null) {
         if (force) this.setAttribute(key, '');
         else this.removeAttribute(key);
