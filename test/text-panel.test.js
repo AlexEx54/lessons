@@ -55,6 +55,15 @@ test('illustrated text panel normalizes independent optional pictures', () => {
   assert.ok(both.leadingPicture && both.trailingPicture);
 });
 
+test('a picture may ask to be drawn at 1024 px instead of the default 512', () => {
+  const big = normalizeIllustratedTextPanel(illustratedPanel({ leadingPicture: { imagePrompt: 'Market', imageSize: 1024 } }));
+  assert.deepEqual(big.leadingPicture, { imagePrompt: 'Market', imageSize: 1024 });
+  for (const imageSize of [768, '1024', 0]) {
+    assert.throws(() => normalizeIllustratedTextPanel(illustratedPanel({ leadingPicture: { imagePrompt: 'Market', imageSize } })),
+      /leadingPicture\.imageSize must be 512 or 1024/);
+  }
+});
+
 test('text panel types reject invalid ids, empty content, colors, and incomplete pictures', () => {
   assert.throws(() => normalizeTextPanel(panel({ type: 'other' })), /kebab-case id/);
   assert.throws(() => normalizeTextPanel(panel({ id: 'Wrong ID' })), /kebab-case id/);
@@ -287,6 +296,21 @@ test('scene layout edits only the leading picture prompt', async () => {
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(Object.keys(saved[0]), ['text', 'backgroundColor', 'label', 'leadingPicture']);
   assert.equal(saved[0].label, 'The Situation');
+});
+
+test('an edited prompt keeps the size of its picture', async () => {
+  const saved = [];
+  const panelNode = renderScene({ text: 'Look at the market.', leadingPicture: { imagePrompt: '{{sceneImagePrompt}}', imageSize: 1024 } }, {
+    editImagePrompts: true,
+    onSave: async (changes) => { saved.push(changes); return changes; },
+  });
+  panelNode.querySelector('.text-panel__edit').click();
+  const field = panelNode.querySelector('.text-panel__prompt-field');
+  field.value = '{{sceneImagePrompt}}, at night';
+  field.listeners.input.forEach(listener => listener({}));
+  panelNode.querySelector('.text-panel__edit').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual({ ...saved[0].leadingPicture }, { imagePrompt: '{{sceneImagePrompt}}, at night', imageSize: 1024 });
 });
 
 test('poster is a scene with the picture above the text', () => {

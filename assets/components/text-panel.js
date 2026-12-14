@@ -11,6 +11,8 @@
   // Both scene layouts show one large leading picture and an optional label above the
   // text: a scene puts the picture beside the text, a poster puts it bigger above.
   const SCENE_LAYOUTS = new Set(['scene', 'poster']);
+  // Pictures are drawn 512 px square; a big picture the student studies may ask for 1024.
+  const IMAGE_SIZES = new Set([512, 1024]);
   const DARK_TEXT = '#171a2b';
   const LIGHT_TEXT = '#ffffff';
 
@@ -27,6 +29,10 @@
     }
     const picture = { imagePrompt: requiredText(value.imagePrompt, `${field}.imagePrompt`) };
     if (value.imageSrc != null) picture.imageSrc = requiredText(value.imageSrc, `${field}.imageSrc`);
+    if (value.imageSize != null) {
+      if (!IMAGE_SIZES.has(value.imageSize)) throw new Error(`TextPanel ${field}.imageSize must be 512 or 1024.`);
+      picture.imageSize = value.imageSize;
+    }
     return picture;
   }
 
@@ -275,7 +281,10 @@
       if (editPrompts) {
         for (const side of pictureSides) {
           const prompt = draftPrompts[side];
-          changes[`${side}Picture`] = prompt === null ? null : { imagePrompt: prompt.trim() };
+          // A new prompt keeps the rest of the picture, such as its size.
+          changes[`${side}Picture`] = prompt === null
+            ? null
+            : { ...current[`${side}Picture`], imagePrompt: prompt.trim() };
         }
       }
       return changes;
