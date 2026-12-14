@@ -167,6 +167,35 @@ test('two Match the Words blocks in one stage take their words from their own in
   assert.deepEqual(Object.keys(schema.properties), ['items', 'ownWords']);
 });
 
+// The learner's page must not name the words: ids are neutral, the words stay with the game.
+test('an anagrams block tidies the words, numbers them neutrally and names the block in its errors', () => {
+  const control = CONTROL_CATALOG.get('anagrams');
+  const context = { id: 'room', params: { words: 3 }, chrome: { title: 'Room words' } };
+  const items = [
+    { word: ' Shelf ', imagePrompt: 'A shelf\non a wall.' },
+    { word: 'SOFA', imagePrompt: 'A sofa.' },
+    { word: 'clock', imagePrompt: 'A clock.' },
+  ];
+  const component = control.build({ items }, context);
+  assert.equal(component.title, 'Room words');
+  assert.deepEqual(component.items.map(({ id, word }) => [id, word]), [['word-1', 'shelf'], ['word-2', 'sofa'], ['word-3', 'clock']]);
+  assert.equal(component.items[0].imagePrompt, 'A shelf on a wall.');
+  for (const [word, message] of [
+    ['to chase', /«Room words»: Слово «to chase» не подходит/],
+    ['Sofa', /«Room words»: слова не должны повторяться/],
+    ['aaa', /«Room words»: Слово «aaa» нельзя перемешать/],
+  ]) assert.throws(() => control.build({ items: [{ ...items[0], word }, ...items.slice(1)] }, context), message);
+  assert.throws(() => control.build({ items: items.slice(1) }, context), /нужно ровно 3/);
+
+  const template = compileTemplate(singleBlockTemplate(control, { words: 4 }), CONTROL_CATALOG);
+  const { messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
+  const lines = messages[0].content.split('\n');
+  const rule = lines.indexOf('items: exactly four different words for an anagram game: the learner sees the letters of each word shuffled and puts them in order. word is one English word of 3 to 12 letters, with no spaces, hyphens or apostrophes; imagePrompt describes the picture that shows it.');
+  assert.ok(rule >= 0);
+  assert.match(lines[rule + 1], /listen and silent/);
+  assert.match(lines[rule + 2], /no text, letters or numbers/);
+});
+
 // The words of the gaps come from the instructions too: the lesson vocabulary or any
 // other words the teacher names.
 test('a Vocabulary in Context block takes the words of its gaps from its instructions', () => {

@@ -30,7 +30,7 @@
       if (typeof item.id !== 'string' || !ID.test(item.id) || ids.has(item.id)) fail('Id слов должны быть уникальными.');
       ids.add(item.id);
       const word = typeof item.word === 'string' ? item.word.trim().toLowerCase() : '';
-      if (!WORD.test(word)) fail('Слово для анаграммы — одно английское слово из 3–12 букв.');
+      if (!WORD.test(word)) fail(`Слово «${word}» не подходит: нужно одно английское слово из 3–12 букв.`);
       // A word of one repeated letter cannot be shuffled into anything else.
       if (new Set(word).size < 2) fail(`Слово «${word}» нельзя перемешать.`);
       return { id: item.id, word, imagePrompt: plain(item.imagePrompt, 500),

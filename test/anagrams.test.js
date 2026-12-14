@@ -63,7 +63,8 @@ test('the dealt letters never spell the word and the presentation names no word'
 
 test('moves and swaps reorder the row; a spelled word is solved and the next one starts', () => {
   const component = task('apple', 'sofa');
-  const layout = exercises.createLayout(component, crypto.randomUUID);
+  // Reversed rows (ELPPA, AFOS), so that no early move spells the word by chance.
+  const layout = model.createLayout(component, crypto.randomUUID, indexes => [...indexes].reverse());
   const shown = exercises.presentation(component, layout);
   const [apple, sofa] = shown.items;
   const ids = apple.tiles.map(tile => tile.id);
