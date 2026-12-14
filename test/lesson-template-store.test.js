@@ -32,12 +32,13 @@ test('templates list the system ones first, then copies from the newest', t => {
     { id: 'template-2', system: true },
     { id: 'template-3', system: true },
     { id: 'template-4', system: true },
+    { id: 'template-5', system: true },
   ]);
 
   const first = copyLessonTemplate({ id: 'template-2', createdBy: admin.id }, database);
   const second = copyLessonTemplate({ id: first.id, title: '  Для младших  ', createdBy: admin.id }, database);
   database.prepare('UPDATE lesson_templates SET created_at = ? WHERE id = ?').run('2026-01-01T00:00:00.000Z', first.id);
-  assert.deepEqual(listLessonTemplates(database).map(template => template.title), ['Шаблон 1', 'Шаблон 2', 'Шаблон 3: Hot Take', 'Шаблон 4: Situation', 'Для младших', 'Шаблон 2 (копия)']);
+  assert.deepEqual(listLessonTemplates(database).map(template => template.title), ['Шаблон 1', 'Шаблон 2', 'Шаблон 3: Hot Take', 'Шаблон 4: Situation', 'Шаблон 5: Picture', 'Для младших', 'Шаблон 2 (копия)']);
   assert.deepEqual(second, {
     id: second.id,
     title: 'Для младших',

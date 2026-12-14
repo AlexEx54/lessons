@@ -502,6 +502,22 @@ Useful Phrases — `categorySort` (3 группы × 3 фразы), в Practice 
 (новый диалог из 6 реплик, вид `dialogue`, с ключом ответов). Wrap-Up статичен,
 Homework идёт последним без длительности.
 
+Шаблон 5 «Picture» (`lib/templates/template-5.json`) — урок слов по одной
+картинке. Обязательный вход `topic` подписан «Картинка»; необязательный
+`vocabulary` («Свои слова») пустым не попадает в user message, а заданные слова
+должны быть видны на картинке и войти в список слов. Картинка одна на весь урок:
+её промт пишет слот `sceneImagePrompt` в Lead-In (экспорт `pictureScene`), Reading
+копирует его в `textImagePrompt`, а Picture Description показывает панель с
+`{{pictureScene}}` — одинаковый промт даёт одну картинку. Так же анаграммы копируют
+промты картинок из «Слов и картинок» того же этапа. Связи идут вниз по
+этапам: история Reading отвечает на вопросы-догадки Lead-In (экспорт слота
+`leadInQuestions`) и выделяет жирным десять слов, которые видны на картинке
+(`readingText` → `pictureStory`); Vocabulary Focus берёт эти слова в словарной
+форме (`vocabularyList` → `targetVocabulary`), а их читают Practice, Picture
+Description и Wrap-Up. В Vocabulary Focus «Слушай и отмечай» — `choiceQuestions` с одним
+вопросом, десятью вариантами и галочками в сетке (`maxAnswers` 8, вид
+`compact`), без ключа; Wrap-Up — `spinWheel` на 6 секторов.
+
 **Ключ ответов.** Контрол задания отдаёт `answerKey()` → `{ lines, list }`:
 строки ключа и признак, что это пункты Markdown-списка. Блок задания включает
 ключ полем `answerKey` (`{}` — всё по умолчанию): `title`, `format`

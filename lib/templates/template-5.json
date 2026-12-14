@@ -1,0 +1,567 @@
+{
+  "schemaVersion": "lesson-template-v1",
+  "id": "template-5",
+  "title": "Шаблон 5: Picture",
+  "description": "Picture: урок слов по одной картинке — догадки по картинке, история о ней, десять слов с картинки (аудио, картинки, анаграммы), практика, описание той же картинки и колесо.",
+  "inputs": {
+    "topic": {
+      "label": "Картинка",
+      "placeholder": "Напр. A happy octopus cooking breakfast in a family kitchen"
+    },
+    "vocabulary": {
+      "label": "Свои слова",
+      "placeholder": "Напр. kettle, frying pan, pour",
+      "optional": true
+    }
+  },
+  "lesson": {
+    "durationMinutes": 50
+  },
+  "stages": [
+    {
+      "id": "warm-up",
+      "title": "Warm Up",
+      "subtitle": "Tongue Twister",
+      "durationMinutes": 4,
+      "icon": "sparkles",
+      "context": {
+        "Picture topic": "$input.topic"
+      },
+      "instructions": "This is a four-minute Warm-Up: the learner reads a tongue twister on the topic of the lesson three times, faster each time.\nAll content must be natural English at the target CEFR level.",
+      "blocks": [
+        {
+          "id": "warm-up-teacher-note",
+          "kind": "static",
+          "component": {
+            "type": "teacherNote",
+            "text": "**Goal:** Warm up the mouth and the mind before the lesson.\n\n**Say:** “Let’s start with a tongue twister! Read it three times. Each time, try to read it faster.”\n\n**Then:** Read it once yourself, slowly and clearly. Time each try of the student and celebrate the fastest one.\n\n**Keep it fun:** Laugh at the mistakes together and do not correct anything here."
+          }
+        },
+        {
+          "id": "warm-up-tongue-twister",
+          "kind": "static",
+          "component": {
+            "type": "textPanel",
+            "text": "{l}**Tongue Twister**{/l}\n\n{muted}{s}Read this tongue twister 3 times. Each time try to read faster.{/s}{/muted}\n\n{{tongueTwister}}",
+            "backgroundColor": "#FFF4E8",
+            "accentColor": "#20243B",
+            "showBorder": true
+          },
+          "slots": {
+            "tongueTwister": {
+              "rule": "A short, fun tongue twister of one or two lines on the Picture topic, in which most words start with the same sound, for example b or p. It makes sense and uses easy words at the target CEFR level. Plain text without Markdown.",
+              "example": "Busy Olly bakes big brown buns, but the bubbling butter burns the buns!"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "lead-in",
+      "title": "Lead In",
+      "subtitle": "Picture Prediction",
+      "durationMinutes": 5,
+      "icon": "question",
+      "context": {
+        "Picture topic": "$input.topic",
+        "Teacher’s words": "$input.vocabulary"
+      },
+      "instructions": "This is a five-minute Lead-In: the learner looks at one big picture, the Picture of the lesson, and guesses what is happening in it. The whole lesson is built on this picture: later stages tell a story about it, teach ten words that are seen in it and ask the learner to describe it again at the end.\nIf Teacher’s words are supplied, they are authoritative: every one of them is clearly visible in the picture.\nAll content must be natural English at the target CEFR level. Image prompts must be in English.",
+      "blocks": [
+        {
+          "id": "lead-in-teacher-note",
+          "kind": "static",
+          "component": {
+            "type": "teacherNote",
+            "text": "**Goal:** Get the student curious about the picture. The whole lesson is about it, and at the end the student describes it again with new words.\n\n**Say:** “Look at the picture. What can you see? What do you think is happening?”\n\n**Then:** Ask the questions one by one. Accept every guess and ask “Why do you think so?”\n\n**Do not explain words yet:** If the student does not know a word, let them point at the thing or describe it. Remember their guesses: the story in the next stage answers the questions."
+          }
+        },
+        {
+          "id": "lead-in-picture",
+          "kind": "static",
+          "component": {
+            "type": "illustratedTextPanel",
+            "text": "{{leadInQuestions}}",
+            "layout": "scene",
+            "label": "Look and Guess",
+            "backgroundColor": "#252A38",
+            "leadingPicture": {
+              "imagePrompt": "{{sceneImagePrompt}}"
+            }
+          },
+          "slots": {
+            "sceneImagePrompt": {
+              "rule": "An image prompt for the Picture of the lesson: one large square picture of the Picture topic. Show the main character in the place of the topic with ten to twelve concrete things, actions and feelings that are clearly visible, each in its own part of the picture, so that a learner can point at it and name it. Say what is where and who is doing what. If Teacher’s words are supplied, every one of them is clearly visible. Nothing in the picture carries writing, such as signs, screens, labels or packets with words. A bright, friendly modern educational illustration with flat colours, suitable for children and teenagers. End the prompt with “no text”.",
+              "example": "A cheerful purple octopus cooks breakfast in a bright family kitchen: one arm holds a frying pan with pancakes over the stove, another arm pours milk into a glass, another takes eggs out of the open fridge, another washes a cup in the sink. A red kettle is boiling, two slices of toast pop out of the toaster, a fruit bowl with apples and bananas stands on the table, and a bag of flour spills onto the floor. A young boy sits at the table and laughs, and a cat sleeps on a chair. Square picture, bright, friendly modern educational illustration, flat colours, no text.",
+              "export": "pictureScene"
+            },
+            "leadInQuestions": {
+              "rule": "Exactly five questions that make the learner look closely at the Picture and guess, as a Markdown numbered list (1. to 5.), one per line: who the main character is, where they are, what they are doing and why, how the people feel and what happens next. Every question is answered by looking and guessing, not by knowing; the story of the next stage answers them. Short, simple words. No heading and no answers.",
+              "example": "1. Who is the octopus? Where does it live?\n2. Whose kitchen is it?\n3. What is the octopus cooking, and why?\n4. How does the boy feel?\n5. What happens next?",
+              "export": "leadInQuestions"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reading",
+      "title": "Reading",
+      "subtitle": "The Story of the Picture",
+      "durationMinutes": 7,
+      "icon": "book",
+      "context": {
+        "Picture": "$var.pictureScene",
+        "Lead-In questions": "$var.leadInQuestions",
+        "Teacher’s words": "$input.vocabulary"
+      },
+      "instructions": "This is a seven-minute reading stage: the learner reads a short story about the supplied Picture and checks the guesses they made about the Lead-In questions. The words in bold in the story are the ten new words of the lesson: the next stage teaches them.\nThe story happens exactly in the Picture: the same character, the same place and the same things.\nIf Teacher’s words are supplied, they are authoritative: all of them are among the words in bold.\nAll content must be natural English at the target CEFR level.",
+      "blocks": [
+        {
+          "id": "reading-teacher-note",
+          "kind": "static",
+          "component": {
+            "type": "teacherNote",
+            "text": "**Before reading:** say “Let’s read the story of the picture. Were your guesses right?”\n\n**Reading:** The student reads aloud; help only with pronunciation. The words in bold are the new words of the lesson: do not explain them now, the next stage teaches them.\n\n**After reading:** Ask the questions under the story. Go back to the Lead-In questions and compare the student’s guesses with the story."
+          }
+        },
+        {
+          "id": "reading-text",
+          "kind": "generated",
+          "control": "readingText",
+          "params": {
+            "minWords": 120,
+            "maxWords": 180
+          },
+          "fields": {
+            "text": "story"
+          },
+          "exports": {
+            "text": "pictureStory"
+          },
+          "instructions": "story is a short story about the moment in the Picture, told in the present simple and the present continuous. It answers every one of the Lead-In questions, in the same order. Exactly ten different words or short phrases are in **bold**, each once, the first time it appears: the things and actions clearly visible in the Picture that are most useful to describe it, mostly concrete nouns and two or three verbs.\ntitle names the main character or the moment, for example “Breakfast with Olly”; subtitle is one short line about what happens.\ntextImagePrompt is the supplied Picture, copied exactly, so the story shows the same picture as the Lead-In. headerImagePrompt describes a small round icon of the main character, in the same style as the Picture, ending with “no text”.",
+          "example": {
+            "title": "Breakfast with Olly",
+            "subtitle": "An octopus cooks for the family",
+            "text": "Every Sunday morning, Olly the octopus cooks breakfast for the Brown family. Olly lives in a big fish tank in the living room, but on Sundays he climbs out and goes to the kitchen.\n\nToday Olly is making **pancakes**. He puts a **frying pan** on the **stove** with one arm and opens the **fridge** with another. He takes out milk and eggs. Then he **pours** the milk into a glass for Tom, the youngest boy in the family.\n\nOlly is very busy. The **kettle** is boiling, the **toaster** pops up two pieces of toast, and a dirty cup is waiting in the **sink**. Oh no! A bag of flour falls off the table and **spills** all over the floor.\n\nTom laughs and laughs. “Olly, you need eight hands for this kitchen!” he says. Olly smiles. He has eight arms, so he can cook, clean and take an apple from the **fruit bowl** at the same time. Breakfast is ready!",
+            "headerImagePrompt": "Small round icon of a cheerful purple octopus wearing a chef’s hat, bright, friendly modern educational illustration, flat colours, no text.",
+            "textImagePrompt": "A cheerful purple octopus cooks breakfast in a bright family kitchen: one arm holds a frying pan with pancakes over the stove, another arm pours milk into a glass, another takes eggs out of the open fridge, another washes a cup in the sink. A red kettle is boiling, two slices of toast pop out of the toaster, a fruit bowl with apples and bananas stands on the table, and a bag of flour spills onto the floor. A young boy sits at the table and laughs, and a cat sleeps on a chair. Square picture, bright, friendly modern educational illustration, flat colours, no text."
+          }
+        },
+        {
+          "id": "reading-follow-up",
+          "kind": "static",
+          "component": {
+            "type": "taskPrompt",
+            "variant": "followUp",
+            "title": "After reading:",
+            "text": "{{readingQuestions}}"
+          },
+          "slots": {
+            "readingQuestions": {
+              "rule": "Exactly three short questions for the learner after reading story, as a Markdown bulleted list (each item starting with \"- \"), one per line: the first asks which of the learner’s guesses were right, the second asks about a detail of story that the Picture does not show, the third asks for the learner’s opinion of the story. No heading and no answers.",
+              "example": "- Which of your guesses were right?\n- Where does Olly live during the week?\n- Would you like an octopus in your kitchen? Why or why not?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "vocabulary-focus",
+      "title": "Vocabulary Focus",
+      "subtitle": "Words in the Picture",
+      "durationMinutes": 10,
+      "icon": "cards",
+      "context": {
+        "Picture": "$var.pictureScene",
+        "Story": "$var.pictureStory"
+      },
+      "instructions": "This is a ten-minute Vocabulary Focus: the learner learns the ten words in bold of the supplied Story, things and actions that are seen in the supplied Picture, then hears them, matches them with pictures and spells them.\nWhenever a field refers to a term of vocabularyItems, copy it exactly.\nAll content must be natural English at the target CEFR level. Image prompts must be in English.",
+      "blocks": [
+        {
+          "id": "vocabulary-focus-teacher-note",
+          "kind": "static",
+          "component": {
+            "type": "teacherNote",
+            "text": "**Words:** Read the Picture Words together. For each word, ask the student to find the thing or the action in the big picture and point at it.\n\n**Task 1:** say “Listen and tick the words you hear.” Play the audio twice if needed.\n\n**Task 2:** say “Match the words with the pictures.” Ask the student to say each word aloud.\n\n**Task 3:** say “Unscramble the words.” If the student gets stuck, give the first letter."
+          }
+        },
+        {
+          "id": "vocabulary-focus-words",
+          "kind": "generated",
+          "control": "vocabularyList",
+          "params": {
+            "items": 10
+          },
+          "fields": {
+            "items": "vocabularyItems"
+          },
+          "chrome": {
+            "title": "Picture Words",
+            "icon": "book",
+            "accentColor": "#20A85B",
+            "studentVisibility": "always"
+          },
+          "exports": {
+            "vocabulary": "targetVocabulary"
+          },
+          "instructions": "vocabularyItems: the ten words in bold of the supplied Story, in the order they appear there. term is the dictionary form, for example pancake for **pancakes** and pour for **pours**.",
+          "example": {
+            "items": [
+              { "term": "pancake", "definition": "a thin, flat, round cake that you cook in a pan" },
+              { "term": "frying pan", "definition": "a flat pan with a long handle for cooking food" },
+              { "term": "stove", "definition": "the part of the kitchen where you cook food in pans" },
+              { "term": "fridge", "definition": "a cold cupboard that keeps food fresh" },
+              { "term": "pour", "definition": "to make a drink go from one thing into another" },
+              { "term": "kettle", "definition": "a pot for boiling water" },
+              { "term": "toaster", "definition": "a machine that makes bread hot and brown" },
+              { "term": "sink", "definition": "the bowl in the kitchen where you wash the dishes" },
+              { "term": "spill", "definition": "to drop a drink or a powder by accident" },
+              { "term": "fruit bowl", "definition": "a bowl for apples, bananas and other fruit" }
+            ]
+          }
+        },
+        {
+          "id": "vocabulary-focus-audio",
+          "kind": "static",
+          "component": {
+            "type": "audioPlayer",
+            "title": "Listen to the audio",
+            "script": "{{wordsScript}}"
+          },
+          "slots": {
+            "wordsScript": {
+              "rule": "An audio script of 40 to 70 seconds about the moment in the Picture: a phone call or a short conversation in which one speaker tells another what is happening. Two speakers; write every spoken turn on a separate line in the plain-text format Speaker: words. Use exactly six terms of vocabularyItems, each at least once, in the form that fits the sentence; do not use the other four terms.",
+              "example": "Grandma: Hello, Tom! What’s that noise?\nTom: Hi, Grandma! It’s Olly the octopus. He’s making breakfast again!\nGrandma: An octopus in the kitchen? What’s he cooking?\nTom: Pancakes! He’s got a big frying pan in one arm.\nGrandma: And what are the other arms doing?\nTom: He’s taking milk out of the fridge and pouring it into my glass. And the toaster is popping and the kettle is boiling!\nGrandma: What a busy octopus! Save me a pancake!"
+            }
+          }
+        },
+        {
+          "id": "vocabulary-focus-listen",
+          "kind": "generated",
+          "control": "choiceQuestions",
+          "params": {
+            "questions": 1,
+            "options": 10,
+            "maxAnswers": 8,
+            "explanations": false
+          },
+          "fields": {
+            "questions": "listeningQuestions"
+          },
+          "chrome": {
+            "title": "Task 1. Listen and Tick",
+            "instruction": "Listen to the audio and tick the words you can hear.",
+            "variant": "compact"
+          },
+          "instructions": "listeningQuestions: one question, “Which words do you hear?”. The options are the ten terms of vocabularyItems; the answers are the six terms the audio script uses.",
+          "example": {
+            "questions": [
+              {
+                "question": "Which words do you hear?",
+                "options": ["pancake", "frying pan", "stove", "fridge", "pour", "kettle", "toaster", "sink", "spill", "fruit bowl"],
+                "answers": ["pancake", "frying pan", "fridge", "pour", "kettle", "toaster"]
+              }
+            ]
+          }
+        },
+        {
+          "id": "vocabulary-focus-match",
+          "kind": "generated",
+          "control": "matchPictures",
+          "params": {
+            "items": 10
+          },
+          "fields": {
+            "items": "pictureItems"
+          },
+          "chrome": {
+            "title": "Task 2. Match the Words",
+            "instruction": "Match the words with the pictures."
+          },
+          "instructions": "Use every term of vocabularyItems, in the same order.\nEach imagePrompt shows the thing or the action as it is in the supplied Picture, but on its own: one clearly recognizable object or action in the centre, large enough to recognize in a small thumbnail. Show a verb by the action itself, for example a hand pouring milk into a glass. The pictures appear together, so each one must be clearly different from every other term in the set.\nEvery imagePrompt ends with the same style: square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers.",
+          "example": {
+            "items": [
+              { "term": "pancake", "imagePrompt": "A stack of three golden pancakes on a white plate in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "frying pan", "imagePrompt": "An empty black frying pan with a long handle in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "stove", "imagePrompt": "A white kitchen stove with four rings and a small blue flame on one ring. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "fridge", "imagePrompt": "A tall white fridge with its door open, milk, eggs and cheese on the shelves inside. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "pour", "imagePrompt": "A purple octopus arm pouring milk from a bottle into a glass, the milk clearly flowing. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "kettle", "imagePrompt": "A red kettle with steam coming out of its spout in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "toaster", "imagePrompt": "A silver toaster with two slices of toast popping up in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "sink", "imagePrompt": "A kitchen sink with water running from the tap onto a dirty cup. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "spill", "imagePrompt": "A paper bag of flour tipping over the edge of a table, white flour spilling onto the floor. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "term": "fruit bowl", "imagePrompt": "A round bowl full of red apples and yellow bananas in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." }
+            ]
+          }
+        },
+        {
+          "id": "vocabulary-focus-anagrams",
+          "kind": "generated",
+          "control": "anagrams",
+          "params": {
+            "words": 5
+          },
+          "fields": {
+            "items": "anagramItems"
+          },
+          "chrome": {
+            "title": "Task 3. Unscramble the Words",
+            "instruction": "Put the letters in order to name the things in the pictures."
+          },
+          "instructions": "anagramItems: five terms of pictureItems that are one word, in the order of pictureItems. word is the term; imagePrompt is the imagePrompt of the same item of pictureItems, copied exactly, so that the learner sees the same picture again.",
+          "example": {
+            "items": [
+              { "word": "pancake", "imagePrompt": "A stack of three golden pancakes on a white plate in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "fridge", "imagePrompt": "A tall white fridge with its door open, milk, eggs and cheese on the shelves inside. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "kettle", "imagePrompt": "A red kettle with steam coming out of its spout in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "toaster", "imagePrompt": "A silver toaster with two slices of toast popping up in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "spill", "imagePrompt": "A paper bag of flour tipping over the edge of a table, white flour spilling onto the floor. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "vocabulary-practice",
+      "title": "Vocabulary Practice",
+      "subtitle": "Use the Words",
+      "durationMinutes": 10,
+      "icon": "pencil",
+      "context": {
+        "Picture": "$var.pictureScene",
+        "Story": "$var.pictureStory",
+        "Target Vocabulary": "$var.targetVocabulary"
+      },
+      "instructions": "This is a ten-minute Practice stage with three tasks: complete a short post with the Target Vocabulary, match sentence halves and answer questions about the learner’s own life.\nThe tasks are about the supplied Picture and Story, with the same characters and the same place, but do not copy sentences from the Story. Use the terms of Target Vocabulary in the form that fits the sentence.\nAll content must be natural English at the target CEFR level.",
+      "blocks": [
+        {
+          "id": "vocabulary-practice-teacher-note",
+          "kind": "static",
+          "component": {
+            "type": "teacherNote",
+            "text": "**Task 1:** say “Read the post and drag the words into the gaps.” Two words in the box are extra. Then the student reads the whole post aloud.\n\n**Task 2:** say “Match the sentence halves.” Ask the student to read each full sentence and point at it in the big picture.\n\n**Task 3:** Ask the questions and share your own answers too. Help the student use the new words in their answers.\n\n**Correct now:** the form and the pronunciation of the new words."
+          }
+        },
+        {
+          "id": "vocabulary-practice-post",
+          "kind": "generated",
+          "control": "dragSentences",
+          "params": {
+            "sentences": 5,
+            "distractors": 2
+          },
+          "fields": {
+            "sentences": "postSentences",
+            "distractors": "postDistractors"
+          },
+          "chrome": {
+            "title": "Task 1. Complete the Post",
+            "instruction": "Drag the words into the gaps. Two words are extra."
+          },
+          "instructions": "postSentences: five sentences that together make one short, cheerful social media post by a person of the Story about the moment in the Picture, in the order they are read; the first sentence starts the post, for example “Guess what happened this morning!”. Each gap is a different term of Target Vocabulary. postDistractors: two other terms of Target Vocabulary, copied exactly, that are not used anywhere in the post.",
+          "answerKey": {
+            "title": "Answer Key"
+          },
+          "example": {
+            "sentences": [
+              "Guess what? This morning our octopus Olly made [[pancakes]] for the whole family!",
+              "He cooked three of them at once in a big [[frying pan]].",
+              "With another arm, he [[poured]] milk into my glass.",
+              "Then the [[toaster]] popped, and we all jumped!",
+              "Olly even put apples from the [[fruit bowl]] on our plates."
+            ],
+            "distractors": ["sink", "kettle"]
+          }
+        },
+        {
+          "id": "vocabulary-practice-halves",
+          "kind": "generated",
+          "control": "sentenceHalves",
+          "params": {
+            "pairs": 6
+          },
+          "fields": {
+            "items": "halvesItems"
+          },
+          "chrome": {
+            "title": "Task 2. Match the Sentence Halves."
+          },
+          "instructions": "halvesItems: six sentences about the Picture, each built on a different term of Target Vocabulary and a word it often goes with, for example pour + milk or water + boil. The split falls between the two, so that matching the halves practises the pair. There is no grammar focus: write simple sentences in the present simple or the present continuous.",
+          "example": {
+            "items": [
+              { "left": "Olly pours", "right": "milk into a glass." },
+              { "left": "The water is boiling", "right": "in the kettle." },
+              { "left": "Two slices of toast pop up", "right": "out of the toaster." },
+              { "left": "Olly is cooking pancakes", "right": "in the frying pan." },
+              { "left": "Tom washes his cup", "right": "in the sink." },
+              { "left": "The flour spills", "right": "all over the floor." }
+            ]
+          }
+        },
+        {
+          "id": "vocabulary-practice-questions",
+          "kind": "generated",
+          "control": "personalizedQuestions",
+          "params": {
+            "items": 4
+          },
+          "fields": {
+            "questions": "lifeQuestions"
+          },
+          "chrome": {
+            "title": "Task 3. About You",
+            "instruction": "Answer the questions. Use the words from the lesson."
+          },
+          "instructions": "lifeQuestions connect the Picture to the learner’s own life, such as their kitchen, their breakfast or their family; each question uses a different term of Target Vocabulary.",
+          "example": {
+            "questions": [
+              { "question": "Who cooks breakfast in your family?", "followUp": "What do they usually make?" },
+              { "question": "Do you like pancakes?", "followUp": "What do you put on them?" },
+              { "question": "What do you always have in your fridge?", "followUp": "What is your favourite thing in it?" },
+              { "question": "Have you ever spilled something in the kitchen?", "followUp": "What happened next?" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "picture-description",
+      "title": "Picture Description",
+      "subtitle": "Try Again",
+      "durationMinutes": 8,
+      "icon": "chat",
+      "context": {
+        "Picture": "$var.pictureScene",
+        "Target Vocabulary": "$var.targetVocabulary"
+      },
+      "instructions": "This is an eight-minute speaking stage: the learner describes the same Picture as in the Lead-In again, now with the words of the lesson.\nAll content must be natural English at the target CEFR level.",
+      "blocks": [
+        {
+          "id": "picture-description-teacher-note",
+          "kind": "static",
+          "component": {
+            "type": "teacherNote",
+            "text": "**Goal:** The student describes the same picture as at the start of the lesson, now with the new words. This shows how much they have learned.\n\n**Say:** “Do you remember this picture? Describe it again. Use as many new words as you can.”\n\n**During the description:** Do not interrupt. Count the new words the student uses.\n\n**If the student gets stuck:** Point to a thing in the picture or to a sentence starter.\n\n**Finish:** Tell the student how many new words they used and name one sentence that was really good."
+          }
+        },
+        {
+          "id": "picture-description-picture",
+          "kind": "static",
+          "component": {
+            "type": "illustratedTextPanel",
+            "text": "Describe the picture using the words from the lesson.",
+            "layout": "scene",
+            "label": "Try Again",
+            "backgroundColor": "#252A38",
+            "leadingPicture": {
+              "imagePrompt": "{{pictureScene}}"
+            }
+          }
+        },
+        {
+          "id": "picture-description-help",
+          "kind": "row",
+          "blocks": [
+            {
+              "id": "picture-description-words",
+              "kind": "static",
+              "component": {
+                "type": "markdownCard",
+                "title": "Useful Words",
+                "text": "{{helpWords}}",
+                "icon": "book",
+                "accentColor": "#20A85B",
+                "studentVisibility": "always"
+              },
+              "slots": {
+                "helpWords": {
+                  "rule": "All ten terms of Target Vocabulary, copied exactly and in the same order, separated by “ / ” on one line. No Markdown.",
+                  "example": "pancake / frying pan / stove / fridge / pour / kettle / toaster / sink / spill / fruit bowl"
+                }
+              }
+            },
+            {
+              "id": "picture-description-phrases",
+              "kind": "static",
+              "component": {
+                "type": "markdownCard",
+                "title": "Useful Phrases",
+                "text": "- In the picture I can see …\n- In the middle / On the left / On the right …\n- Next to … there is …\n- It looks like …\n- I think … because …",
+                "icon": "chat",
+                "accentColor": "#3563D4",
+                "studentVisibility": "always"
+              }
+            },
+            {
+              "id": "picture-description-starters",
+              "kind": "static",
+              "component": {
+                "type": "markdownCard",
+                "title": "Sentence Starters",
+                "text": "{{helpStarters}}",
+                "icon": "pencil",
+                "accentColor": "#E5AD16",
+                "studentVisibility": "always"
+              },
+              "slots": {
+                "helpStarters": {
+                  "rule": "Exactly four sentence starters about the Picture as a Markdown bulleted list (each item starting with \"- \"), one per line, each ending with “…” where the learner continues and each leading to a different term of Target Vocabulary. Write “…” as one character. No heading or introduction.",
+                  "example": "- The octopus is holding …\n- With another arm, it is …\n- On the table there is …\n- The boy is laughing because …"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wrap-up",
+      "title": "Wrap-Up",
+      "subtitle": "Spin the Wheel",
+      "durationMinutes": 6,
+      "icon": "sparkles",
+      "context": {
+        "Picture": "$var.pictureScene",
+        "Target Vocabulary": "$var.targetVocabulary"
+      },
+      "instructions": "This is a six-minute Wrap-Up game: the learner spins a wheel and does short speaking tasks about the supplied Picture and the Target Vocabulary.\nAll content must be natural English at the target CEFR level.",
+      "blocks": [
+        {
+          "id": "wrap-up-teacher-note",
+          "kind": "static",
+          "component": {
+            "type": "teacherNote",
+            "text": "**Say:** “Let’s play! Spin the wheel and do the task.” Take turns: the student spins, then you spin and answer too.\n\n**Keep it quick:** about one minute per task. Praise every answer that uses a new word.\n\n**Positive ending:** Ask “Which new word do you like most?” and finish with it."
+          }
+        },
+        {
+          "id": "wrap-up-wheel",
+          "kind": "generated",
+          "control": "spinWheel",
+          "params": {
+            "sectors": 6
+          },
+          "fields": {
+            "items": "wheelSectors"
+          },
+          "chrome": {
+            "title": "Spin the Wheel",
+            "instruction": "Spin the wheel and do the task it stops on."
+          },
+          "instructions": "wheelSectors mix tasks about the Picture with tasks that use Target Vocabulary, for example: say what happens next, describe one character, use two new words in one sentence, spell new words, talk about your own kitchen or home. A task about the Picture names the things in it.",
+          "example": {
+            "items": [
+              { "label": "What next?", "task": "What happens after breakfast? Tell the story in three sentences." },
+              { "label": "Two words", "task": "Choose two new words and use them in one sentence about the picture." },
+              { "label": "Spell it", "task": "Spell three new words without looking." },
+              { "label": "Olly’s arms", "task": "Say what four of Olly’s arms are doing in the picture." },
+              { "label": "My kitchen", "task": "Describe your kitchen. What is the same as in the picture?" },
+              { "label": "Find it", "task": "Your teacher says a new word. Find it in the picture and say where it is." }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
