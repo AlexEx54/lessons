@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { createExampleLesson } = require('../lib/lesson-generation-plan.js');
 const { findSystemTemplate } = require('../lib/lesson-templates/system-templates.js');
+const { imageSlots } = require('../lib/lesson-image-slots.js');
 const { compileTemplate } = require('../lib/lesson-templates/template-engine.js');
 const { CONTROL_CATALOG } = require('../lib/template-controls/index.js');
 
@@ -45,6 +46,10 @@ test('Template 5 builds its synthetic lesson from its examples without warnings'
   // Where the student looks at the Picture and talks about it, it is big, above the text.
   assert.deepEqual(['lead-in-picture', 'picture-description-picture']
     .map(id => byId(stage(id.replace(/-picture$/, '')), id).layout), ['poster', 'poster']);
+  // So the Picture is drawn at 1024 px; every other picture stays at 512.
+  const slots = imageSlots(lesson);
+  assert.deepEqual([...new Set(slots.filter(slot => slot.size === 1024).map(slot => slot.prompt))], [picture]);
+  assert.deepEqual([...new Set(slots.filter(slot => slot.prompt !== picture).map(slot => slot.size))], [512]);
 
   // The Warm Up has a picture of its own: the tongue twister's hero, not the Picture it would give away.
   const twister = byId(stage('warm-up'), 'warm-up-tongue-twister');

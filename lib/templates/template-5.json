@@ -93,7 +93,8 @@
             "label": "Look and Guess",
             "backgroundColor": "#FFFFFF",
             "leadingPicture": {
-              "imagePrompt": "{{sceneImagePrompt}}"
+              "imagePrompt": "{{sceneImagePrompt}}",
+              "imageSize": 1024
             }
           },
           "slots": {
@@ -462,7 +463,8 @@
             "label": "Try Again",
             "backgroundColor": "#FFFFFF",
             "leadingPicture": {
-              "imagePrompt": "{{pictureScene}}"
+              "imagePrompt": "{{pictureScene}}",
+              "imageSize": 1024
             }
           }
         },
