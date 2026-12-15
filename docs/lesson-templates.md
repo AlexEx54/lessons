@@ -407,7 +407,7 @@ warm-up, watch-and-interact — без связей
 | `storyCards` | storyCards | |
 | `choiceQuestions` | multipleChoice или checkboxChoice (в шаблоне 2 — значения слов: без пояснений, компактный вид; Check the Rule в шаблонах 2 и 3 — один вопрос, верные предложения среди неверных) | |
 | `contextDropdown` | dropdownChoice (с пояснениями — и выбор формы в предложениях) | |
-| `dragSentences` | dragWordsInText (с лишними вариантами — и «Complete the Rule») | |
+| `dragSentences` | dragWordsInText (с лишними вариантами — и «Complete the Rule»; флажок «Одним абзацем» склеивает предложения в один связный текст, например пост) | |
 | `translationHints` | gapFill | |
 | `personalizedQuestions` | personalizedQuestions | |
 | `quickRule` | markdownCard (sections) | |
@@ -527,7 +527,8 @@ Description панель в раскладке `poster`: картинка кру
 форме (`vocabularyList` → `targetVocabulary`), а их читают Practice, Picture
 Description и Wrap-Up. В Vocabulary Focus «Слушай и отмечай» — `choiceQuestions` с одним
 вопросом, десятью вариантами и галочками в сетке (`maxAnswers` 8, вид
-`compact`), без ключа; Wrap-Up — `spinWheel` на 6 секторов.
+`compact`), без ключа; пост в Vocabulary Practice — `dragSentences` с флажком
+«Одним абзацем»: сплошной текст, а не предложение на строке; Wrap-Up — `spinWheel` на 6 секторов.
 
 **Ключ ответов.** Контрол задания отдаёт `answerKey()` → `{ lines, list }`:
 строки ключа и признак, что это пункты Markdown-списка. Блок задания включает

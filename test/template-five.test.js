@@ -72,6 +72,8 @@ test('Template 5 builds its synthetic lesson from its examples without warnings'
 
   const practice = stage('vocabulary-practice');
   assert.equal(byId(practice, 'vocabulary-practice-post').type, 'dragWordsInText');
+  // The post reads as one text, not a sentence per line.
+  assert.doesNotMatch(byId(practice, 'vocabulary-practice-post').text, /\n/);
   // The post task already shows the teacher the right words, so it has no key.
   assert.equal(byId(practice, 'vocabulary-practice-post-answer-key'), undefined);
   assert.equal(byId(stage('wrap-up'), 'wrap-up-wheel').items.length, 6);

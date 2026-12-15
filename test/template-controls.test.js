@@ -462,6 +462,17 @@ test('a Drag Sentences block with distractors asks for them, adds them to the wo
   assert.equal(plain.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(plain).variables }).schema.properties.distractors, undefined);
 });
 
+test('a Drag Sentences block with the paragraph flag asks for one connected text and shows it as one paragraph', () => {
+  const control = CONTROL_CATALOG.get('dragSentences');
+  const params = { sentences: 2, distractors: 0, paragraph: true };
+  const template = compileTemplate(singleBlockTemplate(control, params), CONTROL_CATALOG);
+  const { messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
+  assert.ok(messages[0].content.includes('Use two different answers, each in the form that fits the sentence. The sentences come in reading order and together read as one connected text. No Markdown or HTML.'));
+  const task = control.build({ sentences: ['We got a [[puppy]] today!', 'He loves his new [[leash]].'] }, { id: 'post', params, chrome: {} });
+  assert.equal(task.text, 'We got a [[puppy]] today! He loves his new [[leash]].');
+  assert.deepEqual(control.answerKey({ component: task }).lines, ['1 puppy, 2 leash.']);
+});
+
 test('a Sentence Builder block keeps bracketed phrases on one card and drops orders made of other cards', t => {
   const warn = silentWarnings(t);
   const control = CONTROL_CATALOG.get('sentenceBuilder');

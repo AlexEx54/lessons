@@ -362,7 +362,8 @@
           "control": "dragSentences",
           "params": {
             "sentences": 5,
-            "distractors": 2
+            "distractors": 2,
+            "paragraph": true
           },
           "fields": {
             "sentences": "postSentences",
