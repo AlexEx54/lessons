@@ -172,7 +172,7 @@
           },
           "slots": {
             "readingQuestions": {
-              "rule": "Exactly three short questions for the learner after reading story, as a Markdown bulleted list (each item starting with \"- \"), one per line: the first asks which of the learner’s guesses were right, the second asks about a detail of story that the Picture does not show, the third asks for the learner’s opinion of the story. No heading and no answers.",
+              "rule": "Exactly three short questions for the learner after reading story, as a Markdown bulleted list (each item starting with \"- \"), one per line: the first asks which of the learner’s guesses were right, the second asks about a detail that story states in words but the Picture does not show, so that the learner finds the answer in story; it never asks what story does not say, the third asks for the learner’s opinion of the story. No heading and no answers.",
               "example": "- Which of your guesses were right?\n- Where does Olly live during the week?\n- Would you like an octopus in your kitchen? Why or why not?"
             }
           }
