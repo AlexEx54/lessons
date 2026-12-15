@@ -64,11 +64,12 @@ test('Template 5 builds its synthetic lesson from its examples without warnings'
   assert.equal(listen.items[0].options.length, 10);
   assert.equal(byId(focus, 'vocabulary-focus-listen-answer-key'), undefined);
 
-  // The anagrams show the same pictures as the matching task.
-  const matchPrompts = byId(focus, 'vocabulary-focus-match').items.map(item => item.imagePrompt);
-  const anagrams = byId(focus, 'vocabulary-focus-anagrams').items;
-  assert.equal(anagrams.length, 5);
-  assert.deepEqual(anagrams.filter(item => !matchPrompts.includes(item.imagePrompt)).map(item => item.word), []);
+  // The anagrams spell all ten words of the lesson in two rounds of five, with the
+  // pictures of the matching task, so no new picture is drawn.
+  const match = byId(focus, 'vocabulary-focus-match').items;
+  const anagrams = byId(focus, 'vocabulary-focus-anagrams');
+  assert.equal(anagrams.roundSize, 5);
+  assert.deepEqual(anagrams.items.map(item => [item.word, item.imagePrompt]), match.map(item => [item.term, item.imagePrompt]));
 
   const practice = stage('vocabulary-practice');
   assert.equal(byId(practice, 'vocabulary-practice-post').type, 'dragWordsInText');

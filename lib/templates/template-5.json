@@ -152,7 +152,7 @@
           "exports": {
             "text": "pictureStory"
           },
-          "instructions": "story is a short story about the moment in the Picture, told in the present simple and the present continuous. It answers every one of the Lead-In questions, in the same order, each plainly in its own sentence, so that the learner can find the answer and check their guess; when a question asks why, the story gives the reason. Exactly ten different words or short phrases are in **bold**, each once, the first time it appears: the things and actions clearly visible in the Picture that are most useful to describe it, mostly concrete nouns and two or three verbs.\ntitle names the main character or the moment, for example “Breakfast with Olly”; subtitle is one short line about what happens.\ntextImagePrompt is the supplied Picture, copied exactly, so the story shows the same picture as the Lead-In. headerImagePrompt describes a small round icon of the main character or, if there is none, the central thing of the Picture, in the same style as the Picture, ending with “no text”.",
+          "instructions": "story is a short story about the moment in the Picture, told in the present simple and the present continuous. It answers every one of the Lead-In questions, in the same order, each plainly in its own sentence, so that the learner can find the answer and check their guess; when a question asks why, the story gives the reason. Exactly ten different words or short phrases are in **bold**, each once, the first time it appears: the things and actions clearly visible in the Picture that are most useful to describe it, mostly concrete nouns and two or three verbs. The dictionary form of each has 3 to 12 letters, not counting spaces, and no hyphens or apostrophes: the learner later spells all ten in an anagram game.\ntitle names the main character or the moment, for example “Breakfast with Olly”; subtitle is one short line about what happens.\ntextImagePrompt is the supplied Picture, copied exactly, so the story shows the same picture as the Lead-In. headerImagePrompt describes a small round icon of the main character or, if there is none, the central thing of the Picture, in the same style as the Picture, ending with “no text”.",
           "example": {
             "title": "Breakfast with Olly",
             "subtitle": "An octopus cooks for the family",
@@ -196,7 +196,7 @@
           "kind": "static",
           "component": {
             "type": "teacherNote",
-            "text": "**Words:** Read the Picture Words together. For each word, ask the student to find the thing or the action in the big picture and point at it.\n\n**Task 1:** say “Listen and tick the words you hear.” Play the audio twice if needed.\n\n**Task 2:** say “Match the words with the pictures.” Ask the student to say each word aloud.\n\n**Task 3:** say “Unscramble the words.” If the student gets stuck, give the first letter."
+            "text": "**Words:** Read the Picture Words together. For each word, ask the student to find the thing or the action in the big picture and point at it.\n\n**Task 1:** say “Listen and tick the words you hear.” Play the audio twice if needed.\n\n**Task 2:** say “Match the words with the pictures.” Ask the student to say each word aloud.\n\n**Task 3:** say “Unscramble the words.” There are two rounds of five words, each with its own timer. If the student gets stuck, give the first letter."
           }
         },
         {
@@ -313,7 +313,8 @@
           "kind": "generated",
           "control": "anagrams",
           "params": {
-            "words": 5
+            "words": 10,
+            "roundSize": 5
           },
           "fields": {
             "items": "anagramItems"
@@ -322,14 +323,19 @@
             "title": "Task 3. Unscramble the Words",
             "instruction": "Put the letters in order to name the things in the pictures."
           },
-          "instructions": "anagramItems: five terms of pictureItems that are one word, in the order of pictureItems. word is the term; imagePrompt is the imagePrompt of the same item of pictureItems, copied exactly, so that the learner sees the same picture again.",
+          "instructions": "anagramItems: all ten terms of pictureItems, in the same order. word is the term; imagePrompt is the imagePrompt of the same item of pictureItems, copied exactly, so that the learner sees the same picture again.",
           "example": {
             "items": [
               { "word": "pancake", "imagePrompt": "A stack of three golden pancakes on a white plate in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "frying pan", "imagePrompt": "An empty black frying pan with a long handle in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "stove", "imagePrompt": "A white kitchen stove with four rings and a small blue flame on one ring. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
               { "word": "fridge", "imagePrompt": "A tall white fridge with its door open, milk, eggs and cheese on the shelves inside. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "pour", "imagePrompt": "A purple octopus arm pouring milk from a bottle into a glass, the milk clearly flowing. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
               { "word": "kettle", "imagePrompt": "A red kettle with steam coming out of its spout in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
               { "word": "toaster", "imagePrompt": "A silver toaster with two slices of toast popping up in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
-              { "word": "spill", "imagePrompt": "A paper bag of flour tipping over the edge of a table, white flour spilling onto the floor. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." }
+              { "word": "sink", "imagePrompt": "A kitchen sink with water running from the tap onto a dirty cup. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "spill", "imagePrompt": "A paper bag of flour tipping over the edge of a table, white flour spilling onto the floor. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." },
+              { "word": "fruit bowl", "imagePrompt": "A round bowl full of red apples and yellow bananas in the centre. Square picture, bright, friendly modern educational illustration, flat colours, plain light background, no text, letters or numbers." }
             ]
           }
         }

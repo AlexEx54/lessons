@@ -170,7 +170,7 @@ test('two Match the Words blocks in one stage take their words from their own in
 // The learner's page must not name the words: ids are neutral, the words stay with the game.
 test('an anagrams block tidies the words, numbers them neutrally and names the block in its errors', () => {
   const control = CONTROL_CATALOG.get('anagrams');
-  const context = { id: 'room', params: { words: 3 }, chrome: { title: 'Room words' } };
+  const context = { id: 'room', params: { words: 3, roundSize: 10 }, chrome: { title: 'Room words' } };
   const items = [
     { word: ' Shelf ', imagePrompt: 'A shelf\non a wall.' },
     { word: 'SOFA', imagePrompt: 'A sofa.' },
@@ -186,6 +186,9 @@ test('an anagrams block tidies the words, numbers them neutrally and names the b
     ['aaa', /«Room words»: Слово «aaa» нельзя перемешать/],
   ]) assert.throws(() => control.build({ items: [{ ...items[0], word }, ...items.slice(1)] }, context), message);
   assert.throws(() => control.build({ items: items.slice(1) }, context), /нужно ровно 3/);
+  // By default all the words make one round.
+  assert.equal(control.params.roundSize.default, control.params.words.max);
+  assert.equal(control.build({ items }, { ...context, params: { words: 3, roundSize: 2 } }).roundSize, 2);
 
   const template = compileTemplate(singleBlockTemplate(control, { words: 4 }), CONTROL_CATALOG);
   const { messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
