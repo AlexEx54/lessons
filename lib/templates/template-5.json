@@ -52,12 +52,14 @@
           },
           "slots": {
             "tongueTwister": {
-              "rule": "A short, fun tongue twister on the Picture topic: one or two sentences on a single line, in which most words start with the same sound, for example b or p. Its hero is the main character of the Picture topic, and it makes sense and uses easy words at the target CEFR level. Plain text without Markdown.",
-              "example": "Busy Olly bakes big brown buns, but the bubbling butter burns the buns!"
+              "rule": "A short, fun tongue twister on the Picture topic: one or two sentences on a single line, in which most words start with the same sound, for example b or p. It is about whoever or whatever fits the topic best: a person, an animal, a thing or an action of the topic. It makes sense and uses easy words at the target CEFR level. Plain text without Markdown.",
+              "example": "Busy Olly bakes big brown buns, but the bubbling butter burns the buns!",
+              "export": "tongueTwister"
             },
             "twisterImagePrompt": {
-              "rule": "An image prompt for a large square picture of the tongue twister: its hero doing what the tongue twister says, with a funny face, close up on a plain light background. Show only the hero and the things the tongue twister names: no room, place or other people, because the next stage reveals the Picture of the lesson. Nothing in the picture carries writing. A bright, friendly modern educational illustration with flat colours, suitable for children and teenagers. End the prompt with “no text”.",
-              "example": "A cheerful purple octopus in a white chef’s hat holds a tray of big brown buns in two arms, while a small pan of bubbling butter smokes in another arm and the octopus looks at it in funny surprise, close up on a plain light background. Square picture, bright, friendly modern educational illustration, flat colours, no text."
+              "rule": "An image prompt for a large square picture of the tongue twister: whoever or whatever it is about, doing what the tongue twister says, close up on a plain light background; a person or an animal has a funny face. Show only the things the tongue twister names: no room, place or other people, because the next stage reveals the Picture of the lesson. Nothing in the picture carries writing. A bright, friendly modern educational illustration with flat colours, suitable for children and teenagers. End the prompt with “no text”.",
+              "example": "A cheerful purple octopus in a white chef’s hat holds a tray of big brown buns in two arms, while a small pan of bubbling butter smokes in another arm and the octopus looks at it in funny surprise, close up on a plain light background. Square picture, bright, friendly modern educational illustration, flat colours, no text.",
+              "export": "twisterPicture"
             }
           }
         }
@@ -71,9 +73,11 @@
       "icon": "question",
       "context": {
         "Picture topic": "$input.topic",
-        "Teacher’s words": "$input.vocabulary"
+        "Teacher’s words": "$input.vocabulary",
+        "Tongue twister": "$var.tongueTwister",
+        "Tongue twister picture": "$var.twisterPicture"
       },
-      "instructions": "This is a five-minute Lead-In: the learner looks at one big picture, the Picture of the lesson, and guesses what is happening in it. The whole lesson is built on this picture: later stages tell a story about it, teach ten words that are seen in it and ask the learner to describe it again at the end.\nIf Teacher’s words are supplied, they are authoritative: every one of them is clearly visible in the picture.\nAll content must be natural English at the target CEFR level. Image prompts must be in English.",
+      "instructions": "This is a five-minute Lead-In: the learner looks at one big picture, the Picture of the lesson, and guesses what is happening in it. The whole lesson is built on this picture: later stages tell a story about it, teach ten words that are seen in it and ask the learner to describe it again at the end.\nThe supplied Tongue twister opened the lesson. Whoever or whatever it is about is also in the Picture and looks the same as in the Tongue twister picture, so that the learner recognises it.\nIf Teacher’s words are supplied, they are authoritative: every one of them is clearly visible in the picture.\nAll content must be natural English at the target CEFR level. Image prompts must be in English.",
       "blocks": [
         {
           "id": "lead-in-teacher-note",
@@ -99,12 +103,12 @@
           },
           "slots": {
             "sceneImagePrompt": {
-              "rule": "An image prompt for the Picture of the lesson: one large square picture of the Picture topic. Show the main character in the place of the topic with ten to twelve concrete things, actions and feelings that are clearly visible, each in its own part of the picture, so that a learner can point at it and name it. Say what is where and who is doing what. If Teacher’s words are supplied, every one of them is clearly visible. Nothing in the picture carries writing, such as signs, screens, labels or packets with words. A bright, friendly modern educational illustration with flat colours, suitable for children and teenagers. End the prompt with “no text”.",
+              "rule": "An image prompt for the Picture of the lesson: one large square picture of the Picture topic. Show the place of the topic and who is there, with ten to twelve concrete things, actions and feelings that are clearly visible, each in its own part of the picture, so that a learner can point at it and name it. Say what is where and who is doing what. If Teacher’s words are supplied, every one of them is clearly visible. Nothing in the picture carries writing, such as signs, screens, labels or packets with words. A bright, friendly modern educational illustration with flat colours, suitable for children and teenagers. End the prompt with “no text”.",
               "example": "A cheerful purple octopus cooks breakfast in a bright family kitchen: one arm holds a frying pan with pancakes over the stove, another arm pours milk into a glass, another takes eggs out of the open fridge, another washes a cup in the sink. A red kettle is boiling, two slices of toast pop out of the toaster, a fruit bowl with apples and bananas stands on the table, and a bag of flour spills onto the floor. A young boy sits at the table and laughs, and a cat sleeps on a chair. Square picture, bright, friendly modern educational illustration, flat colours, no text.",
               "export": "pictureScene"
             },
             "leadInQuestions": {
-              "rule": "Exactly five questions that make the learner look closely at the Picture and guess, as a Markdown numbered list (1. to 5.), one per line: who the main character is, where they are, what they are doing and why, how the people feel and what happens next. Every question is answered by looking and guessing, not by knowing; the story of the next stage answers them. Short, simple words. No heading and no answers.",
+              "rule": "Exactly five questions that make the learner look closely at the Picture and guess, as a Markdown numbered list (1. to 5.), one per line: who or what is in the centre, where it is, what is happening and why, how the people or animals feel and what happens next. Every question is answered by looking and guessing, not by knowing; the story of the next stage answers them. Short, simple words. No heading and no answers.",
               "example": "1. Who is the octopus? Where does it live?\n2. Whose kitchen is it?\n3. What is the octopus cooking, and why?\n4. How does the boy feel?\n5. What happens next?",
               "export": "leadInQuestions"
             }
@@ -121,9 +125,10 @@
       "context": {
         "Picture": "$var.pictureScene",
         "Lead-In questions": "$var.leadInQuestions",
+        "Tongue twister": "$var.tongueTwister",
         "Teacher’s words": "$input.vocabulary"
       },
-      "instructions": "This is a seven-minute reading stage: the learner reads a short story about the supplied Picture and checks the guesses they made about the Lead-In questions. The words in bold in the story are the ten new words of the lesson: the next stage teaches them.\nThe story happens exactly in the Picture: the same character, the same place and the same things.\nIf Teacher’s words are supplied, they are authoritative: all of them are among the words in bold.\nAll content must be natural English at the target CEFR level.",
+      "instructions": "This is a seven-minute reading stage: the learner reads a short story about the supplied Picture and checks the guesses they made about the Lead-In questions. The words in bold in the story are the ten new words of the lesson: the next stage teaches them.\nThe story happens exactly in the Picture: the same characters, the same place and the same things. Anyone the supplied Tongue twister names has the same name in the story.\nIf Teacher’s words are supplied, they are authoritative: all of them are among the words in bold.\nAll content must be natural English at the target CEFR level.",
       "blocks": [
         {
           "id": "reading-teacher-note",
@@ -147,7 +152,7 @@
           "exports": {
             "text": "pictureStory"
           },
-          "instructions": "story is a short story about the moment in the Picture, told in the present simple and the present continuous. It answers every one of the Lead-In questions, in the same order. Exactly ten different words or short phrases are in **bold**, each once, the first time it appears: the things and actions clearly visible in the Picture that are most useful to describe it, mostly concrete nouns and two or three verbs.\ntitle names the main character or the moment, for example “Breakfast with Olly”; subtitle is one short line about what happens.\ntextImagePrompt is the supplied Picture, copied exactly, so the story shows the same picture as the Lead-In. headerImagePrompt describes a small round icon of the main character, in the same style as the Picture, ending with “no text”.",
+          "instructions": "story is a short story about the moment in the Picture, told in the present simple and the present continuous. It answers every one of the Lead-In questions, in the same order. Exactly ten different words or short phrases are in **bold**, each once, the first time it appears: the things and actions clearly visible in the Picture that are most useful to describe it, mostly concrete nouns and two or three verbs.\ntitle names the main character or the moment, for example “Breakfast with Olly”; subtitle is one short line about what happens.\ntextImagePrompt is the supplied Picture, copied exactly, so the story shows the same picture as the Lead-In. headerImagePrompt describes a small round icon of the main character or, if there is none, the central thing of the Picture, in the same style as the Picture, ending with “no text”.",
           "example": {
             "title": "Breakfast with Olly",
             "subtitle": "An octopus cooks for the family",
@@ -368,9 +373,6 @@
             "instruction": "Drag the words into the gaps. Two words are extra."
           },
           "instructions": "postSentences: five sentences that together make one short, cheerful social media post by a person of the Story about the moment in the Picture, in the order they are read; the first sentence starts the post, for example “Guess what happened this morning!”. Each gap is a different term of Target Vocabulary. postDistractors: two other terms of Target Vocabulary, copied exactly, that are not used anywhere in the post.",
-          "answerKey": {
-            "title": "Answer Key"
-          },
           "example": {
             "sentences": [
               "Guess what? This morning our octopus Olly made [[pancakes]] for the whole family!",
@@ -393,7 +395,7 @@
             "items": "halvesItems"
           },
           "chrome": {
-            "title": "Task 2. Match the Sentence Halves."
+            "title": "Task 2. Match the Sentence Halves"
           },
           "instructions": "halvesItems: six sentences about the Picture, each built on a different term of Target Vocabulary and a word it often goes with, for example pour + milk or water + boil. The split falls between the two, so that matching the halves practises the pair. There is no grammar focus: write simple sentences in the present simple or the present continuous.",
           "example": {

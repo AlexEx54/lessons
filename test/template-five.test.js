@@ -72,23 +72,27 @@ test('Template 5 builds its synthetic lesson from its examples without warnings'
 
   const practice = stage('vocabulary-practice');
   assert.equal(byId(practice, 'vocabulary-practice-post').type, 'dragWordsInText');
-  assert.equal(byId(practice, 'vocabulary-practice-post-answer-key').type, 'markdownCard');
+  // The post task already shows the teacher the right words, so it has no key.
+  assert.equal(byId(practice, 'vocabulary-practice-post-answer-key'), undefined);
   assert.equal(byId(stage('wrap-up'), 'wrap-up-wheel').items.length, 6);
 });
 
-test('later stages work from the picture, the Lead-In questions, the story and its words', () => {
+test('later stages work from the tongue twister, the picture, the Lead-In questions, the story and its words', () => {
   const { variables } = exampleRun();
   // Every link points down the stages, as the editor keeps them.
   assert.deepEqual(TEMPLATE.steps.map(step => step.key), DEFINITION.stages.map(stage => stage.id));
-  assert.deepEqual(Object.keys(variables), ['pictureScene', 'leadInQuestions', 'pictureStory', 'targetVocabulary']);
+  assert.deepEqual(Object.keys(variables), ['tongueTwister', 'twisterPicture', 'pictureScene', 'leadInQuestions', 'pictureStory', 'targetVocabulary']);
   assert.equal(variables.targetVocabulary.length, 10);
 
   const readers = DEFINITION.stages.filter(stage => Object.values(stage.context).includes('$var.pictureScene'));
   assert.deepEqual(readers.map(stage => stage.id), ['reading', 'vocabulary-focus', 'vocabulary-practice', 'picture-description', 'wrap-up']);
 
   const inputs = TEMPLATE.resolveInputs({ topic: TOPIC });
+  // Whoever the tongue twister is about looks the same in the Picture and keeps its name in the story.
+  const leadIn = TEMPLATE.request('lead-in', { inputs, variables }).messages[1];
+  assert.equal(leadIn.content, `Picture topic: ${TOPIC}\nTongue twister: ${variables.tongueTwister}\nTongue twister picture: ${variables.twisterPicture}`);
   const reading = TEMPLATE.request('reading', { inputs, variables }).messages[1];
-  assert.equal(reading.content, `Picture: ${variables.pictureScene}\nLead-In questions:\n${variables.leadInQuestions}`);
+  assert.equal(reading.content, `Picture: ${variables.pictureScene}\nLead-In questions:\n${variables.leadInQuestions}\nTongue twister: ${variables.tongueTwister}`);
   // The ten words in bold of the story are the words of the lesson.
   const bold = [...variables.pictureStory.matchAll(/\*\*(.+?)\*\*/g)].map(match => match[1]);
   assert.equal(bold.length, variables.targetVocabulary.length);
@@ -100,14 +104,14 @@ test('the teacher’s words are optional: given, they reach the picture and the 
   assert.deepEqual(TEMPLATE.resolveInputs({ topic: TOPIC }), { topic: TOPIC, vocabulary: '' });
   assert.throws(() => TEMPLATE.resolveInputs({ vocabulary: 'kettle' }), error => error.statusCode === 400 && /«Картинка»/.test(error.message));
 
-  const without = TEMPLATE.request('lead-in', { inputs: TEMPLATE.resolveInputs({ topic: TOPIC }), variables: {} });
-  assert.equal(without.messages[1].content, `Picture topic: ${TOPIC}`);
+  const { variables } = exampleRun();
+  const without = TEMPLATE.request('lead-in', { inputs: TEMPLATE.resolveInputs({ topic: TOPIC }), variables });
+  assert.doesNotMatch(without.messages[1].content, /Teacher’s words/);
 
   const words = 'kettle, frying pan, pour';
-  const withWords = TEMPLATE.request('lead-in', { inputs: TEMPLATE.resolveInputs({ topic: TOPIC, vocabulary: words }), variables: {} });
-  assert.equal(withWords.messages[1].content, `Picture topic: ${TOPIC}\nTeacher’s words: ${words}`);
+  const withWords = TEMPLATE.request('lead-in', { inputs: TEMPLATE.resolveInputs({ topic: TOPIC, vocabulary: words }), variables });
+  assert.match(withWords.messages[1].content, new RegExp(`^Picture topic: ${TOPIC}\nTeacher’s words: ${words}\n`));
   assert.match(withWords.messages[0].content, /If Teacher’s words are supplied, they are authoritative/);
-  const { variables } = exampleRun();
   const story = TEMPLATE.request('reading', { inputs: TEMPLATE.resolveInputs({ topic: TOPIC, vocabulary: words }), variables });
   assert.match(story.messages[1].content, /\nTeacher’s words: kettle, frying pan, pour$/);
 });
