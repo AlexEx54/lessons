@@ -534,10 +534,10 @@
       "durationMinutes": 6,
       "icon": "sparkles",
       "context": {
-        "Picture": "$var.pictureScene",
+        "Lesson topic": "$input.topic",
         "Target Vocabulary": "$var.targetVocabulary"
       },
-      "instructions": "This is a six-minute Wrap-Up game: the learner spins a wheel and does short speaking tasks about the supplied Picture and the Target Vocabulary.\nAll content must be natural English at the target CEFR level.",
+      "instructions": "This is a six-minute Wrap-Up game: the learner spins a wheel and answers short questions or reacts to situations on the theme of the Lesson topic, using the Target Vocabulary. The learner sees only the wheel, so every task is clear without the picture, the story or any other stage of the lesson. The Lesson topic gives only the theme, such as cooking or a kitchen: no task is about its characters or what they do.\nAll content must be natural English at the target CEFR level.",
       "blocks": [
         {
           "id": "wrap-up-teacher-note",
@@ -561,15 +561,15 @@
             "title": "Spin the Wheel",
             "instruction": "Spin the wheel and do the task it stops on."
           },
-          "instructions": "wheelSectors mix tasks about the Picture with tasks that use Target Vocabulary, for example: say what happens next, describe one character, use two new words in one sentence, spell new words, talk about your own kitchen or home. A task about the Picture names the things in it.",
+          "instructions": "wheelSectors are questions and situations that the learner answers from their own life or imagination, for example: a question about the learner’s own home or habits, a situation to react to, a choice with a reason, a short plan or a description. Every task names the one or two terms of Target Vocabulary it asks the learner to use, for example: Use kettle and pour in one sentence. No task asks the learner to look at the picture, remember the story or go back to another stage.",
           "example": {
             "items": [
-              { "label": "What next?", "task": "What happens after breakfast? Tell the story in three sentences." },
-              { "label": "Two words", "task": "Choose two new words and use them in one sentence about the picture." },
-              { "label": "Spell it", "task": "Spell three new words without looking." },
-              { "label": "Olly’s arms", "task": "Say what four of Olly’s arms are doing in the picture." },
-              { "label": "My kitchen", "task": "Describe your kitchen. What is the same as in the picture?" },
-              { "label": "Find it", "task": "Your teacher says a new word. Find it in the picture and say where it is." }
+              { "label": "My fridge", "task": "What is in your fridge right now? Name five things." },
+              { "label": "Oops!", "task": "You spill juice on the table at a friend’s house. What do you do and what do you say?" },
+              { "label": "Two words", "task": "Use kettle and pour in one sentence about your morning." },
+              { "label": "My kitchen", "task": "Describe your kitchen at home. Where are the stove and the sink?" },
+              { "label": "This or that?", "task": "Pancakes or toast from the toaster for breakfast? Choose one and say why." },
+              { "label": "Chef for a day", "task": "You cook dinner for your family tonight. What do you cook, and do you need a frying pan?" }
             ]
           }
         }

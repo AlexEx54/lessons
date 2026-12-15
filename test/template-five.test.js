@@ -87,7 +87,7 @@ test('later stages work from the tongue twister, the picture, the Lead-In questi
   assert.equal(variables.targetVocabulary.length, 10);
 
   const readers = DEFINITION.stages.filter(stage => Object.values(stage.context).includes('$var.pictureScene'));
-  assert.deepEqual(readers.map(stage => stage.id), ['reading', 'vocabulary-focus', 'vocabulary-practice', 'picture-description', 'wrap-up']);
+  assert.deepEqual(readers.map(stage => stage.id), ['reading', 'vocabulary-focus', 'vocabulary-practice', 'picture-description']);
 
   const inputs = TEMPLATE.resolveInputs({ topic: TOPIC });
   // Whoever the tongue twister is about looks the same in the Picture and keeps its name in the story.
@@ -100,6 +100,10 @@ test('later stages work from the tongue twister, the picture, the Lead-In questi
   assert.equal(bold.length, variables.targetVocabulary.length);
   const practice = TEMPLATE.request('vocabulary-practice', { inputs, variables }).messages[1];
   assert.match(practice.content, /\nTarget Vocabulary: \["pancake","frying pan",/);
+  // The wheel stands on its own: the topic and the words, not the picture or the story.
+  const wrapUp = TEMPLATE.request('wrap-up', { inputs, variables }).messages[1];
+  const terms = variables.targetVocabulary.map(item => item.term);
+  assert.equal(wrapUp.content, `Lesson topic: ${TOPIC}\nTarget Vocabulary: ${JSON.stringify(terms)}`);
 });
 
 test('the teacher’s words are optional: given, they reach the picture and the story', () => {
