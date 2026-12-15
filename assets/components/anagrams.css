@@ -56,7 +56,7 @@
 .anagrams__timer,.anagrams__score,.anagrams__round{position:absolute;right:2.5cqw;display:grid;place-items:center;border:.5cqw solid var(--an-frame);background:#fff;color:var(--an-ink);font-weight:750;font-variant-numeric:tabular-nums}
 .anagrams__timer{bottom:11cqw;width:13cqw;height:13cqw;border-radius:50%;font-size:4.6cqw}
 .anagrams__score{bottom:2cqw;width:14cqw;height:7cqw;border-radius:3.5cqw;font-size:3.2cqw}
-.anagrams__round{bottom:25.5cqw;width:14cqw;height:5.5cqw;border-radius:2.75cqw;font-size:2.4cqw;white-space:nowrap}
+.anagrams__round{top:3.75cqw;right:11.5cqw;width:14cqw;height:5.5cqw;border-radius:2.75cqw;font-size:2.4cqw;white-space:nowrap}
 
 /* Between rounds: the next round's number over a veil, with the time of the round just played. */
 .anagrams__break{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:1.6cqw;background:#eaf6ffd9;animation:anagrams-fade .3s ease-out both}
