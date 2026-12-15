@@ -16,9 +16,11 @@
 .anagrams__sound[aria-pressed=false] .anagrams__sound-on{display:none}
 .anagrams__sound[aria-pressed=false] .anagrams__sound-off{display:block}
 
-/* Tile size shrinks for long words: at most 12.5cqw, and all tiles fit into 84cqw. */
-.anagrams__word{--an-tile:min(12.5cqw,calc((84cqw - (var(--an-count) - 1) * 1.4cqw) / var(--an-count)));position:absolute;top:31%;left:0;right:0;display:flex;justify-content:center;gap:1.4cqw}
+/* Tile size shrinks for long words: at most 12.5cqw, and all tiles fit into 84cqw.
+   A phrase keeps half a tile of space before each of its next words. */
+.anagrams__word{--an-spaces:0;--an-tile:min(12.5cqw,calc((84cqw - (var(--an-count) - 1) * 1.4cqw) / (var(--an-count) + var(--an-spaces) * .5)));position:absolute;top:31%;left:0;right:0;display:flex;justify-content:center;gap:1.4cqw}
 .anagrams__tile{display:grid;place-items:center;width:var(--an-tile);height:var(--an-tile);padding:0;border:calc(var(--an-tile) * .06) solid var(--an-cream);border-radius:calc(var(--an-tile) * .24);background:#fff;box-shadow:0 calc(var(--an-tile) * .05) 0 #e5d29b,0 1cqw 2cqw #2a405714;color:var(--an-ink);font:800 calc(var(--an-tile) * .56)/1 ui-rounded,'Arial Rounded MT Bold',system-ui,sans-serif;text-transform:uppercase;cursor:grab;touch-action:none;transition:transform .18s cubic-bezier(.2,.8,.2,1.2),border-color .15s,background .2s,color .2s}
+.anagrams__tile--word-start{margin-left:calc(var(--an-tile) * .5)}
 .anagrams__tile:focus-visible{outline:.5cqw solid #4c8dff;outline-offset:.4cqw}
 .anagrams__word--locked .anagrams__tile,.anagrams__tile:disabled{cursor:default}
 .anagrams__tile--selected{border-color:#ffb24a;transform:translateY(-1cqw);box-shadow:0 1.6cqw 0 -.3cqw #f3c983,0 2cqw 3cqw #2a405726}
@@ -74,7 +76,7 @@
 @container (max-width:520px){
   .anagrams__board{aspect-ratio:4/5;border-radius:6cqw;background-position:30% bottom}
   .anagrams__sound{top:4cqw;right:4cqw;width:12cqw;height:12cqw;border-radius:3cqw}
-  .anagrams__word{--an-tile:min(16cqw,calc((92cqw - (var(--an-count) - 1) * 1.6cqw) / var(--an-count)));top:30%;gap:1.6cqw}
+  .anagrams__word{--an-tile:min(16cqw,calc((92cqw - (var(--an-count) - 1) * 1.6cqw) / (var(--an-count) + var(--an-spaces) * .5)));top:30%;gap:1.6cqw}
   .anagrams__answer,.anagrams__done{top:calc(30% + 21cqw)}
   .anagrams__answer{font-size:13px}
   .anagrams__done{font-size:16px}

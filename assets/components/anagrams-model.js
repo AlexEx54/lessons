@@ -2,9 +2,12 @@
   'use strict';
   // Anagrams: the letters of each word lie shuffled in one row and are put in order in place.
   // The word is checked after every move, so there is no "wrong" answer, only "not yet".
+  // A "word" may be a short phrase: its spaces stay in place, and its letters are shuffled across it.
   const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-  const WORD = /^[a-z]{3,12}$/;
+  const WORD = /^[a-z]+(?: [a-z]+){0,2}$/;
+  const MIN_LETTERS = 3, MAX_LETTERS = 12;
   const MAX_WORDS = 10;
+  const lettersOf = word => word.replaceAll(' ', '');
   function fail(message) { throw Object.assign(new Error(message), { statusCode: 400 }); }
   // Another participant got there first: the page shows the fresh state instead of an error.
   function conflict(message) { throw Object.assign(new Error(message), { statusCode: 409 }); }
@@ -29,10 +32,13 @@
       keys(item, ['id', 'word', 'imagePrompt', 'imageSrc']);
       if (typeof item.id !== 'string' || !ID.test(item.id) || ids.has(item.id)) fail('Id слов должны быть уникальными.');
       ids.add(item.id);
-      const word = typeof item.word === 'string' ? item.word.trim().toLowerCase() : '';
-      if (!WORD.test(word)) fail(`Слово «${word}» не подходит: нужно одно английское слово из 3–12 букв.`);
+      const word = typeof item.word === 'string' ? item.word.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+      const letters = lettersOf(word);
+      if (!WORD.test(word) || letters.length < MIN_LETTERS || letters.length > MAX_LETTERS) {
+        fail(`Слово «${word}» не подходит: нужно английское слово или сочетание до трёх слов, ${MIN_LETTERS}–${MAX_LETTERS} букв.`);
+      }
       // A word of one repeated letter cannot be shuffled into anything else.
-      if (new Set(word).size < 2) fail(`Слово «${word}» нельзя перемешать.`);
+      if (new Set(letters).size < 2) fail(`Слово «${word}» нельзя перемешать.`);
       return { id: item.id, word, imagePrompt: plain(item.imagePrompt, 500),
         ...(item.imageSrc != null ? { imageSrc: plain(item.imageSrc, 500) } : {}) };
     });
@@ -42,9 +48,9 @@
   // The dealt order never spells the word already.
   function createLayout(component, id, shuffle) {
     return { items: Object.fromEntries(component.items.map(({ id: itemId, word }) => {
-      const indexes = [...word].map((_, i) => i);
+      const letters = lettersOf(word), indexes = [...letters].map((_, i) => i);
       let order;
-      do order = shuffle(indexes); while (order.map(i => word[i]).join('') === word);
+      do order = shuffle(indexes); while (order.map(i => letters[i]).join('') === letters);
       return [itemId, { tileIds: indexes.map(() => id()), order }];
     })) };
   }
@@ -52,15 +58,17 @@
   function taskWithLayout(component, layout) {
     if (!layout) return component;
     return { ...component, items: component.items.map(item => {
-      const row = layout.items[item.id];
-      return { ...item, tiles: row.order.map(i => ({ id: row.tileIds[i], letter: item.word[i] })) };
+      const row = layout.items[item.id], letters = lettersOf(item.word);
+      return { ...item, tiles: row.order.map(i => ({ id: row.tileIds[i], letter: letters[i] })) };
     }) };
   }
   // What a participant's page gets: no words and no prompts, which would name the words.
+  // `lengths` are the letters in each word of a phrase, so the row can leave the spaces between them.
   function presentation(component, layout) {
     const task = taskWithLayout(component, layout);
     return { type: task.type, id: task.id, title: task.title, instruction: task.instruction,
-      items: task.items.map(({ id, tiles, imageSrc }) => ({ id, tiles, ...(imageSrc ? { imageSrc } : {}) })) };
+      items: task.items.map(({ id, word, tiles, imageSrc }) => ({ id, tiles,
+        lengths: word.split(' ').map(part => part.length), ...(imageSrc ? { imageSrc } : {}) })) };
   }
   // The order of tiles the row shows now.
   function rowOrder(item, row) { return row?.order || item.tiles.map(tile => tile.id); }
@@ -97,7 +105,7 @@
     if (!item.word) return next;
     const letters = Object.fromEntries(item.tiles.map(tile => [tile.id, tile.letter]));
     // Equal letters are interchangeable: the word counts, not which tile holds which letter.
-    row.solved = order.map(id => letters[id]).join('') === item.word;
+    row.solved = order.map(id => letters[id]).join('') === lettersOf(item.word);
     if (!row.solved) return next;
     const following = task.items[index + 1];
     if (following) return { ...next, currentItemId: following.id };

@@ -36,7 +36,8 @@
     let state = settings.exerciseState || {}, interactive = settings.interactive !== false;
     let pending = false, disposed = false, celebrating = false;
     let selectedId = null, drag = null, suppressClick = false, celebrationTimer = null, clockTimer = null;
-    let tiles = new Map(), tilesOf = null;
+    // The places in the row where a phrase's next word begins: the tile there keeps a space before it.
+    let tiles = new Map(), tilesOf = null, wordStarts = new Set();
     const itemOf = id => task.items.find(item => item.id === id);
     const currentId = () => state.currentItemId || task.items[0].id;
     const solvedIds = () => task.items.filter(item => state.items?.[item.id]?.solved).map(item => item.id);
@@ -59,7 +60,6 @@
     const board = el('div', 'board');
     const sound = gameSound.createSoundToggle(doc, { className: 'anagrams__sound', storageKey: SOUND_KEY, tunes: TUNES });
     const word = el('div', 'word'); word.setAttribute('role', 'group');
-    word.setAttribute('aria-label', 'Letters. Tap two letters to swap them, drag a letter, or use Alt + ← / →.');
     const answer = el('div', 'answer'), done = el('div', 'done', 'Well done! All words solved.');
     const idleCat = el('img', 'cat'), happyCat = el('img', 'cat');
     idleCat.src = IDLE_CAT; happyCat.src = HAPPY_CAT; happyCat.classList.add('anagrams__cat--happy');
@@ -185,10 +185,13 @@
     // Puts the tiles in `order`; the tiles that change place glide there from where they were (FLIP).
     function arrange(order) {
       const nodes = order.map(id => tiles.get(id));
-      nodes.forEach((node, index) => node.style.setProperty('--an-i', index));
       if (nodes.every((node, index) => word.children[index] === node)) return;
       const glide = nodes.every(node => node.parentNode === word && typeof node.animate === 'function') && !reducedMotion();
       const before = glide ? new Map(nodes.map(node => [node, node.getBoundingClientRect().left])) : null;
+      nodes.forEach((node, index) => {
+        node.style.setProperty('--an-i', index);
+        node.classList.toggle('anagrams__tile--word-start', wordStarts.has(index));
+      });
       const active = doc.activeElement;
       nodes.forEach((node, index) => { if (word.children[index] !== node) word.insertBefore(node, word.children[index] || null); });
       // Moving a focused node in the DOM blurs it.
@@ -214,7 +217,14 @@
       if (tilesOf !== shownId) {
         tiles = new Map(item.tiles.map(tile => [tile.id, makeTile(tile)]));
         tilesOf = shownId; selectedId = null;
-        word.replaceChildren(); word.style.setProperty('--an-count', item.tiles.length);
+        const { lengths } = item;
+        let start = 0;
+        wordStarts = new Set(lengths.slice(0, -1).map(length => (start += length)));
+        word.replaceChildren();
+        word.style.setProperty('--an-count', item.tiles.length);
+        word.style.setProperty('--an-spaces', wordStarts.size);
+        const letters = lengths.length > 1 ? `Letters of ${lengths.length} words: ${lengths.join(' + ')}` : 'Letters';
+        word.setAttribute('aria-label', `${letters}. Tap two letters to swap them, drag a letter, or use Alt + ← / →.`);
       }
       arrange(drag?.order || shownOrder());
       const locked = !allowed();

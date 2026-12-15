@@ -181,7 +181,7 @@ test('an anagrams block tidies the words, numbers them neutrally and names the b
   assert.deepEqual(component.items.map(({ id, word }) => [id, word]), [['word-1', 'shelf'], ['word-2', 'sofa'], ['word-3', 'clock']]);
   assert.equal(component.items[0].imagePrompt, 'A shelf on a wall.');
   for (const [word, message] of [
-    ['to chase', /«Room words»: Слово «to chase» не подходит/],
+    ['check-in', /«Room words»: Слово «check-in» не подходит/],
     ['Sofa', /«Room words»: слова не должны повторяться/],
     ['aaa', /«Room words»: Слово «aaa» нельзя перемешать/],
   ]) assert.throws(() => control.build({ items: [{ ...items[0], word }, ...items.slice(1)] }, context), message);
@@ -190,7 +190,7 @@ test('an anagrams block tidies the words, numbers them neutrally and names the b
   const template = compileTemplate(singleBlockTemplate(control, { words: 4 }), CONTROL_CATALOG);
   const { messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
   const lines = messages[0].content.split('\n');
-  const rule = lines.indexOf('items: exactly four different words for an anagram game: the learner sees the letters of each word shuffled and puts them in order. word is one English word of 3 to 12 letters, with no spaces, hyphens or apostrophes; imagePrompt describes the picture that shows it.');
+  const rule = lines.indexOf('items: exactly four different words for an anagram game: the learner sees the letters of each word shuffled and puts them in order. word is one English word or a phrase of up to three words, 3 to 12 letters in all, with no hyphens, apostrophes or digits; imagePrompt describes the picture that shows it.');
   assert.ok(rule >= 0);
   assert.match(lines[rule + 1], /listen and silent/);
   assert.match(lines[rule + 2], /no text, letters or numbers/);

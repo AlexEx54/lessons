@@ -23,7 +23,7 @@ const lettersOf = node => tilesOf(node).map(tile => tile.textContent).join('');
 function classBoard(words, orders, { clock = () => 0, answer = true, ...options } = {}) {
   const author = model.normalizeAnagrams(source(...words));
   const layout = { items: Object.fromEntries(author.items.map((item, i) => [item.id,
-    { tileIds: [...item.word].map((_, k) => `${item.id}-tile-${k}`), order: orders[i] }])) };
+    { tileIds: [...item.word.replaceAll(' ', '')].map((_, k) => `${item.id}-tile-${k}`), order: orders[i] }])) };
   const sent = [], doc = createDocument();
   let state = {};
   const node = renderAnagrams({ type: author.type, id: author.id }, {
@@ -101,6 +101,21 @@ test('two taps swap letters, Alt + arrows move one, and the stopwatch runs on th
   assert.equal(sent.length, 3, 'the first tile has nowhere to go left');
   node.setInteractive(false);
   assert.ok(tilesOf(node).every(tile => tile.disabled));
+  node.dispose();
+});
+
+test('a phrase leaves a space before its next word, wherever the letters move', async () => {
+  const { node } = classBoard(['frying pan'], [[8, 7, 6, 5, 4, 3, 2, 1, 0]]);
+  const row = node.querySelector('.anagrams__word');
+  const starts = () => tilesOf(node).flatMap((tile, i) => tile.classList.contains('anagrams__tile--word-start') ? [i] : []);
+  assert.equal(lettersOf(node), 'napgniyrf');
+  assert.equal(row.style['--an-count'], 9);
+  assert.equal(row.style['--an-spaces'], 1);
+  assert.match(row.getAttribute('aria-label'), /^Letters of 2 words: 6 \+ 3\. Tap/);
+  assert.deepEqual(starts(), [6]);
+  await swap(node, 0, 8);
+  assert.equal(lettersOf(node), 'fapgniyrn');
+  assert.deepEqual(starts(), [6]);
   node.dispose();
 });
 

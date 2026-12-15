@@ -32,16 +32,31 @@ function solvingMoves(word, item, order = item.tiles.map(tile => tile.id)) {
   return moves;
 }
 
-test('anagram words are single English words of distinct letters with picture prompts', () => {
+test('anagram words are English words or short phrases of 3 to 12 letters with picture prompts', () => {
   const component = model.normalizeAnagrams({ ...source('clock'), items: [{ id: 'clock', word: ' Clock ', imagePrompt: 'a wall clock' }] });
   assert.equal(component.items[0].word, 'clock');
+  assert.deepEqual(task(' Frying  Pan', 'new in town', 'go up').items.map(item => item.word), ['frying pan', 'new in town', 'go up']);
   assert.equal(model.normalizeAnagrams({ ...source('sofa'), items: [{ ...source('sofa').items[0], imageSrc: '/a.webp' }] }).items[0].imageSrc, '/a.webp');
   for (const patch of [{ type: 'sentenceBuilder' }, { items: [] }, { unexpected: true }, { title: '<b>' },
     { items: [source('sofa').items[0], source('sofa').items[0]] }, { items: [{ id: 'x', word: 'sofa' }] },
     { items: Array.from({ length: model.MAX_WORDS + 1 }, (_, i) => ({ id: `w-${i}`, word: 'sofa', imagePrompt: 'a sofa' })) }]) {
     assert.throws(() => model.normalizeAnagrams({ ...source('sofa'), ...patch }));
   }
-  for (const word of ['ox', 'two words', 'café', 'abcdefghijklm', 'aaa']) assert.throws(() => task(word), /слов|Слов/);
+  for (const word of ['ox', 'a b', 'café', 'abcdefghijklm', 'washing machine', 'one two three four', 'new-york', "don't", 'aaa', 'aa aa']) {
+    assert.throws(() => task(word), /слов|Слов/);
+  }
+});
+
+test('a phrase keeps its spaces in place: the letters are shuffled across it and spelled without them', () => {
+  const component = task('frying pan');
+  const layout = model.createLayout(component, crypto.randomUUID, indexes => [...indexes].reverse());
+  const [item] = exercises.presentation(component, layout).items;
+  assert.equal(letters(item, item.tiles.map(tile => tile.id)), 'napgniyrf');
+  assert.deepEqual(item.lengths, [6, 3]);
+  let state = {};
+  for (const action of solvingMoves('fryingpan', item)) state = exercises.apply(component, state, action, layout);
+  assert.equal(state.completed, true);
+  assert.deepEqual(exercises.presentation(task('clock'), exercises.createLayout(task('clock'), crypto.randomUUID)).items[0].lengths, [5]);
 });
 
 test('the dealt letters never spell the word and the presentation names no word', () => {
