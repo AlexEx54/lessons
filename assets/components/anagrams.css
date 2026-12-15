@@ -1,4 +1,4 @@
-/* Anagrams: one row of letter tiles over a sky scene, hint pictures below, timer and score on the right.
+/* Anagrams: one row of letter tiles over a sky scene, hint pictures below, round, timer and score on the right.
    Sizes follow the board width (cqw), so the game keeps its proportions from phone to projector. */
 .anagrams{--an-ink:#58606a;--an-green:#3c8a5a;--an-cream:#f6e2a8;--an-frame:#d4e8f8;position:relative;min-width:0;margin:10px 0 30px;container-type:inline-size;color:var(--an-ink);font-family:ui-rounded,'Arial Rounded MT Bold',system-ui,sans-serif}
 .anagrams *{box-sizing:border-box}
@@ -31,8 +31,9 @@
 .anagrams--celebrating .anagrams__word--solved .anagrams__tile{animation:anagrams-hop .5s cubic-bezier(.2,.8,.2,1.3) both;animation-delay:calc(var(--an-i) * 60ms)}
 @keyframes anagrams-hop{40%{transform:translateY(-2cqw)}}
 
-/* The finish message takes the answer's place under the row. */
-.anagrams__done{position:absolute;top:calc(31% + 16cqw);left:50%;translate:-50% 0;padding:1cqw 3cqw;border-radius:3cqw;background:#fff;box-shadow:0 .5cqw 0 #8cc66a;color:var(--an-green);font-size:max(14px,3cqw);font-weight:800;white-space:nowrap}
+/* The finish message takes the answer's place under the row; a game of rounds lists their times under it. */
+.anagrams__done{position:absolute;top:calc(31% + 16cqw);left:50%;translate:-50% 0;display:grid;justify-items:center;gap:.4cqw;padding:1cqw 3cqw;border-radius:3cqw;background:#fff;box-shadow:0 .5cqw 0 #8cc66a;color:var(--an-green);font-size:max(14px,3cqw);font-weight:800;white-space:nowrap}
+.anagrams__done-times{color:var(--an-ink);font-size:.66em;font-weight:750;font-variant-numeric:tabular-nums}
 .anagrams--celebrating .anagrams__done{animation:anagrams-pop .5s cubic-bezier(.2,.8,.2,1.3) both}
 @keyframes anagrams-pop{from{opacity:0;transform:scale(.6)}}
 
@@ -52,9 +53,16 @@
 .anagrams__picture--solved img{opacity:.55;filter:saturate(.6)}
 .anagrams__picture--solved::after{content:'✓';position:absolute;top:-1cqw;right:-1cqw;display:grid;place-items:center;width:3.4cqw;height:3.4cqw;border:.3cqw solid #fff;border-radius:50%;background:#4fb46a;color:#fff;font-size:2cqw;font-weight:800}
 
-.anagrams__timer,.anagrams__score{position:absolute;right:2.5cqw;display:grid;place-items:center;border:.5cqw solid var(--an-frame);background:#fff;color:var(--an-ink);font-weight:750;font-variant-numeric:tabular-nums}
+.anagrams__timer,.anagrams__score,.anagrams__round{position:absolute;right:2.5cqw;display:grid;place-items:center;border:.5cqw solid var(--an-frame);background:#fff;color:var(--an-ink);font-weight:750;font-variant-numeric:tabular-nums}
 .anagrams__timer{bottom:11cqw;width:13cqw;height:13cqw;border-radius:50%;font-size:4.6cqw}
 .anagrams__score{bottom:2cqw;width:14cqw;height:7cqw;border-radius:3.5cqw;font-size:3.2cqw}
+.anagrams__round{bottom:25.5cqw;width:14cqw;height:5.5cqw;border-radius:2.75cqw;font-size:2.4cqw;white-space:nowrap}
+
+/* Between rounds: the next round's number over a veil, with the time of the round just played. */
+.anagrams__break{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:1.6cqw;background:#eaf6ffd9;animation:anagrams-fade .3s ease-out both}
+.anagrams__break-title{padding:1.4cqw 5cqw;border-radius:4cqw;background:#fff;box-shadow:0 .8cqw 0 #f3c983;color:#f08a3c;font-size:8cqw;font-weight:800;line-height:1;animation:anagrams-pop .5s cubic-bezier(.2,.8,.2,1.3) .1s both}
+.anagrams__break-time{color:var(--an-ink);font-size:max(13px,2.8cqw);font-weight:750;font-variant-numeric:tabular-nums}
+@keyframes anagrams-fade{from{opacity:0}}
 
 /* Draft only: the list where the pictures are put in by hand, one row per word. */
 .anagrams__editor{margin-top:16px;padding:12px;border:1px solid #e1e6f0;border-radius:12px;background:#fbfcfe;font-family:system-ui,sans-serif}
@@ -80,9 +88,11 @@
   .anagrams__answer,.anagrams__done{top:calc(30% + 21cqw)}
   .anagrams__answer{font-size:13px}
   .anagrams__done{font-size:16px}
-  .anagrams__timer,.anagrams__score{top:4cqw;bottom:auto;height:12cqw}
+  .anagrams__timer,.anagrams__score,.anagrams__round{top:4cqw;bottom:auto;height:12cqw}
   .anagrams__timer{left:4cqw;right:auto;width:12cqw;font-size:5.5cqw}
   .anagrams__score{left:18cqw;right:auto;width:16cqw;border-radius:6cqw;font-size:5.5cqw}
+  .anagrams__round{left:36cqw;right:auto;width:26cqw;border-radius:6cqw;font-size:4.4cqw}
+  .anagrams__break-title{font-size:13cqw;padding:2.4cqw 8cqw}
   .anagrams__cat{left:2cqw;bottom:20cqw;width:30cqw}
   .anagrams__pictures{--an-thumb:min(15cqw,calc(86cqw / var(--an-words)));bottom:3cqw;gap:1.6cqw;padding:1.6cqw;border-radius:5cqw}
   .anagrams__picture img,.anagrams__picture--empty{border-radius:2.6cqw}

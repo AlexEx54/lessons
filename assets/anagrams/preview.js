@@ -2,11 +2,14 @@
   'use strict';
   // Preview page: the draft plays on its own; the student boards talk to a stand-in server.
   const { renderAnagrams } = window.AnagramsComponent;
-  const words = ['shelf', 'mirror', 'sofa', 'clock', 'window'];
+  // Ten words in two rounds of five; the second round has no pictures yet, so its strip shows numbers.
+  const pictured = ['shelf', 'mirror', 'sofa', 'clock', 'window'];
+  const words = [...pictured, 'lamp', 'carpet', 'armchair', 'frying pan', 'bookcase'];
   const source = {
     type: 'anagrams', id: 'room-words', title: 'Unscramble the words',
-    instruction: 'Put the letters in order to name things in the picture.',
-    items: words.map((word, i) => ({ id: `word-${i + 1}`, word, imagePrompt: `a ${word}`, imageSrc: `/assets/anagrams/sample/${word}.webp` })),
+    instruction: 'Put the letters in order to name things in the picture.', roundSize: 5,
+    items: words.map((word, i) => ({ id: `word-${i + 1}`, word, imagePrompt: `a ${word}`,
+      ...(pictured.includes(word) ? { imageSrc: `/assets/anagrams/sample/${word}.webp` } : {}) })),
   };
   document.getElementById('teacher').append(renderAnagrams(source));
 

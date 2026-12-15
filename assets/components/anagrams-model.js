@@ -3,6 +3,8 @@
   // Anagrams: the letters of each word lie shuffled in one row and are put in order in place.
   // The word is checked after every move, so there is no "wrong" answer, only "not yet".
   // A "word" may be a short phrase: its spaces stay in place, and its letters are shuffled across it.
+  // The words are played in rounds of `roundSize`, each round on its own stopwatch;
+  // without `roundSize` all the words are one round.
   const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
   const WORD = /^[a-z]+(?: [a-z]+){0,2}$/;
   const MIN_LETTERS = 3, MAX_LETTERS = 12;
@@ -22,10 +24,13 @@
     return value.trim().replace(/\s+/g, ' ');
   }
   function normalizeAnagrams(data) {
-    keys(data, ['type', 'id', 'title', 'instruction', 'items']);
+    keys(data, ['type', 'id', 'title', 'instruction', 'roundSize', 'items']);
     if (data.type !== 'anagrams' || typeof data.id !== 'string' || !ID.test(data.id)) fail('Некорректный id анаграмм.');
     if (!Array.isArray(data.items) || data.items.length < 1 || data.items.length > MAX_WORDS) {
       fail(`Добавьте от 1 до ${MAX_WORDS} слов.`);
+    }
+    if (data.roundSize != null && (!Number.isInteger(data.roundSize) || data.roundSize < 1 || data.roundSize > MAX_WORDS)) {
+      fail(`В раунде может быть от 1 до ${MAX_WORDS} слов.`);
     }
     const ids = new Set();
     const items = data.items.map(item => {
@@ -42,7 +47,14 @@
       return { id: item.id, word, imagePrompt: plain(item.imagePrompt, 500),
         ...(item.imageSrc != null ? { imageSrc: plain(item.imageSrc, 500) } : {}) };
     });
-    return { type: data.type, id: data.id, title: plain(data.title), instruction: plain(data.instruction, 500), items };
+    return { type: data.type, id: data.id, title: plain(data.title), instruction: plain(data.instruction, 500),
+      ...(data.roundSize != null ? { roundSize: data.roundSize } : {}), items };
+  }
+  const roundSize = task => task.roundSize || task.items.length;
+  // The items of each round, in order; the last round may be shorter.
+  function rounds(task) {
+    const size = roundSize(task);
+    return Array.from({ length: Math.ceil(task.items.length / size) }, (_, round) => task.items.slice(round * size, (round + 1) * size));
   }
   // Tile ids are random, so the order of ids tells nothing about the word.
   // The dealt order never spells the word already.
@@ -67,7 +79,7 @@
   function presentation(component, layout) {
     const task = taskWithLayout(component, layout);
     return { type: task.type, id: task.id, title: task.title, instruction: task.instruction,
-      items: task.items.map(({ id, word, tiles, imageSrc }) => ({ id, tiles,
+      ...(task.roundSize != null ? { roundSize: task.roundSize } : {}), items: task.items.map(({ id, word, tiles, imageSrc }) => ({ id, tiles,
         lengths: word.split(' ').map(part => part.length), ...(imageSrc ? { imageSrc } : {}) })) };
   }
   // The order of tiles the row shows now.
@@ -89,6 +101,13 @@
     next.splice(action.toIndex, 0, ...next.splice(from, 1));
     return next;
   }
+  // A round's stopwatch starts with its first move and stops on its last word: `rounds[i]` keeps both times.
+  function stamped(state, round, key, at) {
+    if (at == null || state.rounds?.[round]?.[key] != null) return state;
+    const times = [...(state.rounds || [])];
+    times[round] = { ...times[round], [key]: at };
+    return { ...state, rounds: times };
+  }
   // `at` is the server's clock when the action arrived. The clients' pages predict moves without it,
   // and without the words, so they leave the check and the stopwatch to the server.
   function apply(component, previous = {}, action, layout) {
@@ -100,18 +119,19 @@
     const order = moved(rowOrder(item, previous.items?.[itemId]), action);
     const row = { order, moves: (previous.items?.[itemId]?.moves || 0) + 1, solved: false };
     const at = Number.isFinite(action.at) ? action.at : null;
-    const next = { ...previous, currentItemId: itemId, items: { ...previous.items, [itemId]: row },
-      ...(previous.startedAt == null && at != null ? { startedAt: at } : {}) };
+    const round = Math.floor(index / roundSize(task));
+    const next = stamped({ ...previous, currentItemId: itemId, items: { ...previous.items, [itemId]: row } }, round, 'startedAt', at);
     if (!item.word) return next;
     const letters = Object.fromEntries(item.tiles.map(tile => [tile.id, tile.letter]));
     // Equal letters are interchangeable: the word counts, not which tile holds which letter.
     row.solved = order.map(id => letters[id]).join('') === lettersOf(item.word);
     if (!row.solved) return next;
     const following = task.items[index + 1];
-    if (following) return { ...next, currentItemId: following.id };
-    return { ...next, completed: true, ...(at != null ? { finishedAt: at } : {}) };
+    if (following && (index + 1) % roundSize(task)) return { ...next, currentItemId: following.id };
+    const ended = stamped(next, round, 'finishedAt', at);
+    return following ? { ...ended, currentItemId: following.id } : { ...ended, completed: true };
   }
-  const api = { MAX_WORDS, normalizeAnagrams, createLayout, presentation, rowOrder, apply };
+  const api = { MAX_WORDS, normalizeAnagrams, rounds, createLayout, presentation, rowOrder, apply };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.AnagramsModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

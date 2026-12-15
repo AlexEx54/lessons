@@ -5,6 +5,8 @@
   const gameSound = root.GameSound || (typeof require === 'function' ? require('./game-sound.js') : null);
   // A solved word stays on the board this long before the next one comes.
   const CELEBRATION_MS = 1200;
+  // After a round's last word the next round is announced for this long before its letters come.
+  const ROUND_BREAK_MS = 2000;
   // A press that travels less than this is a tap, not a drag.
   const DRAG_THRESHOLD = 6;
   const SOUND_KEY = 'easyclass.anagrams.sound';
@@ -17,9 +19,10 @@
     melody: [[523, 0, .2, .16], [659, .13, .2, .16], [784, .26, .2, .16], [1047, .39, .45, .18],
       [784, .62, .15, .14], [1047, .75, .7, .18]],
   };
-  function formatTime(milliseconds) {
+  // "42" on the stopwatch, "0:42" in the round summaries; past a minute both read "2:04".
+  function formatTime(milliseconds, { minutes = false } = {}) {
     const seconds = Math.max(0, Math.floor(milliseconds / 1000));
-    return seconds < 60 ? String(seconds) : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    return seconds < 60 && !minutes ? String(seconds) : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
   // Without `presentation` the component plays on its own (the draft); with it, a class session
@@ -30,11 +33,15 @@
     const author = settings.presentation ? null : model.normalizeAnagrams(data);
     const layout = author ? exercises.createLayout(author) : null;
     const task = settings.presentation || model.presentation(author, layout);
+    const roundItems = model.rounds(task);
+    const roundIndex = new Map(roundItems.flatMap((items, round) => items.map(item => [item.id, round])));
+    const roundOf = id => roundIndex.get(id);
     // Only the teacher's copy and the draft carry the words; a student's page never gets them.
     const answers = new Map(((author || data).items || []).filter(item => item.word).map(item => [item.id, item.word]));
     const now = settings.now || (() => Date.now());
     let state = settings.exerciseState || {}, interactive = settings.interactive !== false;
-    let pending = false, disposed = false, celebrating = false;
+    // `breakRound` is the round being announced, at the end of the celebration of the round before.
+    let pending = false, disposed = false, celebrating = false, breakRound = null;
     let selectedId = null, drag = null, suppressClick = false, celebrationTimer = null, clockTimer = null;
     // The places in the row where a phrase's next word begins: the tile there keeps a space before it.
     let tiles = new Map(), tilesOf = null, wordStarts = new Set();
@@ -60,11 +67,12 @@
     const board = el('div', 'board');
     const sound = gameSound.createSoundToggle(doc, { className: 'anagrams__sound', storageKey: SOUND_KEY, tunes: TUNES });
     const word = el('div', 'word'); word.setAttribute('role', 'group');
-    const answer = el('div', 'answer'), done = el('div', 'done', 'Well done! All words solved.');
+    const answer = el('div', 'answer'), done = el('div', 'done'), doneTimes = el('span', 'done-times');
+    done.append(el('strong', 'done-title', 'Well done! All words solved.'), doneTimes);
     const idleCat = el('img', 'cat'), happyCat = el('img', 'cat');
     idleCat.src = IDLE_CAT; happyCat.src = HAPPY_CAT; happyCat.classList.add('anagrams__cat--happy');
     for (const cat of [idleCat, happyCat]) { cat.alt = ''; cat.draggable = false; }
-    const pictures = el('ol', 'pictures'); pictures.style.setProperty('--an-words', task.items.length);
+    const pictures = el('ol', 'pictures');
     pictures.setAttribute('aria-label', 'Pictures');
     // A word's picture, or its number while it has none.
     function showPicture(holder, item, emptyClass) {
@@ -79,12 +87,16 @@
       pictures.append(thumb);
       return [item.id, thumb];
     }));
-    const timer = el('div', 'timer'), score = el('div', 'score');
+    const timer = el('div', 'timer'), score = el('div', 'score'), roundLabel = el('div', 'round');
     timer.setAttribute('role', 'timer');
+    roundLabel.hidden = roundItems.length < 2;
+    // The status line announces the next round; the banner is only for the eyes.
+    const banner = el('div', 'break'), bannerTitle = el('strong', 'break-title'), bannerTime = el('span', 'break-time');
+    banner.setAttribute('aria-hidden', 'true'); banner.append(bannerTitle, bannerTime);
     const status = el('p', 'status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     board.append(sound.button, word);
     if (answers.size) board.append(answer);
-    board.append(done, idleCat, happyCat, pictures, timer, score);
+    board.append(done, idleCat, happyCat, pictures, timer, score, roundLabel, banner);
     section.append(el('h2', 'title', task.title), el('p', 'instruction', task.instruction), board, status);
     // Only the draft's editor passes `onUpload`: a class or library page never shows this list.
     if (author && typeof settings.onUpload === 'function') section.append(pictureEditor());
@@ -204,16 +216,23 @@
         }
       }
     }
+    // The stopwatch of the round on the board: 0 before its first move, stopped on its last word.
     function tickClock() {
-      const started = state.startedAt, running = started != null && !state.completed && !disposed;
-      const text = started == null ? '0' : formatTime((state.finishedAt ?? now()) - started);
+      const { startedAt, finishedAt } = state.rounds?.[roundOf(shownId)] || {};
+      const running = startedAt != null && finishedAt == null && !disposed;
+      const text = startedAt == null ? '0' : formatTime((finishedAt ?? now()) - startedAt);
       timer.textContent = text; timer.setAttribute('aria-label', `Time: ${text}`);
       if (running && !clockTimer) clockTimer = root.setInterval(tickClock, 500);
       if (!running && clockTimer) { root.clearInterval(clockTimer); clockTimer = null; }
     }
+    // "Round 1: 0:42" once the round is over.
+    function roundSummary(round) {
+      const { startedAt, finishedAt } = state.rounds?.[round] || {};
+      return startedAt != null && finishedAt != null ? `Round ${round + 1}: ${formatTime(finishedAt - startedAt, { minutes: true })}` : '';
+    }
     function paint() {
       if (disposed) return;
-      const item = itemOf(shownId), row = state.items?.[shownId];
+      const item = itemOf(shownId), row = state.items?.[shownId], round = roundOf(shownId);
       if (tilesOf !== shownId) {
         tiles = new Map(item.tiles.map(tile => [tile.id, makeTile(tile)]));
         tilesOf = shownId; selectedId = null;
@@ -239,15 +258,23 @@
       answer.textContent = answers.get(shownId) || '';
       answer.hidden = Boolean(state.completed);
       done.hidden = !state.completed;
+      doneTimes.textContent = state.completed && roundItems.length > 1 ? roundItems.map((_, i) => roundSummary(i)).filter(Boolean).join(' · ') : '';
+      doneTimes.hidden = !doneTimes.textContent;
+      banner.hidden = breakRound == null;
+      if (breakRound != null) { bannerTitle.textContent = `Round ${breakRound + 1}`; bannerTime.textContent = roundSummary(breakRound - 1); }
       const happy = celebrating || Boolean(state.completed);
       idleCat.hidden = happy; happyCat.hidden = !happy;
+      // The strip shows the pictures of the round on the board only.
+      pictures.style.setProperty('--an-words', roundItems[round].length);
       for (const [id, thumb] of thumbs) {
         const solved = Boolean(state.items?.[id]?.solved);
+        thumb.hidden = roundOf(id) !== round;
         thumb.classList.toggle('anagrams__picture--solved', solved);
         thumb.classList.toggle('anagrams__picture--current', id === shownId && !solved);
       }
       const solved = solvedIds().length;
       score.textContent = String(solved); score.setAttribute('aria-label', `Solved: ${solved} of ${task.items.length}`);
+      roundLabel.textContent = `Round ${round + 1}/${roundItems.length}`;
       section.classList.toggle('anagrams--celebrating', celebrating);
       section.setAttribute('aria-busy', String(pending));
       tickClock();
@@ -267,10 +294,17 @@
       status.textContent = state.completed ? 'Well done! All words solved.' : 'Solved!';
       sound.play(state.completed ? 'melody' : 'chime');
       celebrationTimer = root.setTimeout(() => {
-        celebrating = false; celebrationTimer = null; shownId = currentId(); paint();
+        const next = roundOf(currentId());
+        if (state.completed || next === roundOf(shownId)) { endCelebration(); return; }
+        // A round's last word: the next round is announced before its letters come.
+        breakRound = next;
+        status.textContent = [roundSummary(next - 1), `Round ${next + 1}`].filter(Boolean).join('. ');
+        paint();
+        celebrationTimer = root.setTimeout(endCelebration, ROUND_BREAK_MS);
       }, CELEBRATION_MS);
     }
-    function stopCelebration() { root.clearTimeout(celebrationTimer); celebrationTimer = null; celebrating = false; }
+    function stopCelebration() { root.clearTimeout(celebrationTimer); celebrationTimer = null; celebrating = false; breakRound = null; }
+    function endCelebration() { stopCelebration(); shownId = currentId(); paint(); }
     section.updateState = (nextState = {}, options = {}) => {
       if (disposed) return;
       state = nextState; pending = Boolean(options.pending);

@@ -20,8 +20,8 @@ const fire = async (node, name = 'click', event = {}) => { for (const fn of node
 const tilesOf = node => node.querySelector('.anagrams__word').children.filter(child => !child.classList.contains('anagrams__tile--dragging'));
 const lettersOf = node => tilesOf(node).map(tile => tile.textContent).join('');
 // A class board with a known deal (`orders[i]` lists letter indexes of word i) and a server that answers at once.
-function classBoard(words, orders, { clock = () => 0, answer = true, ...options } = {}) {
-  const author = model.normalizeAnagrams(source(...words));
+function classBoard(words, orders, { clock = () => 0, answer = true, roundSize, ...options } = {}) {
+  const author = model.normalizeAnagrams({ ...source(...words), ...(roundSize ? { roundSize } : {}) });
   const layout = { items: Object.fromEntries(author.items.map((item, i) => [item.id,
     { tileIds: [...item.word.replaceAll(' ', '')].map((_, k) => `${item.id}-tile-${k}`), order: orders[i] }])) };
   const sent = [], doc = createDocument();
@@ -88,7 +88,7 @@ test('two taps swap letters, Alt + arrows move one, and the stopwatch runs on th
   assert.equal(lettersOf(node), 'ccolk');
   assert.deepEqual({ ...sent[0], actionId: 'id' }, { type: 'swap-tiles', tileId: 'word-1-tile-4', otherTileId: 'word-1-tile-0',
     componentId: 'anagrams', itemId: 'word-1', actionId: 'id' });
-  assert.equal(state().startedAt, 1000);
+  assert.deepEqual(state().rounds, [{ startedAt: 1000 }]);
   await fire(tilesOf(node)[4], 'keydown', { altKey: true, key: 'ArrowLeft' });
   assert.equal(lettersOf(node), 'ccokl');
   now = 48_500;
@@ -170,6 +170,55 @@ test('a solved word stays on the board for a moment, a restored page skips it, a
   assert.equal(restored.querySelector('.anagrams__status').textContent, '');
   assert.ok(!restored.classList.contains('anagrams--celebrating'), 'a restored page does not replay the hop');
   restored.dispose();
+});
+
+test('rounds show their own pictures and stopwatch, a banner announces the next round, the finish lists both times', async () => {
+  let now = 1000;
+  const { node, sent } = classBoard(['sofa', 'clock', 'shelf'], [[1, 0, 2, 3], [4, 3, 2, 1, 0], [4, 3, 2, 1, 0]],
+    { clock: () => now, roundSize: 2 });
+  const pictures = node.querySelector('.anagrams__pictures');
+  const shownPictures = () => pictures.children.filter(thumb => !thumb.hidden).length;
+  const text = selector => node.querySelector(selector).textContent;
+  assert.equal(text('.anagrams__round'), 'Round 1/2');
+  assert.ok(visible(node, '.anagrams__round'));
+  assert.equal(shownPictures(), 2);
+  assert.equal(pictures.style['--an-words'], 2);
+  await swap(node, 0, 1); // sofa
+  await wait(1300);
+  await swap(node, 0, 4); // ccolk
+  now = 43_000;
+  await swap(node, 1, 3); // clock
+  assert.equal(node.querySelector('.anagrams__status').textContent, 'Solved!');
+  await wait(1300);
+  assert.ok(visible(node, '.anagrams__break'), 'the next round is announced');
+  assert.equal(text('.anagrams__break-title'), 'Round 2');
+  assert.equal(text('.anagrams__break-time'), 'Round 1: 0:42');
+  assert.equal(node.querySelector('.anagrams__status').textContent, 'Round 1: 0:42. Round 2');
+  assert.equal(text('.anagrams__timer'), '42');
+  await swap(node, 0, 1);
+  assert.equal(sent.length, 3, 'no moves while the round is announced');
+  await wait(2100);
+  assert.ok(!visible(node, '.anagrams__break'));
+  assert.equal(lettersOf(node), 'flehs');
+  assert.equal(text('.anagrams__round'), 'Round 2/2');
+  assert.equal(shownPictures(), 1);
+  assert.ok(pictures.children[2].classList.contains('anagrams__picture--current'));
+  assert.equal(text('.anagrams__timer'), '0', 'the new round starts at 0');
+  assert.equal(text('.anagrams__score'), '2');
+  now = 50_000;
+  await swap(node, 0, 4); // slehf
+  now = 60_000;
+  await swap(node, 1, 3); // shelf
+  assert.equal(text('.anagrams__timer'), '10');
+  assert.equal(text('.anagrams__done-times'), 'Round 1: 0:42 · Round 2: 0:10');
+  node.dispose();
+
+  const single = classBoard(['clock'], [[4, 3, 2, 1, 0]]).node;
+  assert.equal(single.querySelector('.anagrams__round').hidden, true);
+  await swap(single, 0, 4);
+  await swap(single, 1, 3);
+  assert.equal(single.querySelector('.anagrams__done-times').hidden, true);
+  single.dispose();
 });
 
 test('a class move waits for the server before the next one', async () => {

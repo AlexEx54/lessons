@@ -85,11 +85,11 @@ test('moves and swaps reorder the row; a spelled word is solved and the next one
   const ids = apple.tiles.map(tile => tile.id);
   let state = exercises.apply(component, {}, { type: 'swap-tiles', itemId: apple.id, tileId: ids[0], otherTileId: ids[4], at: 1000 }, layout);
   assert.deepEqual(state.items[apple.id].order, [ids[4], ids[1], ids[2], ids[3], ids[0]]);
-  assert.equal(state.startedAt, 1000);
+  assert.deepEqual(state.rounds, [{ startedAt: 1000 }]);
   state = exercises.apply(component, state, { type: 'move-tile', itemId: apple.id, tileId: ids[4], toIndex: 2, at: 2000 }, layout);
   assert.deepEqual(state.items[apple.id].order, [ids[1], ids[2], ids[4], ids[3], ids[0]]);
   assert.equal(state.items[apple.id].moves, 2);
-  assert.equal(state.startedAt, 1000);
+  assert.deepEqual(state.rounds, [{ startedAt: 1000 }]);
   for (const bad of [{ type: 'move-tile', tileId: ids[1], toIndex: 0 }, { type: 'move-tile', tileId: ids[1], toIndex: 5 },
     { type: 'swap-tiles', tileId: ids[1], otherTileId: ids[1] }, { type: 'move-tile', tileId: 'missing', toIndex: 0 },
     { type: 'check-sentence' }]) {
@@ -108,9 +108,34 @@ test('moves and swaps reorder the row; a spelled word is solved and the next one
     error => error.statusCode === 409);
   for (const action of solvingMoves('sofa', sofa)) state = exercises.apply(component, state, { ...action, at: 9000 }, layout);
   assert.equal(state.completed, true);
-  assert.equal(state.finishedAt, 9000);
+  assert.deepEqual(state.rounds, [{ startedAt: 1000, finishedAt: 9000 }]);
   assert.throws(() => exercises.apply(component, state, { type: 'swap-tiles', itemId: sofa.id, tileId: sofa.tiles[0].id, otherTileId: sofa.tiles[1].id }, layout),
     error => error.statusCode === 409);
+});
+
+test('words are played in rounds, each on its own stopwatch from its first move to its last word', () => {
+  assert.deepEqual(model.rounds(task('sofa', 'clock', 'apple')).map(items => items.length), [3]);
+  const component = model.normalizeAnagrams({ ...source('sofa', 'clock', 'apple'), roundSize: 2 });
+  assert.deepEqual(model.rounds(component).map(items => items.map(item => item.word)), [['sofa', 'clock'], ['apple']]);
+  for (const roundSize of [0, model.MAX_WORDS + 1, 1.5, '2']) {
+    assert.throws(() => model.normalizeAnagrams({ ...source('sofa'), roundSize }), /раунде/);
+  }
+  const layout = model.createLayout(component, crypto.randomUUID, indexes => [...indexes].reverse());
+  const shown = exercises.presentation(component, layout);
+  assert.equal(shown.roundSize, 2);
+  const [sofa, clock, apple] = shown.items;
+  let state = {};
+  const solve = (word, item, at) => {
+    for (const action of solvingMoves(word, item, state.items?.[item.id]?.order)) state = exercises.apply(component, state, { ...action, at }, layout);
+  };
+  solve('sofa', sofa, 1000);
+  solve('clock', clock, 43_000);
+  assert.deepEqual(state.rounds, [{ startedAt: 1000, finishedAt: 43_000 }]);
+  assert.equal(state.currentItemId, apple.id);
+  assert.equal(state.completed, undefined);
+  solve('apple', apple, 50_000);
+  assert.deepEqual(state.rounds, [{ startedAt: 1000, finishedAt: 43_000 }, { startedAt: 50_000, finishedAt: 50_000 }]);
+  assert.equal(state.completed, true);
 });
 
 test('a page predicts moves from the presentation but leaves the check and the clock to the server', () => {
@@ -122,7 +147,7 @@ test('a page predicts moves from the presentation but leaves the check and the c
   assert.equal(letters(shown.items[0], state.items[shown.items[0].id].order), 'sofa');
   assert.equal(state.items[shown.items[0].id].solved, false);
   assert.equal(state.completed, undefined);
-  assert.equal(state.startedAt, undefined);
+  assert.equal(state.rounds, undefined);
 });
 
 test('class rules give the teacher the words and the student only the tiles', () => {
@@ -164,16 +189,16 @@ test('a live class shares the anagrams and times them on the server clock', t =>
   const [clock, sofa] = shown.items;
   // A page cannot set the clock: the server stamps every action itself.
   let state = act({ ...solvingMoves('clock', clock)[0], at: 1 });
-  assert.ok(state.exercises.anagrams.startedAt >= before);
-  const startedAt = state.exercises.anagrams.startedAt;
+  const { startedAt } = state.exercises.anagrams.rounds[0];
+  assert.ok(startedAt >= before);
   db.close(); db = openDatabase(databasePath);
   assert.deepEqual(projected(student), shown);
   for (const action of solvingMoves('clock', clock, state.exercises.anagrams.items[clock.id].order)) state = act(action);
   assert.equal(state.exercises.anagrams.currentItemId, sofa.id);
   for (const action of solvingMoves('sofa', sofa)) state = applyAction(access, { ...action, stageId: 'wrap-up', componentId: author.id }, db);
   assert.equal(state.exercises.anagrams.completed, true);
-  assert.equal(state.exercises.anagrams.startedAt, startedAt);
-  assert.ok(state.exercises.anagrams.finishedAt >= startedAt);
+  assert.equal(state.exercises.anagrams.rounds[0].startedAt, startedAt);
+  assert.ok(state.exercises.anagrams.rounds[0].finishedAt >= startedAt);
   assert.deepEqual(sessionPayload(student, db).state.exercises, sessionPayload(access, db).state.exercises);
   state = applyAction(access, { type: 'reset-stage', stageId: 'wrap-up' }, db);
   assert.equal(state.exercises.anagrams, undefined);
