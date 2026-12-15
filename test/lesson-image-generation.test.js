@@ -23,7 +23,7 @@ const {
 } = require('../lib/lesson-image-generation-store.js');
 const { LessonImageGenerator, progressForContent } = require('../lib/lesson-image-generator.js');
 const { imageSlots, pendingImageSlots, setSlotImage } = require('../lib/lesson-image-slots.js');
-const { configuredGenerationConfig } = require('../lib/drawthings-image-client.js');
+const { configuredGenerationConfig, createDrawThingsImageClient } = require('../lib/drawthings-image-client.js');
 const { syntheticLesson } = require('./helpers/synthetic-lessons.js');
 const { createUser } = require('../lib/user-store.js');
 
@@ -92,6 +92,17 @@ test('Draw Things config defaults to Krea 2 Turbo and keeps output at one 512x51
   assert.equal(config.steps, 7);
   assert.equal(config.model, 'custom-model.ckpt');
   assert.deepEqual(config.loras, [{ file: 'custom-lora.ckpt', weight: 0.75 }]);
+});
+
+test('Draw Things is asked only for square pictures in steps of 64 px', async () => {
+  const client = createDrawThingsImageClient({ env: { DRAWTHINGS_GRPC_ADDRESS: '127.0.0.1:1' } });
+  try {
+    for (const size of [700, 0, '1024']) {
+      await assert.rejects(client.generate('Park', { size }), /кратен 64 px/);
+    }
+  } finally {
+    client.close();
+  }
 });
 
 test('image generation lifecycle persists stop, failure, and restart interruption independently from draft status', () => {
@@ -182,6 +193,45 @@ test('slots with one prompt get one picture: generated once, counted once, repla
   assert.deepEqual(removed.unusedImageSrcs, ['/manual.png']);
   assert.equal(pendingImageSlots(removed.draft.content).length, 2);
   assert.deepEqual(progressForContent(removed.draft.content), { completed: 1, total: 2 });
+});
+
+test('a picture is drawn at the size its slot asks for, a shared one at the largest', async t => {
+  const { database, owner } = setup('image-size');
+  const assetsDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'lesson-size-'));
+  t.after(() => {
+    database.close();
+    fs.rmSync(assetsDirectory, { recursive: true, force: true });
+  });
+  const requested = [];
+  const client = {
+    async available() { return true; },
+    async generate(prompt, { size }) {
+      requested.push([prompt, size]);
+      const buffer = await sharp({ create: { width: size, height: size, channels: 3, background: '#88aacc' } }).png().toBuffer();
+      return { buffer, width: size, height: size };
+    },
+  };
+  const generator = new LessonImageGenerator({ database, assetsDirectory, clientFactory: () => client });
+  const content = lesson(['Scene', 'Cat', 'Scene']);
+  const [, , sceneAgain] = content.stages[0].content[0].items.map(item => item.options[0]);
+  sceneAgain.imageSize = 1024;
+  assert.deepEqual(imageSlots(content).map(slot => slot.size), [512, 512, 1024]);
+  const pending = createLessonDraft({
+    ownerAdminId: owner.id, topic: 'Sizes', template: 'template-1', content,
+  }, database);
+  const ready = completeLessonDraft(pending.id, owner.id, content, database);
+  generator.initialize(ready.id, ready.content);
+  generator.enqueue(ready.id, owner.id);
+  await waitFor(
+    () => findLessonImageGeneration(ready.id, database).status === 'completed',
+    'Image generation did not complete.',
+  );
+  assert.deepEqual(requested, [['Scene', 1024], ['Cat', 512]]);
+});
+
+test('a slot without a known size is drawn at 512 px', () => {
+  const sizes = [undefined, 768, '1024'].map(imageSize => imageSlots({ imagePrompt: 'Park', imageSize })[0].size);
+  assert.deepEqual(sizes, [512, 512, 512]);
 });
 
 test('a replaced picture stays on disk while another prompt still shows it', () => {
@@ -284,7 +334,7 @@ test('stopping an active coordinator request keeps the draft in review and allow
   });
   const client = {
     async available() { return true; },
-    generate(_prompt, signal) {
+    generate(_prompt, { signal }) {
       return new Promise((_resolve, reject) => {
         signal.addEventListener('abort', () => reject(Object.assign(new Error('cancelled'), { name: 'AbortError' })));
       });
