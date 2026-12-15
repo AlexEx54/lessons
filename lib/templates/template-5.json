@@ -108,7 +108,7 @@
               "export": "pictureScene"
             },
             "leadInQuestions": {
-              "rule": "Exactly five questions that make the learner look closely at the Picture and guess, as a Markdown numbered list (1. to 5.), one per line: who or what is in the centre, where it is, what is happening and why, how the people or animals feel and what happens next. Every question is answered by looking and guessing, not by knowing; the story of the next stage answers them. Short, simple words. No heading and no answers.",
+              "rule": "Exactly five questions that make the learner look closely at the Picture and guess, as a Markdown numbered list (1. to 5.), one per line: who or what is in the centre, where it is, what is happening and why, how the people or animals feel and what happens next. Every question is answered by looking and guessing, not by knowing, and asks only what a short story about the Picture can answer: the story of the next stage answers every one of them. Short, simple words. No heading and no answers.",
               "example": "1. Who is the octopus? Where does it live?\n2. Whose kitchen is it?\n3. What is the octopus cooking, and why?\n4. How does the boy feel?\n5. What happens next?",
               "export": "leadInQuestions"
             }
@@ -128,7 +128,7 @@
         "Tongue twister": "$var.tongueTwister",
         "Teacher’s words": "$input.vocabulary"
       },
-      "instructions": "This is a seven-minute reading stage: the learner reads a short story about the supplied Picture and checks the guesses they made about the Lead-In questions. The words in bold in the story are the ten new words of the lesson: the next stage teaches them.\nThe story happens exactly in the Picture: the same characters, the same place and the same things. Anyone the supplied Tongue twister names has the same name in the story.\nIf Teacher’s words are supplied, they are authoritative: all of them are among the words in bold.\nAll content must be natural English at the target CEFR level.",
+      "instructions": "This is a seven-minute reading stage: the learner reads a short story about the supplied Picture and checks the guesses they made about the Lead-In questions: the story answers all of them. The words in bold in the story are the ten new words of the lesson: the next stage teaches them.\nThe story happens exactly in the Picture: the same characters, the same place and the same things. Anyone the supplied Tongue twister names has the same name in the story.\nIf Teacher’s words are supplied, they are authoritative: all of them are among the words in bold.\nAll content must be natural English at the target CEFR level.",
       "blocks": [
         {
           "id": "reading-teacher-note",
@@ -152,7 +152,7 @@
           "exports": {
             "text": "pictureStory"
           },
-          "instructions": "story is a short story about the moment in the Picture, told in the present simple and the present continuous. It answers every one of the Lead-In questions, in the same order. Exactly ten different words or short phrases are in **bold**, each once, the first time it appears: the things and actions clearly visible in the Picture that are most useful to describe it, mostly concrete nouns and two or three verbs.\ntitle names the main character or the moment, for example “Breakfast with Olly”; subtitle is one short line about what happens.\ntextImagePrompt is the supplied Picture, copied exactly, so the story shows the same picture as the Lead-In. headerImagePrompt describes a small round icon of the main character or, if there is none, the central thing of the Picture, in the same style as the Picture, ending with “no text”.",
+          "instructions": "story is a short story about the moment in the Picture, told in the present simple and the present continuous. It answers every one of the Lead-In questions, in the same order, each plainly in its own sentence, so that the learner can find the answer and check their guess; when a question asks why, the story gives the reason. Exactly ten different words or short phrases are in **bold**, each once, the first time it appears: the things and actions clearly visible in the Picture that are most useful to describe it, mostly concrete nouns and two or three verbs.\ntitle names the main character or the moment, for example “Breakfast with Olly”; subtitle is one short line about what happens.\ntextImagePrompt is the supplied Picture, copied exactly, so the story shows the same picture as the Lead-In. headerImagePrompt describes a small round icon of the main character or, if there is none, the central thing of the Picture, in the same style as the Picture, ending with “no text”.",
           "example": {
             "title": "Breakfast with Olly",
             "subtitle": "An octopus cooks for the family",
