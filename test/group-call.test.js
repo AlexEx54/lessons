@@ -10,8 +10,10 @@ const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { WebSocket } = require('ws');
 const { openDatabase } = require('../lib/db.js');
-const { createUser } = require('../lib/user-store.js');
-const { createSession } = require('../lib/session-store.js');
+const { startSmtp } = require('./smtp.js');
+const { startPasswordReset, verifyResetCode } = require('../lib/password-reset-store.js');
+const { createUser, markEmailVerified } = require('../lib/user-store.js');
+const { createSession, createToken } = require('../lib/session-store.js');
 const { createClassSession } = require('../lib/class-store.js');
 const { joinClass, pickStudent } = require('../lib/class-live-store.js');
 const { syntheticLesson } = require('./helpers/synthetic-lessons.js');
@@ -130,7 +132,7 @@ function setup(t) {
     }
     return { request, post, connect, webhook };
   }
-  return { db, teacherCookie, makeSession, student, serve };
+  return { db, teacher, teacherCookie, makeSession, student, serve };
 }
 
 test('group call: passes for those in the lesson, presence from LiveKit, the teacher mutes, removes and ends', { timeout: 20000 }, async t => {
@@ -237,4 +239,32 @@ test('group call: without LiveKit configured a group has no call', { timeout: 20
   assert.equal((await webhook('participant_joined', `session:${lesson.id}`)).status, 503);
   // Ending a call that cannot exist is fine.
   assert.equal((await request(`/api/sessions/${lesson.id}/call/end`, teacherCookie, { method: 'POST' })).status, 200);
+});
+
+test('password reset removes the teacher from LiveKit while the student stays', { timeout: 15000 }, async t => {
+  const { db, teacher, teacherCookie, makeSession, student, serve } = setup(t);
+  const livekit = await fakeLiveKit(t);
+  const smtp = await startSmtp(t);
+  const lesson = makeSession('Группа');
+  const pupil = student(lesson, 'Маша');
+  const { request, post, connect } = await serve({ ...smtp.env, LIVEKIT_API_KEY: KEY, LIVEKIT_API_SECRET: SECRET, LIVEKIT_URL: livekit.url });
+  const pass = (role, cookie) => request(`/api/sessions/${lesson.id}/call?role=${role}`, cookie);
+  for (const [role, cookie] of [['teacher', teacherCookie], ['student', pupil.cookie]]) {
+    await connect(`/ws/sessions/${lesson.id}?role=${role}`, cookie).next('snapshot');
+    livekit.enter((await (await pass(role, cookie)).json()).token);
+  }
+  const room = livekit.rooms.get(`session:${lesson.id}`);
+  markEmailVerified(teacher, db);
+  const token = createToken();
+  const { code } = startPasswordReset(teacher.email, token, db);
+  const resetToken = verifyResetCode(token, code, db);
+  assert.ok(room.has(teacher.id));
+  const notification = once(smtp, 'mail');
+  const result = await post('/api/auth/password-reset/complete', null, { resetToken, newPassword: 'new-password' });
+  assert.equal(result.status, 204);
+  await notification;
+  await waitFor(() => !room.has(teacher.id), 'teacher to leave');
+  assert.ok(room.has(pupil.id));
+  assert.equal((await pass('teacher', teacherCookie)).status, 403);
+  assert.equal((await pass('student', pupil.cookie)).status, 200);
 });

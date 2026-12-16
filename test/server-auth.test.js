@@ -6,11 +6,18 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const { once } = require('node:events');
+const { WebSocket } = require('ws');
+const { createClassSession } = require('../lib/class-store.js');
+const { createVideoCall } = require('../lib/video-call-store.js');
+const { addLibraryLesson } = require('./helpers/library.js');
+const { syntheticLesson } = require('./helpers/synthetic-lessons.js');
+const { savePendingRegistration } = require('../lib/registration-store.js');
 const { openDatabase } = require('../lib/db.js');
 const { hashPassword } = require('../lib/password.js');
 const { startSmtp } = require('./smtp.js');
 const { createSession } = require('../lib/session-store.js');
-const { createUser, findUserById } = require('../lib/user-store.js');
+const { createUser, findOrCreateYandexUser, findUserById, markEmailVerified } = require('../lib/user-store.js');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -41,6 +48,7 @@ async function startServer(t, databasePath, env = {}) {
       NODE_ENV: 'test',
       // Never use credentials from the local .env for outgoing mail.
       SMTP_HOST: '',
+      LIVEKIT_API_KEY: '',
       ...env,
     },
     stdio: 'ignore',
@@ -335,4 +343,160 @@ test('only a signed-in teacher can confirm the profile address, without changing
   assert.ok(after.email_verified_at);
   assert.deepEqual({ ...after }, { ...before, email_verified_at: after.email_verified_at });
   assert.equal(findUserById(other.id, db).email_verified_at, null);
+});
+
+async function recoveryServer(t) {
+  const databasePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'teach-reset-')), 'app.sqlite');
+  const db = openDatabase(databasePath);
+  t.after(() => db.close());
+  const smtp = await startSmtp(t);
+  const base = await startServer(t, databasePath, smtp.env);
+  const passwordHash = await hashPassword('old-password');
+  function account(name, role = 'teacher') {
+    return createUser({ email: `${name}@example.com`, displayName: name, role, passwordHash }, db);
+  }
+  const teacher = markEmailVerified(account('teacher'), db);
+  const post = (action, body, headers) => postJson(`${base}/api/auth/password-reset/${action}`, body, headers);
+  const login = password => postJson(`${base}/api/auth/login`, { email: teacher.email, password });
+  return { base, db, smtp, account, teacher, post, login };
+}
+
+test('recovery responds before SMTP and hides eligibility, cooldown and the delivery result', { timeout: 15000 }, async t => {
+  const { db, smtp, account, teacher, post } = await recoveryServer(t);
+  const yandex = findOrCreateYandexUser({ id: 'ya', email: 'ya@example.com', displayName: 'Я' }, db);
+  markEmailVerified(yandex, db);
+  const blocked = markEmailVerified(account('blocked'), db);
+  db.prepare("UPDATE users SET status = 'blocked' WHERE id = ?").run(blocked.id);
+  const admin = markEmailVerified(account('admin', 'admin'), db);
+  const unverified = account('unverified');
+  savePendingRegistration({ email: 'pending@example.com', displayName: 'Pending', passwordHash: 'pending', code: '123456' }, db);
+  assert.equal((await post('request', { email: 'bad' })).status, 400);
+  const request = async email => {
+    const response = await post('request', { email });
+    assert.equal(response.status, 202);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('set-cookie'), null);
+    const body = await response.json();
+    assert.deepEqual(Object.keys(body).sort(), ['requestToken', 'resendAfter']);
+    assert.ok(body.resendAfter > 0 && typeof body.requestToken === 'string' && body.requestToken);
+    return body.requestToken;
+  };
+  const suppressed = [];
+  for (const email of [yandex.email, admin.email, blocked.email, unverified.email, 'pending@example.com', 'unknown@example.com']) {
+    suppressed.push(await request(email));
+  }
+  const waitingForAck = Promise.withResolvers();
+  smtp.hold = waitingForAck.resolve;
+  const delivery = once(smtp, 'mail');
+  const token = await request(`  ${teacher.email.toUpperCase()}  `);
+  const acknowledge = await waitingForAck.promise;
+  acknowledge();
+  const [{ recipients, text }] = await delivery;
+  assert.deepEqual(recipients, [teacher.email]);
+  assert.match(text, /восстановления пароля/);
+  const code = text.match(/\b\d{6}\b/)[0];
+  suppressed.push(await request(teacher.email));
+  const verify = (requestToken, digits = code) => post('verify', { requestToken, code: digits });
+  const wrong = await verify(token, code === '000000' ? '000001' : '000000');
+  assert.equal(wrong.status, 400);
+  const error = await wrong.json();
+  for (const unusable of suppressed) {
+    assert.equal(unusable.length, token.length);
+    assert.notEqual(unusable, token);
+    const rejected = await verify(unusable);
+    assert.equal(rejected.status, 400);
+    assert.deepEqual(await rejected.json(), error);
+  }
+  assert.equal((await verify(token)).status, 200);
+  assert.equal((await verify(token)).status, 400);
+  assert.equal(findUserById(yandex.id, db).password_hash, '');
+  assert.deepEqual(smtp.messages.map(mail => mail.recipients), [[teacher.email]]);
+});
+
+test('both public IP limits return Retry-After independently of the address and token', async t => {
+  const { post } = await recoveryServer(t);
+  for (const [action, input, status] of [['request', { email: 'unknown@example.com' }, 202], ['verify', { requestToken: 'invalid', code: '123456' }, 400]]) {
+    let response;
+    for (let i = 0; i < 100; i++) {
+      response = await post(action, input);
+      if (response.status === 429) break;
+      assert.equal(response.status, status);
+    }
+    assert.equal(response.status, 429);
+    assert.ok(Number(response.headers.get('retry-after')) > 0);
+    assert.equal((await post(action, input, { 'X-Forwarded-For': '192.0.2.3' })).status, status);
+  }
+});
+
+test('successful reset alone ends the teacher sessions, lesson, notes and call sockets', { timeout: 15000 }, async t => {
+  const { db, smtp, account, teacher, base, post, login } = await recoveryServer(t);
+  const cookie = user => `teach_session=${createSession(user.id, db).token}`;
+  const first = cookie(teacher), second = cookie(teacher), other = cookie(account('other'));
+  const get = (route, Cookie) => fetch(base + route, { headers: { Cookie }, redirect: 'manual' });
+  addLibraryLesson(db, syntheticLesson());
+  const lesson = createClassSession({ level: 'A2', age: '12-14', className: 'Урок', lessonId: 'superhero', expectedRevision: 1,
+    requestKey: crypto.randomUUID(), scheduledAt: '2099-01-01T10:00:00.000Z' }, teacher.id, db);
+  const call = createVideoCall({ ownerAdminId: teacher.id, name: 'Звонок' }, db);
+  const student = (await get(lesson.sessionInvitePath, '')).headers.get('set-cookie').split(';')[0];
+  async function connect(route, Cookie) {
+    const socket = new WebSocket(base.replace('http:', 'ws:') + '/ws/' + route, { headers: { Cookie, Origin: base } });
+    t.after(() => socket.terminate());
+    await once(socket, 'message');
+    return socket;
+  }
+  const guest = await connect(`sessions/${lesson.id}?role=student`, student);
+  const sockets = await Promise.all(['sessions', 'notes', 'session-calls'].map(name => connect(`${name}/${lesson.id}?role=teacher`, first)));
+  sockets.push(await connect(`video-calls/${call.id}?role=teacher`, second));
+  const delivery = once(smtp, 'mail');
+  const { requestToken } = await (await post('request', { email: teacher.email })).json();
+  const [{ text }] = await delivery;
+  const verification = await post('verify', { requestToken, code: text.match(/\b\d{6}\b/)[0] });
+  assert.equal(verification.status, 200);
+  assert.equal(verification.headers.get('cache-control'), 'no-store');
+  const { resetToken } = await verification.json();
+  const save = newPassword => post('complete', { resetToken, newPassword });
+  for (const password of ['short', 'x'.repeat(300)]) assert.equal((await save(password)).status, 400);
+  assert.equal((await get('/api/auth/me', first)).status, 200);
+  assert.ok(sockets.every(socket => socket.readyState === WebSocket.OPEN));
+  const closed = Promise.all(sockets.map(socket => once(socket, 'close')));
+  const notification = once(smtp, 'mail');
+  const results = await Promise.all([save('new-password'), save('new-password')]);
+  assert.deepEqual(results.map(r => r.status).sort(), [204, 410]);
+  for (const result of results) {
+    assert.equal(result.headers.get('set-cookie'), null);
+    assert.equal(result.headers.get('cache-control'), 'no-store');
+  }
+  await closed;
+  const [notice] = await notification;
+  assert.deepEqual(notice.recipients, [teacher.email]);
+  assert.match(notice.text, /support@easyclass-edu\.ru/);
+  assert.doesNotMatch(notice.text, /new-password|old-password|\b\d{6}\b/);
+  for (const old of [first, second]) assert.equal((await get('/api/auth/me', old)).status, 401);
+  assert.equal((await get('/api/auth/me', other)).status, 200);
+  assert.equal((await get(`/api/sessions/${lesson.id}/call?role=teacher`, first)).status, 403);
+  assert.equal((await get(`/api/sessions/${lesson.id}/call?role=student`, student)).status, 200);
+  assert.equal(guest.readyState, WebSocket.OPEN);
+  assert.equal((await get(lesson.sessionInvitePath, '')).status, 302);
+  assert.equal((await login('old-password')).status, 401);
+  assert.equal((await login('new-password')).status, 200);
+});
+
+test('SMTP failure permits another request and cannot undo a saved password', { timeout: 15000 }, async t => {
+  const { teacher, post, smtp, login } = await recoveryServer(t);
+  smtp.reject = true;
+  const rejection = once(smtp, 'rejected');
+  const request = () => post('request', { email: teacher.email });
+  assert.equal((await request()).status, 202);
+  await rejection;
+  assert.equal((await login('old-password')).status, 200);
+  smtp.reject = false;
+  const delivery = once(smtp, 'mail');
+  const { requestToken } = await (await request()).json();
+  const [{ text }] = await delivery;
+  const { resetToken } = await (await post('verify', { requestToken, code: text.match(/\b\d{6}\b/)[0] })).json();
+  smtp.reject = true;
+  const refused = once(smtp, 'rejected');
+  assert.equal((await post('complete', { resetToken, newPassword: 'new-password' })).status, 204);
+  await refused;
+  assert.equal((await login('new-password')).status, 200);
 });

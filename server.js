@@ -26,9 +26,9 @@ const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLes
 const { listClasses, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
-const { hashPassword, verifyPassword } = require('./lib/password.js');
+const { hashPassword } = require('./lib/password.js');
 const { RESEND_SECONDS, createEmailCode, secondsUntilResend } = require('./lib/email-code.js');
-const { sendEmailCode } = require('./lib/mailer.js');
+const { sendEmailCode, sendPasswordChanged } = require('./lib/mailer.js');
 const { clientIp, createRateLimiter } = require('./lib/rate-limiter.js');
 const {
   confirmRegistration,
@@ -37,8 +37,9 @@ const {
   renewRegistrationCode,
   savePendingRegistration,
 } = require('./lib/registration-store.js');
-const { createSession, deleteSession } = require('./lib/session-store.js');
-const { MAX_DISPLAY_NAME_LENGTH, findOrCreateYandexUser, findUserByEmail, findUserById, normalizeEmail, publicUser } = require('./lib/user-store.js');
+const { startPasswordReset, cancelPasswordReset, verifyResetCode, completePasswordReset } = require('./lib/password-reset-store.js');
+const { createSession, createToken, deleteSession, loginWithPassword } = require('./lib/session-store.js');
+const { MAX_DISPLAY_NAME_LENGTH, findOrCreateYandexUser, findUserByEmail, findUserById, normalizeEmail } = require('./lib/user-store.js');
 const {
   avatarFilePath, confirmEmail, deleteEmailVerification, removeAvatar, replaceAvatar, startEmailVerification, updateProfile,
 } = require('./lib/profile-store.js');
@@ -186,6 +187,7 @@ const EMAIL_CODE_ERRORS = Object.freeze({
 });
 // Caps code emails per client IP, so the form cannot be used to mail many strangers.
 const codeMailLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
+const resetVerifyLimiter = createRateLimiter({ limit: 50, windowMs: 60 * 60 * 1000 });
 // Generous for a real conversation, but stops a script from flooding every admin's bell.
 const supportMessageLimiter = createRateLimiter({ limit: 20, windowMs: 10 * 60 * 1000 });
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -649,17 +651,19 @@ function sendCodeError(res, error) {
   json(res, status, { error: message });
 }
 
-function rejectEarlyResend(res, retryAfter) {
+function rejectRateLimit(res, retryAfter, error = 'Слишком много запросов. Попробуйте позже.') {
   if (!retryAfter) return false;
-  json(res, 429, { error: `Код уже отправлен. Повторить можно через ${retryAfter} с.`, retryAfter });
+  json(res, 429, { error, retryAfter }, { 'Retry-After': retryAfter });
   return true;
 }
 
+function rejectEarlyResend(res, retryAfter) {
+  return rejectRateLimit(res, retryAfter, `Код уже отправлен. Повторить можно через ${retryAfter} с.`);
+}
+
 async function sendCodeLimited(req, res, email, code, purpose) {
-  if (!codeMailLimiter.take(`${purpose}:${clientIp(req)}`)) {
-    json(res, 429, { error: 'Слишком много писем за последний час. Попробуйте позже.' });
-    return false;
-  }
+  const retryAfter = codeMailLimiter.consume(`${purpose}:${clientIp(req)}`);
+  if (rejectRateLimit(res, retryAfter, 'Слишком много писем за последний час. Попробуйте позже.')) return false;
   try {
     await sendEmailCode(email, code, purpose);
     return true;
@@ -668,6 +672,38 @@ async function sendCodeLimited(req, res, email, code, purpose) {
     json(res, 502, { error: 'Не удалось отправить письмо с кодом. Попробуйте позже.' });
     return false;
   }
+}
+
+function validEmail(email) {
+  return email.length <= MAX_EMAIL_LENGTH && EMAIL_PATTERN.test(email);
+}
+
+function validNewPassword(password, res) {
+  if (typeof password === 'string' && password.length >= MIN_PASSWORD_LENGTH && password.length <= MAX_PASSWORD_LENGTH) return true;
+  json(res, 400, { error: `Пароль должен содержать от ${MIN_PASSWORD_LENGTH} до ${MAX_PASSWORD_LENGTH} символов.` });
+  return false;
+}
+
+async function deliverResetCode(email, requestToken) {
+  const pending = startPasswordReset(email, requestToken, database);
+  if (!pending) return;
+  try {
+    await sendEmailCode(pending.email, pending.code, 'reset');
+  } catch (error) {
+    cancelPasswordReset(requestToken, database);
+    console.error('Cannot send password reset code:', error.code);
+  }
+}
+
+async function disconnectTeacher(userId) {
+  for (const signaling of [classLiveSignaling, notesSignaling, videoCallSignaling]) {
+    for (const socket of signaling.webSocketServer.clients) {
+      if (socket.access.role === 'teacher' && socket.access.identity === userId) {
+        socket.close(signaling === videoCallSignaling ? 4000 : 4004, 'Пароль изменён. Войдите заново.');
+      }
+    }
+  }
+  await groupCall.disconnectTeacher(userId, listClassSessions(userId, database));
 }
 
 function getLessonIdFromPath(pathname, prefix, suffix = '') {
@@ -1318,24 +1354,56 @@ async function handleRequest(req, res) {
 
     const email = normalizeEmail(body.email);
     const password = typeof body.password === 'string' ? body.password : '';
-    if (!EMAIL_PATTERN.test(email) || email.length > MAX_EMAIL_LENGTH || !password) {
+    if (!validEmail(email) || !password) {
       json(res, 400, { error: 'Укажите корректные email и пароль.' });
       return;
     }
 
-    const storedUser = findUserByEmail(email, database);
-    const valid = storedUser && storedUser.status === 'active'
-      ? await verifyPassword(password, storedUser.password_hash)
-      : false;
-    if (!valid) {
+    const login = await loginWithPassword(email, password, database);
+    if (!login) {
       json(res, 401, { error: 'Неверный email или пароль.' });
       return;
     }
-
-    const session = createSession(storedUser.id, database);
-    json(res, 200, { user: publicUser(storedUser) }, {
+    const { user, session } = login;
+    json(res, 200, { user }, {
       'Set-Cookie': sessionCookie(session.token, session.expiresAt),
     });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/password-reset/request') {
+    const body = await readJsonBody(req).catch(() => null);
+    const email = typeof body?.email === 'string' ? normalizeEmail(body.email) : '';
+    if (!validEmail(email)) return json(res, 400, { error: 'Укажите корректный email.' });
+    if (rejectRateLimit(res, codeMailLimiter.consume(`reset:${clientIp(req)}`))) return;
+
+    // Finish the same response for every address before looking up the account.
+    const requestToken = createToken();
+    res.once('finish', () => {
+      deliverResetCode(email, requestToken).catch(error => console.error('Cannot start password reset:', error.code));
+    });
+    return json(res, 202, { requestToken, resendAfter: RESEND_SECONDS });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/password-reset/verify') {
+    if (rejectRateLimit(res, resetVerifyLimiter.consume(clientIp(req)))) return;
+    const body = await readJsonBody(req).catch(() => null);
+    const code = readEmailCode(body, res);
+    if (!code) return;
+    const resetToken = verifyResetCode(body.requestToken, code, database);
+    if (!resetToken) return json(res, 400, { error: 'Код неверный или устарел. Проверьте последнее письмо или запросите новый код.' });
+    return json(res, 200, { resetToken });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/password-reset/complete') {
+    const body = await readJsonBody(req).catch(() => null);
+    if (!validNewPassword(body?.newPassword, res)) return;
+    const user = await completePasswordReset(body.resetToken, body.newPassword, database);
+    if (!user) return json(res, 410, { error: 'Начните восстановление пароля заново.' });
+    disconnectTeacher(user.id).catch(error => console.error('Cannot disconnect teacher:', error.status || error.code));
+    sendPasswordChanged(user.email).catch(error => console.error('Cannot send password change notification:', error.code));
+    res.writeHead(204, { 'Cache-Control': 'no-store' });
+    res.end();
     return;
   }
 
@@ -1350,22 +1418,17 @@ async function handleRequest(req, res) {
 
     const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
     const email = normalizeEmail(body.email);
-    const password = typeof body.password === 'string' ? body.password : '';
+    const password = body.password;
 
     if (!displayName || displayName.length > MAX_DISPLAY_NAME_LENGTH) {
       json(res, 400, { error: `Имя должно содержать от 1 до ${MAX_DISPLAY_NAME_LENGTH} символов.` });
       return;
     }
-    if (!EMAIL_PATTERN.test(email) || email.length > MAX_EMAIL_LENGTH) {
+    if (!validEmail(email)) {
       json(res, 400, { error: 'Укажите корректный email.' });
       return;
     }
-    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
-      json(res, 400, {
-        error: `Пароль должен содержать от ${MIN_PASSWORD_LENGTH} до ${MAX_PASSWORD_LENGTH} символов.`,
-      });
-      return;
-    }
+    if (!validNewPassword(password, res)) return;
     if (body.termsAccepted !== true) {
       json(res, 400, { error: 'Необходимо принять условия регистрации.' });
       return;
@@ -1448,7 +1511,7 @@ async function handleRequest(req, res) {
       return fail('yandex_failed');
     }
     const email = normalizeEmail(profile.email);
-    if (!EMAIL_PATTERN.test(email) || email.length > MAX_EMAIL_LENGTH) return fail('yandex_no_email');
+    if (!validEmail(email)) return fail('yandex_no_email');
 
     const storedUser = findOrCreateYandexUser({
       id: profile.id,
@@ -1646,7 +1709,7 @@ async function handleRequest(req, res) {
   if (req.method === 'POST' && pathname === '/api/support/messages') {
     const user = requireTeacherAuth(req, res);
     if (!user) return;
-    if (!supportMessageLimiter.take(user.id)) {
+    if (supportMessageLimiter.consume(user.id)) {
       json(res, 429, { error: 'Слишком много сообщений. Попробуйте через несколько минут.' });
       return;
     }

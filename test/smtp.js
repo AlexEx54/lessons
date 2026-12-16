@@ -1,12 +1,13 @@
 'use strict';
 
-const { once } = require('node:events');
+const { EventEmitter, once } = require('node:events');
 const net = require('node:net');
 const { createInterface } = require('node:readline');
 
 // Receive real Nodemailer messages locally, without sending mail outside the test.
 async function startSmtp(t) {
-  const inbox = { messages: [], reject: false };
+  const inbox = new EventEmitter();
+  inbox.messages = [];
   const server = net.createServer(socket => {
     const recipients = [];
     let data = null;
@@ -18,16 +19,22 @@ async function startSmtp(t) {
       }
       if (data) {
         const message = data.join('\n');
-        const plain = message.match(/Content-Type: text\/plain[^]*?\n\n([^]*?)\n--/)[1];
+        const plain = message.match(/Content-Type: text\/plain[^]*?\n\n([^]*?)(?:\n--|$)/)[1];
         const text = Buffer.from(plain, 'base64').toString();
-        inbox.messages.push({ recipients, text });
+        const mail = { recipients, text };
+        inbox.messages.push(mail);
         data = null;
+        socket.once('close', () => inbox.emit('mail', mail));
+        if (inbox.hold) return inbox.hold(() => socket.write('250 OK\r\n'));
       } else if (line.startsWith('EHLO')) {
         return socket.write('250-localhost\r\n250 AUTH PLAIN\r\n');
       } else if (line.startsWith('AUTH')) {
         return socket.write('235 OK\r\n');
       } else if (line.startsWith('RCPT TO:')) {
-        if (inbox.reject) return socket.write('550 Rejected\r\n');
+        if (inbox.reject) {
+          socket.once('close', () => inbox.emit('rejected'));
+          return socket.write('550 Rejected\r\n');
+        }
         recipients.push(line.match(/<(.+)>/)[1]);
       } else if (line === 'DATA') {
         data = [];
