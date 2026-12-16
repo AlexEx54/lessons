@@ -37,8 +37,9 @@ test('registration codes are six digits', () => {
   for (let i = 0; i < 50; i += 1) assert.match(createRegistrationCode(), /^\d{6}$/);
 });
 
-test('a pending registration creates the user only after the right code', async () => {
+test('the right code creates the user and records when the email was verified', async t => {
   const database = openDatabase(':memory:');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const { token, code } = await pendingRegistration(database);
 
   assert.equal(userCount(database), 0);
@@ -50,11 +51,15 @@ test('a pending registration creates the user only after the right code', async 
   assert.deepEqual(confirmRegistration(token, '000000', database), { error: 'invalid' });
   assert.equal(userCount(database), 0);
 
+  t.mock.timers.tick(1000);
+  const verifiedAt = new Date().toISOString();
   const { user } = confirmRegistration(token, code, database);
   assert.equal(user.email, 'new.teacher@example.com');
   assert.equal(user.displayName, 'Анна');
   assert.equal(user.role, 'teacher');
-  assert.equal(await verifyPassword('long-password-123', findUserByEmail(user.email, database).password_hash), true);
+  const account = findUserByEmail(user.email, database);
+  assert.equal(account.email_verified_at, verifiedAt);
+  assert.equal(await verifyPassword('long-password-123', account.password_hash), true);
   assert.equal(findPendingRegistration(user.email, database), null);
   assert.deepEqual(confirmRegistration(token, code, database), { error: 'missing' });
   database.close();
@@ -122,6 +127,7 @@ test('confirming fails cleanly when the email was registered meanwhile', async (
 
   assert.deepEqual(confirmRegistration(token, code, database), { error: 'exists' });
   assert.equal(userCount(database), 1);
+  assert.equal(findUserByEmail('new.teacher@example.com', database).email_verified_at, null);
   database.close();
 });
 

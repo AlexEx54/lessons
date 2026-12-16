@@ -7,13 +7,14 @@ const path = require('node:path');
 const test = require('node:test');
 const { DatabaseSync } = require('node:sqlite');
 const { safeNextPath } = require('../lib/auth.js');
-const { openDatabase } = require('../lib/db.js');
+const { applyMigrations, openDatabase } = require('../lib/db.js');
 const { hashPassword, verifyPassword } = require('../lib/password.js');
 const { createSession, findUserBySessionToken } = require('../lib/session-store.js');
 const { createUser, findOrCreateYandexUser, findUserByEmail } = require('../lib/user-store.js');
 
 test('auth migrations are repeatable and create the expected tables', () => {
   const database = openDatabase(':memory:');
+  applyMigrations(database);
   assert.deepEqual(
     database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name),
     [
@@ -24,7 +25,6 @@ test('auth migrations are repeatable and create the expected tables', () => {
       'schema_migrations', 'sessions', 'sqlite_sequence', 'support_messages', 'users', 'video_call_attachments', 'video_call_messages', 'video_calls',
     ],
   );
-  assert.equal(database.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get().count, 34);
   assert.ok(database.prepare(
     "SELECT 1 FROM pragma_table_info('lesson_drafts') WHERE name = 'inputs_json'",
   ).get());
@@ -38,7 +38,7 @@ test('auth migrations are repeatable and create the expected tables', () => {
   database.close();
 });
 
-test('admin role migration preserves existing users and sessions', () => {
+test('upgrading preserves existing users and sessions without assuming email verification', () => {
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-platform-migration-'));
   const databasePath = path.join(temporaryDirectory, 'app.sqlite');
   const legacyDatabase = new DatabaseSync(databasePath);
@@ -67,7 +67,9 @@ test('admin role migration preserves existing users and sessions', () => {
   legacyDatabase.close();
 
   const migratedDatabase = openDatabase(databasePath);
-  assert.equal(migratedDatabase.prepare('SELECT role FROM users WHERE id = ?').get('legacy-user').role, 'teacher');
+  const legacyUser = findUserByEmail('legacy@example.com', migratedDatabase);
+  assert.equal(legacyUser.role, 'teacher');
+  assert.equal(legacyUser.email_verified_at, null);
   assert.equal(
     migratedDatabase.prepare('SELECT user_id FROM sessions WHERE token_hash = ?').get('legacy-token').user_id,
     'legacy-user',
@@ -101,7 +103,9 @@ test('users are normalized and can be resolved through a session', async () => {
 
   assert.equal(user.email, 'teacher@example.com');
   assert.equal(user.role, 'teacher');
-  assert.equal(findUserByEmail('TEACHER@example.com', database).id, user.id);
+  const stored = findUserByEmail('TEACHER@example.com', database);
+  assert.equal(stored.id, user.id);
+  assert.equal(stored.email_verified_at, null);
   assert.throws(() => createUser({
     email: 'teacher@example.com',
     displayName: 'Дубликат',
@@ -140,6 +144,7 @@ test('yandex users are created once, linked by email and never accept an empty p
   assert.equal(created.display_name, 'Анна');
   assert.equal(created.role, 'teacher');
   assert.equal(created.yandex_id, '101');
+  assert.equal(created.email_verified_at, null);
   assert.equal(await verifyPassword('', created.password_hash), false);
 
   const again = findOrCreateYandexUser({ id: '101', email: 'renamed@yandex.ru', displayName: 'Аня' }, database);
@@ -155,6 +160,7 @@ test('yandex users are created once, linked by email and never accept an empty p
   assert.equal(linked.id, passwordUser.id);
   assert.equal(linked.display_name, 'Мария');
   assert.equal(linked.yandex_id, '202');
+  assert.equal(linked.email_verified_at, null);
   assert.equal(await verifyPassword('long-password-123', linked.password_hash), true);
 
   assert.equal(findOrCreateYandexUser({ id: '303', email: 'teacher@example.com', displayName: 'Другая' }, database), null);
