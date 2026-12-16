@@ -67,8 +67,9 @@
     const cardsById = new Map();
     const targetsById = new Map();
     // The teacher sees each picture's word on its empty drop zone, like the hinted options
-    // of a checkbox choice; the session presentation keeps the answer key word → picture.
-    let hintTerms = new Map();
+    // of a checkbox choice, and the picture of the selected word stands out; the session
+    // presentation keeps the answer key word → picture.
+    let hintsByTarget = new Map();
     const section = doc.createElement('section');
     section.className = 'match-words';
     section.dataset.componentId = current.id;
@@ -115,7 +116,10 @@
         card.classList.toggle('match-words__chip--selected', selected);
         card.setAttribute('aria-pressed', String(selected));
       });
-      targetsById.forEach(target => target.classList.toggle('match-words__target--ready', Boolean(selectedId)));
+      targetsById.forEach((target, id) => {
+        target.classList.toggle('match-words__target--ready', Boolean(selectedId));
+        target.classList.toggle('match-words__target--hint', hintsByTarget.get(id)?.id === selectedId);
+      });
       if (selectedId) setStatus(`Выбрано: ${cardsById.get(selectedId)?.textContent || ''}. Теперь выберите картинку.`);
     }
 
@@ -456,7 +460,7 @@
     }
 
     function paintDropLabel(target, termId) {
-      const hint = termId ? null : hintTerms.get(target.dataset.itemId);
+      const hint = termId ? null : hintsByTarget.get(target.dataset.itemId)?.term;
       const label = target.querySelector('.match-words__drop-label');
       label.textContent = termId ? cardsById.get(termId).textContent : hint || 'Drop word here';
       label.classList.toggle('match-words__drop-label--hint', Boolean(hint));
@@ -464,8 +468,8 @@
 
     function renderItems() {
       if (!settings.presentation) exerciseState = {};
-      hintTerms = settings.viewerRole === 'teacher'
-        ? new Map(current.items.map(item => [current.answerKey ? current.answerKey[item.id] : item.id, item.term]))
+      hintsByTarget = settings.viewerRole === 'teacher'
+        ? new Map(current.items.map(item => [current.answerKey ? current.answerKey[item.id] : item.id, item]))
         : new Map();
       matched.clear();
       selectedId = null;

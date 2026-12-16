@@ -18,8 +18,8 @@ const byClass = (node, name) => node.querySelectorAll(`.${name}`);
 test('matching shares selection, reacts locally, reports a wrong attempt once and restores successful pairs', t => {
   const doc = createDocument(), source = component('matchWords'), actions = [];
   const layout = model.createLayout(source), presentation = model.presentation(source, layout);
-  const node = renderMatchWords(source, { presentation, interactive: true, onAction: action => actions.push(action), showImagePrompts: false }, doc);
-  const teacher = renderMatchWords(source, { presentation, interactive: false, onAction: () => assert.fail('observer action'), showImagePrompts: false }, doc);
+  const node = renderMatchWords(source, { presentation, viewerRole: 'student', interactive: true, onAction: action => actions.push(action), showImagePrompts: false }, doc);
+  const teacher = renderMatchWords(source, { presentation, viewerRole: 'teacher', interactive: false, onAction: () => assert.fail('observer action'), showImagePrompts: false }, doc);
   const timers = [];
   t.mock.method(globalThis, 'setTimeout', callback => { timers.push(callback); return timers.length; });
   const chip = byClass(node, 'match-words__chip')[0];
@@ -33,6 +33,8 @@ test('matching shares selection, reacts locally, reports a wrong attempt once an
   assert.equal(actions.length, 1);
   const wordIndex = layout.wordIds.indexOf(chip.dataset.itemId);
   const correctTarget = byClass(node, 'match-words__target')[wordIndex];
+  assert.deepEqual(byClass(teacher, 'match-words__target--hint').map(card => card.dataset.itemId), [correctTarget.dataset.itemId]);
+  assert.equal(byClass(node, 'match-words__target--hint').length, 0);
   const wrongTarget = byClass(node, 'match-words__target')[(wordIndex + 1) % source.items.length];
   fire(wrongTarget, 'click');
   assert.equal(actions[1].type, 'match-word');
@@ -42,6 +44,7 @@ test('matching shares selection, reacts locally, reports a wrong attempt once an
   node.updateState(state);
   teacher.updateState(state);
   assert.equal(wrongTarget.classList.contains('match-words__target--wrong'), true);
+  assert.equal(byClass(teacher, 'match-words__target--hint').length, 0);
   const timerCount = timers.length;
   teacher.updateState(structuredClone(state));
   assert.equal(timers.length, timerCount, 'other state updates must not replay an old attempt');
@@ -63,7 +66,7 @@ test('matching shares selection, reacts locally, reports a wrong attempt once an
 
 test('starting a drag selects the word on the server and disposing removes drag listeners and ghost', () => {
   const doc = createDocument(), source = component('matchWords'), actions = [];
-  const node = renderMatchWords(source, { onAction: action => actions.push(action) }, doc);
+  const node = renderMatchWords(source, { viewerRole: 'teacher', onAction: action => actions.push(action) }, doc);
   const chip = byClass(node, 'match-words__chip')[0];
   doc.elementFromPoint = () => null;
   fire(chip, 'pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 0, clientY: 0 });
@@ -72,6 +75,7 @@ test('starting a drag selects the word on the server and disposing removes drag 
   assert.equal(actions[0].type, 'select-word');
   assert.equal(actions[0].itemId, chip.dataset.itemId);
   assert.equal(chip.getAttribute('aria-pressed'), 'true');
+  assert.equal(node.querySelector('.match-words__target--hint').dataset.itemId, chip.dataset.itemId);
   assert.equal(doc.body.children.length, 1);
   node.dispose();
   assert.equal(doc.body.children.length, 0);

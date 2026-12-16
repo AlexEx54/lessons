@@ -141,7 +141,7 @@
       onDelete: state.draftStatus === 'review' ? deleteThisOrThatImage : undefined,
       onMessage: showToast,
     }),
-    matchWords: () => itemImageOptions('matchWords'),
+    matchWords: () => ({ ...itemImageOptions('matchWords'), viewerRole: 'teacher' }),
     anagrams: () => itemImageOptions('anagrams'),
     dropdownChoice: () => ({
       onSave: state.draftStatus === 'review' ? saveDropdownChoice : undefined,

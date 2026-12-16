@@ -80,3 +80,8 @@ test('teacher alone sees each picture\'s word on its drop zone until it is match
   assert.deepEqual(labels(teacher), [['to hang out', true], ['to chill', false]]);
   teacher.dispose();
 });
+
+test('lesson editor renders match words for the teacher', () => {
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'assets', 'lesson-editor.js'), 'utf8');
+  assert.match(editor, /matchWords: .*viewerRole: 'teacher'/);
+});
