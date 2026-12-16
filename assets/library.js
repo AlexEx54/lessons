@@ -24,6 +24,7 @@
   // Format icons of the program view, keyed by the card's format: one stroke and size, bigger than the skill icons.
   const formatIcon = paths => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   const formatIcons = {
+    caseFiles: formatIcon('<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6M7.5 10h5"/>'),
     reading: formatIcon('<path d="M12 6.8C10.2 5.5 7.8 5 4 5v12.6c3.8 0 6.2.5 8 1.9 1.8-1.4 4.2-1.9 8-1.9V5c-3.8 0-6.2.5-8 1.8Z"/><path d="M12 6.8v12.7"/>'),
     video: formatIcon('<circle cx="12" cy="12" r="9"/><path d="M10.2 8.9v6.2a.5.5 0 0 0 .77.42l4.8-3.1a.5.5 0 0 0 0-.84l-4.8-3.1a.5.5 0 0 0-.77.42Z" fill="currentColor" stroke-width="1"/>'),
     debate: formatIcon('<path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h7.5A2.5 2.5 0 0 1 16 6.5v3.5a2.5 2.5 0 0 1-2.5 2.5H9l-3.5 3v-3A2.5 2.5 0 0 1 3.5 10V6.5Z"/><path d="M19.5 9.6A2.4 2.4 0 0 1 20.5 11.5V15a2.5 2.5 0 0 1-2 2.45V20l-3-2.5H12a2.5 2.5 0 0 1-2.2-1.3"/>'),
@@ -35,7 +36,8 @@
   const VIEW_STORAGE_KEY = 'easyclass.libraryView';
 
   // view: «По программе» or «Все уроки»; tab: the level open in the program view, never 'all'.
-  const state = { view: 'program', tab: null, age: 'all', level: 'all', category: 'all', query: '' };
+  const state = { view: 'all', tab: null, age: 'all', level: 'all', category: 'all', query: '' };
+  let viewChosen = false;
   let program = null;
   let grammarPoints = new Map();
   const programList = document.getElementById('program');
@@ -379,7 +381,10 @@
   function restoreView() {
     try {
       const saved = JSON.parse(window.localStorage.getItem(VIEW_STORAGE_KEY));
-      if (saved?.view === 'program' || saved?.view === 'all') state.view = saved.view;
+      if (saved?.view === 'program' || saved?.view === 'all') {
+        state.view = saved.view;
+        viewChosen = true;
+      }
       if (levelChips.some(chip => chip.dataset.value === saved?.tab)) state.tab = saved.tab;
     } catch (_error) {
       // Storage is off or holds a broken value: the page opens with the defaults.
@@ -395,7 +400,10 @@
   }
 
   function markControls() {
-    document.querySelectorAll('#library-views [data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === state.view)));
+    document.querySelectorAll('#library-views [data-view]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === state.view));
+      button.classList.toggle('view-switch__hint', !viewChosen && button.dataset.view === 'program');
+    });
     const level = state.view === 'program' ? state.tab : state.level;
     levelChips.forEach(chip => chip.classList.toggle('chip--active', chip.dataset.value === level));
   }
@@ -443,6 +451,7 @@
     const button = event.target.closest('[data-view]');
     if (!button || button.dataset.view === state.view) return;
     state.view = button.dataset.view;
+    viewChosen = true;
     saveView();
     render();
   });
