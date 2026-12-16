@@ -8,12 +8,27 @@
   const removeButton = document.getElementById('settings-avatar-remove');
   const fileInput = document.getElementById('settings-avatar-input');
   const errorMessage = document.getElementById('settings-error');
+  const emailForm = document.getElementById('settings-email');
+  const emailStatus = document.getElementById('email-status');
+  const sendButton = document.getElementById('email-send');
+  const verification = document.getElementById('email-verification');
+  const codeInput = emailForm.elements.code;
+  const emailError = emailForm.querySelector('[role="alert"]');
+  let emailToken = '';
+  let resendTimer;
   let user = null;
 
   async function request(url, options) {
-    const response = await fetch(url, options);
+    const response = await fetch(url, options).catch(() => {
+      throw new Error('Проверьте подключение к интернету и попробуйте ещё раз.');
+    });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || 'Не удалось связаться с сервером.');
+    if (!response.ok) {
+      const error = new Error(payload.error || 'Не удалось связаться с сервером.');
+      error.status = response.status;
+      error.retryAfter = payload.retryAfter;
+      throw error;
+    }
     return payload;
   }
 
@@ -43,6 +58,68 @@
     form.elements.defaultAvatar.value = nextUser.defaultAvatar;
     document.querySelectorAll('[data-user-name]').forEach(element => { element.textContent = nextUser.displayName; });
     applyAvatar(nextUser);
+  }
+
+  function setEmailCodeStep(token) {
+    emailToken = token;
+    codeInput.value = '';
+    codeInput.disabled = !token;
+    verification.hidden = !token;
+  }
+
+  function showEmailStatus(profile) {
+    emailForm.hidden = profile.role !== 'teacher';
+    document.getElementById('email-address').textContent = profile.email;
+    emailStatus.textContent = profile.emailVerified ? 'Почта подтверждена' : 'Почта не подтверждена';
+    sendButton.hidden = profile.emailVerified;
+    if (profile.emailVerified) {
+      window.clearInterval(resendTimer);
+      setEmailCodeStep('');
+    }
+  }
+
+  async function handleEmailVerification(event) {
+    event.preventDefault();
+    const sending = event.currentTarget === sendButton;
+    emailError.hidden = true;
+    emailForm.inert = true;
+    try {
+      if (sending) {
+        sendButton.textContent = 'Отправляем код…';
+        const { token, resendAfter } = await request('/api/profile/email/request', { method: 'POST' });
+        setEmailCodeStep(token);
+        resendTimer = window.startResendCountdown(sendButton, resendAfter);
+      } else {
+        const payload = await request('/api/profile/email/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: emailToken, code: codeInput.value }),
+        });
+        showEmailStatus(payload.user);
+      }
+    } catch (error) {
+      // The teacher may already have confirmed the address in another tab.
+      if (error.status === 409) {
+        showEmailStatus({ ...user, emailVerified: true });
+      } else {
+        emailError.textContent = error.message;
+        emailError.hidden = false;
+        if (sending) {
+          setEmailCodeStep('');
+          resendTimer = window.startResendCountdown(sendButton, error.retryAfter);
+        }
+      }
+    } finally {
+      emailForm.inert = false;
+    }
+    if (emailToken) {
+      codeInput.focus();
+      codeInput.select();
+    } else if (sendButton.hidden) {
+      emailStatus.focus();
+    } else {
+      sendButton.focus();
+    }
   }
 
   // Crops the central square and scales it down, so the server only receives a small ready-made avatar.
@@ -128,12 +205,15 @@
     try {
       const payload = await request('/api/auth/me');
       applyProfile(payload.user);
+      showEmailStatus(payload.user);
       form.inert = false;
     } catch (error) {
       window.AppShell.showToast(error.message);
     }
   }
 
+  sendButton.addEventListener('click', handleEmailVerification);
+  emailForm.addEventListener('submit', handleEmailVerification);
   uploadButton.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => {
     const [file] = fileInput.files;

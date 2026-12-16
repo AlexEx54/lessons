@@ -213,28 +213,13 @@
     });
   }
 
-  function startResendCountdown(seconds) {
-    window.clearInterval(resendTimer);
-    let left = Math.ceil(seconds || 0);
-    const render = () => {
-      resendButton.disabled = left > 0;
-      resendButton.textContent = left > 0 ? `Отправить ещё раз через ${left} с` : 'Отправить код ещё раз';
-    };
-    render();
-    resendTimer = window.setInterval(() => {
-      left -= 1;
-      render();
-      if (left <= 0) window.clearInterval(resendTimer);
-    }, 1000);
-  }
-
   function showCodeStep({ email, token, resendAfter }) {
     registrationToken = token;
     authPanels.register.querySelector('[data-register-email]').textContent = email;
     verifyForm.reset();
     clearAuthError(verifyForm);
     setRegisterStep('code');
-    startResendCountdown(resendAfter);
+    resendTimer = window.startResendCountdown(resendButton, resendAfter);
     verifyForm.elements['verify-code'].focus();
   }
 
@@ -274,14 +259,14 @@
       }
       if (!response.ok) {
         showAuthError(verifyForm, payload.error || 'Не удалось отправить код.');
-        startResendCountdown(payload.retryAfter);
+        resendTimer = window.startResendCountdown(resendButton, payload.retryAfter);
         return;
       }
-      startResendCountdown(payload.resendAfter);
+      resendTimer = window.startResendCountdown(resendButton, payload.resendAfter);
       verifyForm.elements['verify-code'].focus();
     } catch (error) {
       showAuthError(verifyForm, error.message);
-      startResendCountdown(0);
+      resendTimer = window.startResendCountdown(resendButton, 0);
     }
   }
 

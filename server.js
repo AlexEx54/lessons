@@ -27,21 +27,21 @@ const { listClasses, updateClass, deleteClass, listClassHistory, createClassSess
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
 const { hashPassword, verifyPassword } = require('./lib/password.js');
-const { sendRegistrationCode } = require('./lib/mailer.js');
+const { RESEND_SECONDS, createEmailCode, secondsUntilResend } = require('./lib/email-code.js');
+const { sendEmailCode } = require('./lib/mailer.js');
 const { clientIp, createRateLimiter } = require('./lib/rate-limiter.js');
 const {
-  RESEND_COOLDOWN_MS,
   confirmRegistration,
-  createRegistrationCode,
   findPendingRegistration,
   findPendingRegistrationByToken,
   renewRegistrationCode,
   savePendingRegistration,
-  secondsUntilResend,
 } = require('./lib/registration-store.js');
 const { createSession, deleteSession } = require('./lib/session-store.js');
 const { MAX_DISPLAY_NAME_LENGTH, findOrCreateYandexUser, findUserByEmail, findUserById, normalizeEmail, publicUser } = require('./lib/user-store.js');
-const { avatarFilePath, removeAvatar, replaceAvatar, updateProfile } = require('./lib/profile-store.js');
+const {
+  avatarFilePath, confirmEmail, deleteEmailVerification, removeAvatar, replaceAvatar, startEmailVerification, updateProfile,
+} = require('./lib/profile-store.js');
 const { listNotifications, markNotificationRead } = require('./lib/notification-store.js');
 const { listSupportMessages, listSupportThreads, postSupportReply, postTeacherMessage } = require('./lib/support-store.js');
 const { fetchYandexProfile, yandexAuthorizeUrl, yandexConfig } = require('./lib/yandex-auth.js');
@@ -177,15 +177,15 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_EMAIL_LENGTH = 254;
 const MIN_PASSWORD_LENGTH = 10;
 const MAX_PASSWORD_LENGTH = 256;
-const REGISTRATION_CODE_PATTERN = /^\d{6}$/;
-const REGISTRATION_CODE_ERRORS = Object.freeze({
-  missing: [410, 'Код истёк. Отправьте форму регистрации ещё раз.'],
+const EMAIL_CODE_PATTERN = /^\d{6}$/;
+const EMAIL_CODE_ERRORS = Object.freeze({
+  missing: [410, 'Код устарел. Запросите новый код.'],
   attempts: [429, 'Слишком много неверных попыток. Запросите новый код.'],
   invalid: [400, 'Неверный код.'],
   exists: [409, 'Аккаунт с таким email уже существует.'],
 });
 // Caps code emails per client IP, so the form cannot be used to mail many strangers.
-const registrationMailLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
+const codeMailLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
 // Generous for a real conversation, but stops a script from flooding every admin's bell.
 const supportMessageLimiter = createRateLimiter({ limit: 20, windowMs: 10 * 60 * 1000 });
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -637,23 +637,34 @@ async function saveSupportMessage(req, res, post) {
   }
 }
 
-function rejectEarlyResend(res, pending) {
-  const retryAfter = secondsUntilResend(pending);
-  if (retryAfter === 0) return false;
+function readEmailCode(body, res) {
+  const code = typeof body?.code === 'string' ? body.code.trim() : '';
+  if (EMAIL_CODE_PATTERN.test(code)) return code;
+  json(res, 400, { error: 'Введите 6-значный код из письма.' });
+  return null;
+}
+
+function sendCodeError(res, error) {
+  const [status, message] = EMAIL_CODE_ERRORS[error];
+  json(res, status, { error: message });
+}
+
+function rejectEarlyResend(res, retryAfter) {
+  if (!retryAfter) return false;
   json(res, 429, { error: `Код уже отправлен. Повторить можно через ${retryAfter} с.`, retryAfter });
   return true;
 }
 
-async function sendRegistrationCodeLimited(req, res, email, code) {
-  if (!registrationMailLimiter.take(clientIp(req))) {
+async function sendCodeLimited(req, res, email, code, purpose) {
+  if (!codeMailLimiter.take(`${purpose}:${clientIp(req)}`)) {
     json(res, 429, { error: 'Слишком много писем за последний час. Попробуйте позже.' });
     return false;
   }
   try {
-    await sendRegistrationCode(email, code);
+    await sendEmailCode(email, code, purpose);
     return true;
   } catch (error) {
-    console.error('Cannot send registration code:', error);
+    console.error('Cannot send email code:', purpose, error.code);
     json(res, 502, { error: 'Не удалось отправить письмо с кодом. Попробуйте позже.' });
     return false;
   }
@@ -1363,13 +1374,13 @@ async function handleRequest(req, res) {
       json(res, 409, { error: 'Аккаунт с таким email уже существует.' });
       return;
     }
-    if (rejectEarlyResend(res, findPendingRegistration(email, database))) return;
+    if (rejectEarlyResend(res, secondsUntilResend(findPendingRegistration(email, database)))) return;
 
-    const code = createRegistrationCode();
+    const code = createEmailCode();
     const passwordHash = await hashPassword(password);
-    if (!(await sendRegistrationCodeLimited(req, res, email, code))) return;
+    if (!(await sendCodeLimited(req, res, email, code, 'registration'))) return;
     const token = savePendingRegistration({ email, displayName, passwordHash, code }, database);
-    json(res, 202, { email, token, resendAfter: RESEND_COOLDOWN_MS / 1000 });
+    json(res, 202, { email, token, resendAfter: RESEND_SECONDS });
     return;
   }
 
@@ -1383,41 +1394,22 @@ async function handleRequest(req, res) {
     }
 
     const pending = findPendingRegistrationByToken(body.token, database);
-    if (!pending) {
-      const [status, message] = REGISTRATION_CODE_ERRORS.missing;
-      json(res, status, { error: message });
-      return;
-    }
-    if (rejectEarlyResend(res, pending)) return;
+    if (!pending) return sendCodeError(res, 'missing');
+    if (rejectEarlyResend(res, secondsUntilResend(pending))) return;
 
-    const code = createRegistrationCode();
-    if (!(await sendRegistrationCodeLimited(req, res, pending.email, code))) return;
+    const code = createEmailCode();
+    if (!(await sendCodeLimited(req, res, pending.email, code, 'registration'))) return;
     renewRegistrationCode(body.token, code, database);
-    json(res, 200, { resendAfter: RESEND_COOLDOWN_MS / 1000 });
+    json(res, 200, { resendAfter: RESEND_SECONDS });
     return;
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/register/verify') {
-    let body;
-    try {
-      body = await readJsonBody(req);
-    } catch (error) {
-      json(res, 400, { error: error.message || 'Некорректный запрос.' });
-      return;
-    }
-
-    const code = typeof body.code === 'string' ? body.code.trim() : '';
-    if (!REGISTRATION_CODE_PATTERN.test(code)) {
-      json(res, 400, { error: 'Введите 6-значный код из письма.' });
-      return;
-    }
-
+    const body = await readJsonBody(req).catch(() => null);
+    const code = readEmailCode(body, res);
+    if (!code) return;
     const result = confirmRegistration(body.token, code, database);
-    if (result.error) {
-      const [status, message] = REGISTRATION_CODE_ERRORS[result.error];
-      json(res, status, { error: message });
-      return;
-    }
+    if (result.error) return sendCodeError(res, result.error);
 
     const session = createSession(result.user.id, database);
     json(res, 201, { user: result.user }, {
@@ -1557,6 +1549,44 @@ async function handleRequest(req, res) {
       return;
     }
     await serveAppPage('settings', res, { user });
+    return;
+  }
+
+  if (req.method === 'POST' && (pathname === '/api/profile/email/request' || pathname === '/api/profile/email/verify')) {
+    const body = await readJsonBody(req).catch(() => null);
+    const user = requireTeacherAuth(req, res);
+    if (!user) return;
+    if (user.role !== 'teacher') {
+      json(res, 403, { error: 'Подтверждение почты доступно преподавателям.' });
+      return;
+    }
+    if (user.emailVerified) {
+      json(res, 409, { error: 'Почта уже подтверждена.' });
+      return;
+    }
+
+    if (!body) {
+      json(res, 400, { error: 'Некорректный запрос.' });
+      return;
+    }
+
+    if (pathname === '/api/profile/email/request') {
+      const code = createEmailCode();
+      const { token, retryAfter } = startEmailVerification(user, code, database);
+      if (rejectEarlyResend(res, retryAfter)) return;
+      if (!(await sendCodeLimited(req, res, user.email, code, 'profile'))) {
+        deleteEmailVerification(user.id, token, database);
+        return;
+      }
+      json(res, 202, { token, resendAfter: RESEND_SECONDS });
+      return;
+    }
+
+    const code = readEmailCode(body, res);
+    if (!code) return;
+    const result = confirmEmail(user, body.token, code, database);
+    if (result.error) return sendCodeError(res, result.error);
+    json(res, 200, result);
     return;
   }
 

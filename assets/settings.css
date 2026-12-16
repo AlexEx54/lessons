@@ -36,6 +36,17 @@
 
 .settings-section h3 { font-size: 16px; letter-spacing: -.02em; }
 
+.settings-email { margin-top: 22px; gap: 14px; }
+.settings-email[hidden] { display: none; }
+.settings-email__row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.settings-email__row:first-child { justify-content: space-between; }
+.settings-email__row > div { min-width: 0; }
+#email-address { margin: 6px 0 2px; font-size: 14px; overflow-wrap: anywhere; }
+#email-status { font-weight: 650; }
+#email-verification .settings-email__row { margin-top: 12px; align-items: end; }
+.settings-email .settings-field input { width: 150px; font-size: 18px; letter-spacing: .22em; }
+.settings-email button:disabled { color: var(--muted); border-color: var(--line); cursor: default; }
+
 .settings-avatar {
   display: flex;
   align-items: center;

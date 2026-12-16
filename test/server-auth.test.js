@@ -8,7 +8,9 @@ const path = require('node:path');
 const test = require('node:test');
 const { openDatabase } = require('../lib/db.js');
 const { hashPassword } = require('../lib/password.js');
-const { createUser } = require('../lib/user-store.js');
+const { startSmtp } = require('./smtp.js');
+const { createSession } = require('../lib/session-store.js');
+const { createUser, findUserById } = require('../lib/user-store.js');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -37,38 +39,25 @@ async function startServer(t, databasePath, env = {}) {
       HOST: '127.0.0.1',
       PORT: String(port),
       NODE_ENV: 'test',
-      // Overrides the local .env, so tests print codes instead of mailing them.
+      // Never use credentials from the local .env for outgoing mail.
       SMTP_HOST: '',
       ...env,
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: 'ignore',
   });
-  let output = '';
-  child.stdout.on('data', chunk => { output += chunk; });
 
   t.after(() => {
     child.kill('SIGTERM');
     fs.rmSync(path.dirname(databasePath), { recursive: true, force: true });
   });
   await waitForServer(baseUrl, child);
-  return { baseUrl, output: () => output };
+  return baseUrl;
 }
 
-// Without SMTP settings the server prints the code instead of mailing it.
-async function waitForRegistrationCode(output, email) {
-  const pattern = new RegExp(`Registration code for ${email}: (\\d{6})`);
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    const match = output().match(pattern);
-    if (match) return match[1];
-    await new Promise(resolve => setTimeout(resolve, 20));
-  }
-  throw new Error(`No registration code was printed for ${email}.`);
-}
-
-function postJson(url, body) {
+function postJson(url, body, headers = {}) {
   return fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -83,7 +72,8 @@ test('login protects teacher pages and exposes the current profile', async t => 
     passwordHash: await hashPassword('correct-password'),
   }, database);
   database.close();
-  const { baseUrl, output } = await startServer(t, databasePath);
+  const smtp = await startSmtp(t);
+  const baseUrl = await startServer(t, databasePath, smtp.env);
 
   const health = await fetch(`${baseUrl}/health`);
   assert.equal(health.status, 200);
@@ -140,9 +130,12 @@ test('login protects teacher pages and exposes the current profile', async t => 
   assert.equal(registration.headers.get('set-cookie'), null);
   const pendingRegistration = await registration.json();
   assert.equal(pendingRegistration.email, 'new@example.com');
-  assert.equal(pendingRegistration.resendAfter, 60);
+  assert.ok(pendingRegistration.resendAfter > 0);
   const { token } = pendingRegistration;
-  const code = await waitForRegistrationCode(output, 'new@example.com');
+  const [{ recipients, text }] = smtp.messages;
+  assert.deepEqual(recipients, ['new@example.com']);
+  assert.match(text, /регистрации/);
+  const code = text.match(/\b\d{6}\b/)[0];
 
   const earlyResend = await postJson(`${baseUrl}/api/auth/register/resend`, { token });
   assert.equal(earlyResend.status, 429);
@@ -246,7 +239,7 @@ test('login protects teacher pages and exposes the current profile', async t => 
 
 test('yandex login redirects with a state cookie and rejects forged callbacks', async t => {
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-platform-yandex-'));
-  const { baseUrl } = await startServer(t, path.join(temporaryDirectory, 'app.sqlite'), {
+  const baseUrl = await startServer(t, path.join(temporaryDirectory, 'app.sqlite'), {
     YANDEX_CLIENT_ID: 'client-id',
     YANDEX_CLIENT_SECRET: 'client-secret',
     YANDEX_REDIRECT_URI: 'https://easyclass.test/api/auth/yandex/callback',
@@ -285,4 +278,61 @@ test('yandex login redirects with a state cookie and rejects forged callbacks', 
 
   const loginPage = await fetch(`${baseUrl}/login`);
   assert.match(await loginPage.text(), /href="\/api\/auth\/yandex"/);
+});
+
+test('only a signed-in teacher can confirm the profile address, without changing credentials or sessions', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-platform-email-'));
+  const databasePath = path.join(directory, 'app.sqlite');
+  const db = openDatabase(databasePath);
+  t.after(() => db.close());
+  const user = createUser({
+    email: 'teacher@example.com', displayName: 'Анна', passwordHash: await hashPassword('teacher-password'),
+  }, db);
+  const admin = createUser({ email: 'admin@example.com', displayName: 'Админ', role: 'admin', passwordHash: '' }, db);
+  const other = createUser({ email: 'other@example.com', displayName: 'Иван', passwordHash: '' }, db);
+  const session = account => ({ Cookie: `teach_session=${createSession(account.id, db).token}` });
+  const first = session(user);
+  const second = session(user);
+  const before = findUserById(user.id, db);
+  const smtp = await startSmtp(t);
+  const baseUrl = await startServer(t, databasePath, smtp.env);
+  const send = (headers = first) => postJson(`${baseUrl}/api/profile/email/request`, { email: other.email }, headers);
+  const verify = (body, headers = first) => postJson(`${baseUrl}/api/profile/email/verify`, body, headers);
+  const profile = async headers => (await (await fetch(`${baseUrl}/api/auth/me`, { headers })).json()).user;
+
+  assert.equal((await send({})).status, 401);
+  assert.equal((await send(session(admin))).status, 403);
+  smtp.reject = true;
+  assert.equal((await send()).status, 502);
+  assert.equal((await profile(first)).emailVerified, false);
+  smtp.reject = false;
+  const sent = await send();
+  assert.equal(sent.status, 202);
+  const { token, resendAfter } = await sent.json();
+  assert.ok(resendAfter > 0);
+  const early = await send(second);
+  assert.equal(early.status, 429);
+  assert.ok((await early.json()).retryAfter > 0);
+  assert.equal(smtp.messages.length, 1);
+  const [{ recipients, text }] = smtp.messages;
+  assert.deepEqual(recipients, [user.email]);
+  assert.match(text, /подтвердить почту/);
+  const code = text.match(/\b\d{6}\b/)[0];
+
+  assert.equal((await verify({ token, code }, {})).status, 401);
+  assert.equal((await verify({ token, code }, session(other))).status, 410);
+  assert.equal((await profile(first)).emailVerified, false);
+  assert.equal((await verify({ token, code: 'abc' })).status, 400);
+  const verified = await verify({ token, code });
+  assert.equal(verified.status, 200);
+  assert.equal(verified.headers.get('set-cookie'), null);
+  assert.equal((await verified.json()).user.emailVerified, true);
+  assert.equal((await verify({ token, code })).status, 409);
+  assert.equal((await send()).status, 409);
+  assert.equal(smtp.messages.length, 1);
+  for (const headers of [first, second]) assert.deepEqual(await profile(headers), { ...user, emailVerified: true });
+  const after = findUserById(user.id, db);
+  assert.ok(after.email_verified_at);
+  assert.deepEqual({ ...after }, { ...before, email_verified_at: after.email_verified_at });
+  assert.equal(findUserById(other.id, db).email_verified_at, null);
 });

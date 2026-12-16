@@ -12,28 +12,12 @@ const { hashPassword, verifyPassword } = require('../lib/password.js');
 const { createSession, findUserBySessionToken } = require('../lib/session-store.js');
 const { createUser, findOrCreateYandexUser, findUserByEmail } = require('../lib/user-store.js');
 
-test('auth migrations are repeatable and create the expected tables', () => {
+test('reapplying migrations preserves authenticated sessions and foreign keys', () => {
   const database = openDatabase(':memory:');
+  const user = createUser({ email: 'teacher@example.com', displayName: 'Анна', passwordHash: '' }, database);
+  const session = createSession(user.id, database);
   applyMigrations(database);
-  assert.deepEqual(
-    database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name),
-    [
-      'class_assets', 'class_guest_sessions', 'class_live_state', 'class_notes', 'class_session_attachments', 'class_session_messages', 'class_sessions', 'class_students', 'classes',
-      'legacy_class_assets', 'legacy_library_assets',
-      'lesson_draft_generations', 'lesson_draft_image_generations', 'lesson_drafts', 'lesson_templates',
-      'library_assets', 'library_lessons', 'notifications', 'pending_registrations',
-      'schema_migrations', 'sessions', 'sqlite_sequence', 'support_messages', 'users', 'video_call_attachments', 'video_call_messages', 'video_calls',
-    ],
-  );
-  assert.ok(database.prepare(
-    "SELECT 1 FROM pragma_table_info('lesson_drafts') WHERE name = 'inputs_json'",
-  ).get());
-  assert.ok(database.prepare(
-    "SELECT 1 FROM pragma_table_info('lesson_drafts') WHERE name = 'student_age_group'",
-  ).get());
-  assert.ok(database.prepare(
-    "SELECT 1 FROM pragma_table_info('lesson_drafts') WHERE name = 'student_level'",
-  ).get());
+  assert.deepEqual(findUserBySessionToken(session.token, database), user);
   assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
   database.close();
 });

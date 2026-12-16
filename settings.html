@@ -6,6 +6,29 @@
     <p>Имя и аватарка показываются в шапке кабинета.</p>
   </header>
 
+  <form class="settings-section settings-email" id="settings-email" aria-labelledby="email-title" hidden>
+    <div class="settings-email__row">
+      <div>
+        <h3 id="email-title">Электронная почта</h3>
+        <p id="email-address"></p>
+        <p class="settings-hint" id="email-status" role="status" tabindex="-1"></p>
+      </div>
+      <button class="settings-button" id="email-send" type="button">Подтвердить почту</button>
+    </div>
+    <div id="email-verification" hidden>
+      <p class="settings-hint" id="email-instructions">Введите 6 цифр из последнего письма. Если письма нет, проверьте папку «Спам».</p>
+      <div class="settings-email__row">
+        <label class="settings-field">
+          <span>Код из письма</span>
+          <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
+                 maxlength="6" aria-describedby="email-instructions" required disabled />
+        </label>
+        <button class="settings-button settings-button--primary" type="submit">Подтвердить</button>
+      </div>
+    </div>
+    <p class="settings-error" role="alert" hidden></p>
+  </form>
+
   <form class="settings-form" id="settings-form" inert>
     <label class="settings-field">
       <span>Имя</span>
