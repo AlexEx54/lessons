@@ -80,7 +80,7 @@
       ended: role === 'teacher' ? '' : 'Учитель завершил звонок.',
       elsewhere: 'Звонок продолжается в другой вкладке. Чтобы вернуть его сюда, войдите снова.',
       occupied: 'В звонке уже другой ученик класса. Войти можно, когда он выйдет.',
-      removed: 'Учитель убрал вас из звонка.',
+      removed: role === 'teacher' ? '' : 'Учитель убрал вас из звонка.',
       lost: 'Связь со звонком прервалась. Войдите снова.',
     };
 
@@ -173,7 +173,7 @@
         }),
         onRemote: live(render),
         onMessage: () => {},
-        onEnded: live(reason => { void finish(ENDED[reason] ?? ''); }),
+        onEnded: live((reason, message) => { void finish(ENDED[reason] ?? message); }),
       });
       return current;
     }

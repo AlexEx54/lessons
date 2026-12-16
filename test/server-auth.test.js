@@ -466,7 +466,7 @@ test('successful reset alone ends the teacher sessions, lesson, notes and call s
     assert.equal(result.headers.get('set-cookie'), null);
     assert.equal(result.headers.get('cache-control'), 'no-store');
   }
-  await closed;
+  for (const [code, reason] of await closed) assert.deepEqual([code, String(reason)], [4004, 'Пароль изменён. Войдите заново.']);
   const [notice] = await notification;
   assert.deepEqual(notice.recipients, [teacher.email]);
   assert.match(notice.text, /support@easyclass-edu\.ru/);

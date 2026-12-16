@@ -140,10 +140,10 @@
       if (message.type === 'chat-message') window.RoomChat?.receive(message.message);
       else if (message.type === 'connected') window.RoomChat?.sync();
     },
-    onEnded: reason => (reason === 'elsewhere'
+    onEnded: (reason, message) => (reason === 'elsewhere'
       ? finishCall('Звонок продолжается в другой вкладке или на другом устройстве. '
         + 'Чтобы вернуть его сюда, нажмите «Подключиться снова».', 'Звонок открыт в другом месте')
-      : finishCall(callEndedText)),
+      : finishCall(message || callEndedText)),
   });
 
   elements.brand.href = exitPath;

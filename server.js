@@ -696,14 +696,9 @@ async function deliverResetCode(email, requestToken) {
 }
 
 async function disconnectTeacher(userId) {
-  for (const signaling of [classLiveSignaling, notesSignaling, videoCallSignaling]) {
-    for (const socket of signaling.webSocketServer.clients) {
-      if (socket.access.role === 'teacher' && socket.access.identity === userId) {
-        socket.close(signaling === videoCallSignaling ? 4000 : 4004, 'Пароль изменён. Войдите заново.');
-      }
-    }
-  }
-  await groupCall.disconnectTeacher(userId, listClassSessions(userId, database));
+  const reason = 'Пароль изменён. Войдите заново.';
+  for (const signaling of [classLiveSignaling, notesSignaling, videoCallSignaling]) signaling.closeTeacher(userId, reason);
+  await groupCall.disconnectTeacher(userId);
 }
 
 function getLessonIdFromPath(pathname, prefix, suffix = '') {

@@ -39,8 +39,9 @@
   //   onStatus(status, details)  see setStatus()
   //   onRemote()             the peer's presence, name or media changed, see remote()
   //   onMessage(message)     every room message, before the connection handles it (the chat uses it)
-  //   onEnded(reason)        'ended' by the teacher, 'elsewhere' when another tab took the call over,
-  //                          or 'occupied' when another student of the class is already in it
+  //   onEnded(reason, message)  'ended' by the teacher, 'elsewhere' when another tab took the call over,
+  //                          'occupied' when another student of the class is already in it,
+  //                          or 'revoked' with the server's message when the access is gone
   function create({ role, socketUrl, iceEndpoint, media, localDetails, remoteVideo,
     onStatus, onRemote, onMessage, onEnded }) {
     const polite = role === 'guest';
@@ -608,6 +609,11 @@
         }
         if (event.code === 4003) {
           onEnded('occupied');
+          return;
+        }
+        // The access is gone (the password changed); a reconnect would be refused.
+        if (event.code === 4004) {
+          onEnded('revoked', event.reason);
           return;
         }
         scheduleReconnect();
