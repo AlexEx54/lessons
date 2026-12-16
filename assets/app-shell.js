@@ -391,10 +391,6 @@
     link.addEventListener('click', () => closeNavigation({ restoreFocus: false }));
   });
 
-  document.querySelectorAll('[data-toast]').forEach(button => {
-    button.addEventListener('click', () => showToast(button.dataset.toast));
-  });
-
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && isNewLessonSelectOpen()) {
       event.preventDefault();

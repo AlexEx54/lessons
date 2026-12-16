@@ -416,8 +416,12 @@
     });
   });
 
-  document.querySelectorAll('.landing-nav a, .landing-actions a').forEach(link => {
+  document.querySelectorAll('.landing-nav a').forEach(link => {
     link.addEventListener('click', () => setMenu(false));
+  });
+
+  loginForm?.querySelector('.password-help').addEventListener('toggle', event => {
+    if (event.target.open) event.target.scrollIntoView({ block: 'nearest' });
   });
 
   // Delegated, because showcase cards are rendered later. A link keeps its href as the destination after sign-in.

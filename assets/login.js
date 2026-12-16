@@ -27,6 +27,10 @@
   errorBox.textContent = YANDEX_ERRORS[params.get('error')] || '';
   yandexLink.href = `/api/auth/yandex?next=${encodeURIComponent(safeNextPath())}`;
 
+  form.querySelector('.password-help').addEventListener('toggle', event => {
+    if (event.target.open) event.target.scrollIntoView({ block: 'nearest' });
+  });
+
   // A lost or stalled response becomes a readable error instead of a form that waits forever.
   async function requestLogin() {
     const controller = new AbortController();

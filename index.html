@@ -8,6 +8,7 @@
   <title>EasyClass — уроки идут как по маслу</title>
   <link rel="stylesheet" href="/assets/landing.css" />
   <link rel="stylesheet" href="/assets/yandex-auth.css" />
+  <link rel="stylesheet" href="/assets/password-help.css" />
 </head>
 <body>
   <main class="landing">
@@ -18,19 +19,21 @@
           <span>EasyClass</span>
         </a>
 
-        <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="landing-nav" aria-label="Открыть меню">
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="landing-menu" aria-label="Открыть меню">
           <span></span><span></span><span></span>
         </button>
 
-        <nav class="landing-nav" id="landing-nav" aria-label="Основная навигация">
-          <button type="button" data-soon="О платформе">О платформе</button>
-          <a href="/library.html" data-auth-open="register">Витрина уроков</a>
-          <a href="#pricing">Тарифы</a>
-        </nav>
+        <div class="landing-menu" id="landing-menu">
+          <nav class="landing-nav" id="landing-nav" aria-label="Основная навигация">
+            <a href="#platform-inside">О платформе</a>
+            <a href="#lesson-showcase">Витрина уроков</a>
+            <a href="#pricing">Тарифы</a>
+          </nav>
 
-        <div class="landing-actions">
-          <button class="login-link" type="button" data-auth-open="login">Войти</button>
-          <button class="header-cta" type="button" data-auth-open="register">Начать бесплатно</button>
+          <div class="landing-actions">
+            <button class="login-link" type="button" data-auth-open="login">Войти</button>
+            <button class="header-cta" type="button" data-auth-open="register">Начать бесплатно</button>
+          </div>
         </div>
       </header>
 
@@ -96,7 +99,7 @@
       </div>
     </section>
 
-    <section class="platform-inside" aria-labelledby="platform-inside-title">
+    <section class="platform-inside" id="platform-inside" aria-labelledby="platform-inside-title">
       <div class="platform-inside__inner">
         <img class="platform-inside__dots" src="/assets/images/landing/platform/dot-pattern.webp" alt="" width="420" height="202" aria-hidden="true" loading="lazy" />
 
@@ -207,7 +210,7 @@
       </div>
     </section>
 
-    <section class="lesson-showcase" aria-labelledby="lesson-showcase-title">
+    <section class="lesson-showcase" id="lesson-showcase" aria-labelledby="lesson-showcase-title">
       <div class="lesson-showcase__glow" aria-hidden="true"></div>
       <div class="lesson-showcase__inner">
         <p class="lesson-showcase__eyebrow">
@@ -423,7 +426,7 @@
               </svg>
               Создать первый урок бесплатно
             </button>
-            <a class="final-cta__secondary" href="/library.html" data-auth-open="register">
+            <a class="final-cta__secondary" href="#lesson-showcase">
               Посмотреть витрину уроков
               <span aria-hidden="true">→</span>
             </a>
@@ -454,8 +457,8 @@
 
       <div class="landing-footer__column">
         <h2>Платформа</h2>
-        <button type="button" data-soon="О платформе">О платформе</button>
-        <a href="/library.html" data-auth-open="register">Витрина уроков</a>
+        <a href="#platform-inside">О платформе</a>
+        <a href="#lesson-showcase">Витрина уроков</a>
         <a href="#pricing">Тарифы</a>
         <a href="/terms">Пользовательское соглашение</a>
         <a href="/privacy">Политика конфиденциальности</a>
@@ -516,7 +519,14 @@
             </span>
           </label>
 
-          <button class="auth-form__forgot" type="button" data-soon="Восстановление пароля">Забыли пароль?</button>
+          <details class="password-help">
+            <summary>Забыли пароль?</summary>
+            <div class="password-help__content">
+              <p>Чтобы восстановить доступ, напишите в поддержку на <a href="mailto:support@easyclass-edu.ru">support@easyclass-edu.ru</a> с почты, указанной при регистрации.</p>
+              <p>Нет доступа к почте? <a href="https://t.me/+albE0gXCUfY1YmJi" target="_blank" rel="noopener">Напишите в Telegram</a>.</p>
+              <p>Не отправляйте пароль и коды подтверждения.</p>
+            </div>
+          </details>
           <p class="auth-form__error" role="alert" aria-live="polite"></p>
           <button class="auth-form__submit" type="submit">Войти</button>
         </form>

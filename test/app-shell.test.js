@@ -163,6 +163,9 @@ test('library renders inside the shared shell with one active navigation item', 
   assert.match(html, /href="\/assets\/library\.css"/);
   assert.match(html, /src="\/assets\/library\.js"/);
   assert.match(html, /class="content content--library"/);
+  assert.match(html, /id="lesson-grid"/);
+  assert.match(html, /id="program"/);
+  assert.doesNotMatch(html, /quick-panel|Быстрый выбор|Урок пока недоступен|Подсказки скоро появятся/);
   assert.deepEqual(activeNavigationItems(html), ['/library.html']);
 });
 

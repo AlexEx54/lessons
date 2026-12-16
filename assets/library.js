@@ -6,12 +6,6 @@
   let filtered = [];
   let shown = 0;
 
-  const quickLessonsMock = [
-    { title: 'Тест на определение уровня', text: 'Идеальный старт для нового ученика', image: '/assets/images/recommendation-placement.png' },
-    { title: 'General English — первый урок', text: 'Starter · A1 · A2 · B1', image: '/assets/images/recommendation-general-english.png' },
-    { title: 'Travel & Transport', text: 'Готовый урок на любимую тему', image: '/assets/images/recommendation-travel.png', popular: true },
-  ];
-
   const skillIcons = {
     Vocabulary: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z" stroke="currentColor" stroke-width="1.7"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5V5.5Z" stroke="currentColor" stroke-width="1.7"/></svg>',
     Speaking: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7.5h8a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H9l-3.5 3v-3H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M18 9.5c.9.6 1.5 1.6 1.5 2.7s-.6 2.1-1.5 2.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
@@ -250,7 +244,7 @@
     showMore.hidden = shown >= filtered.length;
   }
 
-  // The grid is auto-fit, so the column count depends on the viewport width.
+  // Count all available columns, even when a search returns fewer cards.
   function columnCount() {
     return getComputedStyle(grid).gridTemplateColumns.split(' ').length;
   }
@@ -402,7 +396,7 @@
   function markControls() {
     document.querySelectorAll('#library-views [data-view]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.view === state.view));
-      button.classList.toggle('view-switch__hint', !viewChosen && button.dataset.view === 'program');
+      button.classList.toggle('view-switch__hint', !viewChosen && state.view === 'all' && button.dataset.view === 'program');
     });
     const level = state.view === 'program' ? state.tab : state.level;
     levelChips.forEach(chip => chip.classList.toggle('chip--active', chip.dataset.value === level));
@@ -453,6 +447,7 @@
     state.view = button.dataset.view;
     viewChosen = true;
     saveView();
+    if (chosenClass) writeClassToUrl(chosenClass.item.id);
     render();
   });
 
@@ -483,23 +478,6 @@
   });
   showMore.addEventListener('click', appendPage);
 
-  const quickList = document.getElementById('quick-list');
-  quickLessonsMock.forEach(item => {
-    const card = document.createElement('article');
-    card.className = item.popular ? 'quick-card quick-card--popular' : 'quick-card';
-    card.innerHTML = `
-      ${item.popular ? '<span class="quick-popular">Популярное</span>' : ''}
-      <div class="quick-card__media"><img src="${item.image}" alt="" loading="lazy" decoding="async" /></div>
-      <div class="quick-card__body">
-        <h3>${item.title}</h3>
-        <p>${item.text}</p>
-        <button type="button">Выбрать <span aria-hidden="true">›</span></button>
-      </div>`;
-    card.querySelector('button').disabled = true;
-    card.querySelector('button').textContent = 'Скоро';
-    quickList.append(card);
-  });
-
   async function fetchJson(url) {
     const response = await fetch(url, { cache: 'no-store' });
     const payload = await response.json();
@@ -520,20 +498,22 @@
     classPicker.hidden = classes.length === 0;
   }
 
-  // The class lives in ?class=, so the «Классы» page can link to its program and a reload keeps it.
+  // ?class= links to the program. Keep an explicit list choice on reload as well.
   function writeClassToUrl(id) {
     const url = new URL(window.location.href);
     if (id) url.searchParams.set('class', id);
     else url.searchParams.delete('class');
+    if (id && state.view === 'all') url.searchParams.set('view', 'all');
+    else url.searchParams.delete('view');
     window.history.replaceState(null, '', url);
   }
 
-  // reveal: the teacher picked the class, so the program opens on its level and shows the next point.
-  async function chooseClass(id, { reveal = false } = {}) {
+  // A class link opens its program without overwriting the teacher's saved library view.
+  // Picking a class inside the library keeps the current view.
+  async function chooseClass(id, { reveal = false, linkedView = null } = {}) {
     const request = ++classRequest;
     const item = classes.find(entry => entry.id === id) ?? null;
     classSelect.value = item?.id ?? '';
-    writeClassToUrl(item?.id);
     let history = null;
     if (item) {
       try {
@@ -545,9 +525,17 @@
     }
     if (request !== classRequest) return;
     chosenClass = item && { item, history };
-    if (reveal && item?.level && item.age) state.tab = item.level;
+    if (reveal && item?.level && item.age) {
+      state.tab = item.level;
+      if (linkedView) state.view = linkedView;
+    }
+    writeClassToUrl(item?.id);
     render();
-    if (reveal) programList.querySelector('.program-row--next')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (reveal && state.view === 'program' && ranking?.nextPoint) {
+      // Measure after the loading message above the program has disappeared.
+      const next = programList.querySelector('.program-row--next');
+      if (next) requestAnimationFrame(() => next.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    }
   }
 
   // A new session may add a class or plan a lesson for the chosen one.
@@ -573,8 +561,9 @@
       grammarPoints = new Map(program.grammar.map(point => [point.key, point]));
       // The program view opens on the first level that has lessons.
       state.tab ??= levelChips.map(chip => chip.dataset.value).find(level => libraryLessons.some(lesson => programLevel(lesson) === level)) ?? levelChips[0].dataset.value;
-      const classId = new URLSearchParams(window.location.search).get('class');
-      if (classId) await chooseClass(classId, { reveal: true });
+      const params = new URLSearchParams(window.location.search);
+      const classId = params.get('class');
+      if (classId) await chooseClass(classId, { reveal: true, linkedView: params.get('view') === 'all' ? 'all' : 'program' });
       else render();
     } catch (_error) {
       document.getElementById('library-error').hidden = false;

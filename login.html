@@ -7,6 +7,7 @@
   <title>Вход — EasyClass</title>
   <link rel="stylesheet" href="/assets/login.css" />
   <link rel="stylesheet" href="/assets/yandex-auth.css" />
+  <link rel="stylesheet" href="/assets/password-help.css" />
   <script src="/assets/login.js" defer></script>
 </head>
 <body>
@@ -39,6 +40,14 @@
           Пароль
           <input id="password" name="password" type="password" autocomplete="current-password" minlength="10" required />
         </label>
+        <details class="password-help">
+          <summary>Забыли пароль?</summary>
+          <div class="password-help__content">
+            <p>Чтобы восстановить доступ, напишите в поддержку на <a href="mailto:support@easyclass-edu.ru">support@easyclass-edu.ru</a> с почты, указанной при регистрации.</p>
+            <p>Нет доступа к почте? <a href="https://t.me/+albE0gXCUfY1YmJi" target="_blank" rel="noopener">Напишите в Telegram</a>.</p>
+            <p>Не отправляйте пароль и коды подтверждения.</p>
+          </div>
+        </details>
         <p class="login-error" id="login-error" role="alert" aria-live="polite"></p>
         <button id="login-button" type="submit">Войти</button>
       </form>
