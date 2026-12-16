@@ -662,7 +662,7 @@ function rejectEarlyResend(res, retryAfter) {
 }
 
 async function sendCodeLimited(req, res, email, code, purpose) {
-  const retryAfter = codeMailLimiter.consume(`${purpose}:${clientIp(req)}`);
+  const retryAfter = codeMailLimiter.retryAfter(`${purpose}:${clientIp(req)}`);
   if (rejectRateLimit(res, retryAfter, 'Слишком много писем за последний час. Попробуйте позже.')) return false;
   try {
     await sendEmailCode(email, code, purpose);
@@ -1374,32 +1374,43 @@ async function handleRequest(req, res) {
   if (req.method === 'POST' && pathname === '/api/auth/password-reset/request') {
     const body = await readJsonBody(req).catch(() => null);
     const email = typeof body?.email === 'string' ? normalizeEmail(body.email) : '';
-    if (!validEmail(email)) return json(res, 400, { error: 'Укажите корректный email.' });
-    if (rejectRateLimit(res, codeMailLimiter.consume(`reset:${clientIp(req)}`))) return;
+    if (!validEmail(email)) {
+      json(res, 400, { error: 'Укажите корректный email.' });
+      return;
+    }
+    if (rejectRateLimit(res, codeMailLimiter.retryAfter(`reset:${clientIp(req)}`))) return;
 
     // Finish the same response for every address before looking up the account.
     const requestToken = createToken();
     res.once('finish', () => {
       deliverResetCode(email, requestToken).catch(error => console.error('Cannot start password reset:', error.code));
     });
-    return json(res, 202, { requestToken, resendAfter: RESEND_SECONDS });
+    json(res, 202, { requestToken, resendAfter: RESEND_SECONDS });
+    return;
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/password-reset/verify') {
-    if (rejectRateLimit(res, resetVerifyLimiter.consume(clientIp(req)))) return;
+    if (rejectRateLimit(res, resetVerifyLimiter.retryAfter(clientIp(req)))) return;
     const body = await readJsonBody(req).catch(() => null);
     const code = readEmailCode(body, res);
     if (!code) return;
     const resetToken = verifyResetCode(body.requestToken, code, database);
-    if (!resetToken) return json(res, 400, { error: 'Код неверный или устарел. Проверьте последнее письмо или запросите новый код.' });
-    return json(res, 200, { resetToken });
+    if (!resetToken) {
+      json(res, 400, { error: 'Код неверный или устарел. Проверьте последнее письмо или запросите новый код.' });
+      return;
+    }
+    json(res, 200, { resetToken });
+    return;
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/password-reset/complete') {
     const body = await readJsonBody(req).catch(() => null);
     if (!validNewPassword(body?.newPassword, res)) return;
     const user = await completePasswordReset(body.resetToken, body.newPassword, database);
-    if (!user) return json(res, 410, { error: 'Начните восстановление пароля заново.' });
+    if (!user) {
+      json(res, 410, { error: 'Начните восстановление пароля заново.' });
+      return;
+    }
     disconnectTeacher(user.id).catch(error => console.error('Cannot disconnect teacher:', error.status || error.code));
     sendPasswordChanged(user.email).catch(error => console.error('Cannot send password change notification:', error.code));
     res.writeHead(204, { 'Cache-Control': 'no-store' });
@@ -1709,10 +1720,8 @@ async function handleRequest(req, res) {
   if (req.method === 'POST' && pathname === '/api/support/messages') {
     const user = requireTeacherAuth(req, res);
     if (!user) return;
-    if (supportMessageLimiter.consume(user.id)) {
-      json(res, 429, { error: 'Слишком много сообщений. Попробуйте через несколько минут.' });
-      return;
-    }
+    const retryAfter = supportMessageLimiter.retryAfter(user.id);
+    if (rejectRateLimit(res, retryAfter, 'Слишком много сообщений. Попробуйте через несколько минут.')) return;
     await saveSupportMessage(req, res, input => postTeacherMessage(user, input, database));
     return;
   }

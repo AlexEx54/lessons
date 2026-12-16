@@ -136,14 +136,14 @@ test('confirming fails cleanly when the email was registered meanwhile', async (
 test('the rate limiter blocks a key after its limit until the window ends', t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const limiter = createRateLimiter({ limit: 2, windowMs: 60_000 });
-  assert.equal(limiter.consume('a'), 0);
-  assert.equal(limiter.consume('a'), 0);
-  assert.equal(limiter.consume('a'), 60);
-  assert.equal(limiter.consume('b'), 0);
+  assert.equal(limiter.retryAfter('a'), 0);
+  assert.equal(limiter.retryAfter('a'), 0);
+  assert.equal(limiter.retryAfter('a'), 60);
+  assert.equal(limiter.retryAfter('b'), 0);
   t.mock.timers.tick(59_500);
-  assert.equal(limiter.consume('a'), 1);
+  assert.equal(limiter.retryAfter('a'), 1);
   t.mock.timers.tick(500);
-  assert.equal(limiter.consume('a'), 0);
+  assert.equal(limiter.retryAfter('a'), 0);
 });
 
 test('client IP comes from X-Forwarded-For only on connections from the local proxy', () => {
