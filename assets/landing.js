@@ -14,7 +14,9 @@
   const verifyForm = authModal?.querySelector('[data-auth-form="verify"]');
   const loginForm = authModal?.querySelector('[data-auth-form="login"]');
   const resendButton = verifyForm?.querySelector('[data-register-resend]');
-  const { postJson, setAuthError, validEmail, checkNewPassword, setupPasswordReset, normalizeCode } = window.AuthForms;
+  // Sending a code email can keep the server busy for up to ~40 s, so these requests wait a little longer.
+  const MAIL_TIMEOUT_MS = 45_000;
+  const { postJson, setAuthError, setAuthNotice, validEmail, checkNewPassword, setupPasswordReset, normalizeCode } = window.AuthForms;
   const closeReset = setupPasswordReset(loginForm);
   let authNextPath = '/app';
   let toastTimer = null;
@@ -183,12 +185,9 @@
     registrationToken = '';
     setRegisterStep('details');
     setAuthTab('login');
-    setAuthError(loginForm);
     loginForm.elements['login-email'].value = email;
     loginForm.elements['login-password'].value = '';
-    const notice = loginForm.querySelector('.auth-form__error');
-    notice.textContent = 'Аккаунт с этим email уже есть — войдите по паролю или через Яндекс ID.';
-    notice.classList.add('auth-form__error--notice');
+    setAuthNotice(loginForm, 'Аккаунт с этим email уже есть — войдите по паролю или через Яндекс ID.');
     loginForm.elements['login-password'].focus();
   }
 
@@ -196,7 +195,7 @@
     setAuthError(verifyForm);
     resendButton.disabled = true;
     try {
-      const { response, payload } = await postJson('/api/auth/register/resend', { token: registrationToken });
+      const { response, payload } = await postJson('/api/auth/register/resend', { token: registrationToken }, { timeoutMs: MAIL_TIMEOUT_MS });
       if (response.status === 410) {
         showDetailsStep(payload.error);
         return;
@@ -259,6 +258,7 @@
     return {
       endpoint: '/api/auth/register',
       body: { displayName, email, password: passwordInput.value, termsAccepted: true },
+      timeoutMs: MAIL_TIMEOUT_MS,
       pendingLabel: 'Отправляем код…',
       onConflict: () => showExistingAccount(email),
       onSuccess: showCodeStep,
@@ -295,14 +295,12 @@
     const submitButton = form.querySelector('.auth-form__submit');
     const idleLabel = submitButton.textContent;
     form.dataset.submitting = 'true';
-    const forgot = form.querySelector('[data-forgot-password]');
-    if (forgot) forgot.disabled = true;
     submitButton.disabled = true;
     submitButton.textContent = request.pendingLabel;
     let completed = false;
 
     try {
-      const { response, payload } = await postJson(request.endpoint, request.body);
+      const { response, payload } = await postJson(request.endpoint, request.body, { timeoutMs: request.timeoutMs });
       // 410 means the pending registration expired or was replaced: the code step cannot finish it.
       if (response.status === 410) {
         showDetailsStep(payload.error);
@@ -328,7 +326,6 @@
     } finally {
       if (!completed) {
         delete form.dataset.submitting;
-        if (forgot) forgot.disabled = false;
         submitButton.disabled = false;
         submitButton.textContent = idleLabel;
       }

@@ -1,9 +1,8 @@
 (() => {
   'use strict';
 
-  async function postJson(endpoint, body, controller = new AbortController()) {
-    // Registration waits for SMTP. The other actions only wait for the HTTP handler.
-    const timeout = window.setTimeout(() => controller.abort(), endpoint.startsWith('/api/auth/register') ? 45_000 : 20_000);
+  async function postJson(endpoint, body, { timeoutMs = 20_000, controller = new AbortController() } = {}) {
+    const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -32,6 +31,11 @@
       input.focus();
       if (input.autocomplete === 'one-time-code') input.select();
     }
+  }
+
+  function setAuthNotice(form, message) {
+    setAuthError(form, message);
+    form.querySelector('.auth-form__error').classList.add('auth-form__error--notice');
   }
 
   function validEmail(email) {
@@ -108,9 +112,24 @@
     const { email, code, newPassword, confirmation, reveal, resend, changeEmail, back } = form.elements;
     const submit = form.querySelector('[type="submit"]');
     const steps = {
-      request: { input: email, label: 'Получить код' },
-      verify: { input: code, label: 'Продолжить' },
-      complete: { input: newPassword, label: 'Сохранить пароль' },
+      request: {
+        input: email,
+        label: 'Получить код',
+        check: () => validEmail(email.value) ? null : { error: 'Укажите корректный email.', input: email },
+        body: () => ({ email: email.value }),
+      },
+      verify: {
+        input: code,
+        label: 'Продолжить',
+        check: () => code.value.length === 6 ? null : { error: 'Введите 6-значный код из письма.', input: code },
+        body: () => ({ requestToken: token, code: code.value }),
+      },
+      complete: {
+        input: newPassword,
+        label: 'Сохранить пароль',
+        check: () => checkNewPassword(newPassword, confirmation),
+        body: () => ({ resetToken: token, newPassword: newPassword.value }),
+      },
     };
     let step;
     let token;
@@ -174,24 +193,18 @@
 
     async function send(action, button) {
       if (pending || button.disabled) return;
+      const problem = steps[action].check();
+      if (problem) {
+        setAuthError(form, problem.error, problem.input);
+        return;
+      }
       setAuthError(form);
-      if (action === 'request' && !validEmail(email.value)) {
-        return setAuthError(form, 'Укажите корректный email.', email);
-      }
-      if (action === 'verify' && code.value.length !== 6) return setAuthError(form, 'Введите 6-значный код из письма.', code);
-      if (action === 'complete') {
-        const problem = checkNewPassword(newPassword, confirmation);
-        if (problem) return setAuthError(form, problem.error, problem.input);
-      }
 
-      const body = action === 'request' ? { email: email.value }
-        : action === 'verify' ? { requestToken: token, code: code.value }
-        : { resetToken: token, newPassword: newPassword.value };
       const controller = new AbortController();
       setPending(controller, button);
       let result;
       try {
-        result = await postJson(`/api/auth/password-reset/${action}`, body, controller);
+        result = await postJson(`/api/auth/password-reset/${action}`, steps[action].body(), { controller });
       } catch (error) {
         if (pending === controller) setAuthError(form, error.message + (action === 'complete' ? ' Попробуйте также войти с новым паролем.' : ''));
       }
@@ -211,7 +224,7 @@
       } else if (!response.ok) {
         const input = response.status === 400 ? steps[action].input : null;
         setAuthError(form, payload.error || 'Не удалось выполнить запрос.', input);
-      } else if (action === 'request' && response.status === 202 && payload.requestToken) {
+      } else if (action === 'request') {
         form.querySelector('strong').textContent = email.value;
         if (step === 'request') showStep('verify', payload.requestToken);
         else {
@@ -220,16 +233,12 @@
           code.focus();
         }
         resendTimer = window.startResendCountdown(resend, payload.resendAfter);
-      } else if (action === 'verify' && payload.resetToken) {
+      } else if (action === 'verify') {
         showStep('complete', payload.resetToken);
-      } else if (action === 'complete' && response.status === 204) {
-        close();
-        const notice = login.querySelector('.auth-form__error');
-        notice.classList.add('auth-form__error--notice');
-        notice.textContent = 'Пароль изменён. Войдите с новым паролем.';
-        loginPassword.focus();
       } else {
-        setAuthError(form, 'Не удалось получить ответ сервера. Попробуйте ещё раз.');
+        close();
+        setAuthNotice(login, 'Пароль изменён. Войдите с новым паролем.');
+        loginPassword.focus();
       }
     }
 
@@ -247,5 +256,5 @@
     toggle.addEventListener('click', () => showPassword(input, input.type === 'password'));
   }
 
-  window.AuthForms = { postJson, setAuthError, validEmail, checkNewPassword, normalizeCode, setupPasswordReset };
+  window.AuthForms = { postJson, setAuthError, setAuthNotice, validEmail, checkNewPassword, normalizeCode, setupPasswordReset };
 })();

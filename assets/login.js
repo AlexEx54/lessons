@@ -5,11 +5,9 @@
   const emailInput = document.getElementById('email');
   const passwordInput = document.getElementById('password');
   const submitButton = document.getElementById('login-button');
-  const errorBox = document.getElementById('login-error');
   const yandexLink = document.getElementById('yandex-login');
   const params = new URLSearchParams(window.location.search);
   const next = safeNextPath(params.get('next'));
-  const forgot = form.querySelector('[data-forgot-password]');
   window.AuthForms.setupPasswordReset(form);
 
   const YANDEX_ERRORS = {
@@ -20,14 +18,13 @@
     account_blocked: 'Аккаунт заблокирован.',
   };
 
-  errorBox.textContent = YANDEX_ERRORS[params.get('error')] || '';
+  window.AuthForms.setAuthError(form, YANDEX_ERRORS[params.get('error')]);
   yandexLink.href = `/api/auth/yandex?next=${encodeURIComponent(next)}`;
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (submitButton.disabled) return;
     window.AuthForms.setAuthError(form);
-    forgot.disabled = true;
     submitButton.disabled = true;
 
     try {
@@ -37,9 +34,8 @@
       if (!response.ok) throw new Error(payload.error || 'Не удалось войти.');
       window.location.assign(next);
     } catch (error) {
-      errorBox.textContent = error.message || 'Не удалось войти.';
+      window.AuthForms.setAuthError(form, error.message || 'Не удалось войти.');
       passwordInput.select();
-      forgot.disabled = false;
       submitButton.disabled = false;
     }
   });
