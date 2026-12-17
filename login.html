@@ -35,18 +35,27 @@
           <p class="yandex-auth__divider">или</p>
         </div>
 
-        <form id="login-form">
-          <label>
-            Email
-            <input id="email" name="email" type="email" autocomplete="username" required autofocus />
+        <form class="auth-form" id="login-form">
+          <label class="auth-form__field">
+            <span>Email</span>
+            <span class="auth-form__control">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h17v12h-17zM4 7l8 6 8-6" /></svg>
+              <input id="email" name="email" type="email" placeholder="Введите ваш email" autocomplete="username" maxlength="254" required autofocus />
+            </span>
           </label>
-          <label>
-            Пароль
-            <input id="password" name="password" type="password" autocomplete="current-password" minlength="10" required />
+          <label class="auth-form__field">
+            <span>Пароль</span>
+            <span class="auth-form__control">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10h11v10h-11zM8.5 10V7.5a3.5 3.5 0 017 0V10" /></svg>
+              <input id="password" name="password" type="password" placeholder="Введите ваш пароль" autocomplete="current-password" minlength="10" required />
+              <button class="auth-form__password-toggle" type="button" aria-label="Показать пароль" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z" /><circle cx="12" cy="12" r="2.5" /></svg>
+              </button>
+            </span>
           </label>
           <button class="auth-form__link" type="button" data-forgot-password>Забыли пароль?</button>
           <p id="login-error" class="auth-form__error" role="alert" aria-live="polite"></p>
-          <button id="login-button" type="submit">Войти</button>
+          <button class="auth-form__submit" id="login-button" type="submit">Войти</button>
         </form>
       </div>
     </section>

@@ -62,36 +62,8 @@ h1 {
   letter-spacing: -0.035em;
 }
 .login-card__intro { margin: 12px 0 30px; color: #716889; line-height: 1.5; }
-#login-form { display: grid; gap: 18px; }
-#login-form label { display: grid; gap: 8px; font-size: 14px; font-weight: 750; }
-
-#login-form input {
-  min-width: 0;
-  width: 100%;
-  min-height: 50px;
-  padding: 0 15px;
-  border: 1px solid #d9d2e9;
-  border-radius: 13px;
-  outline: none;
-  color: #352b54;
-  background: #fff;
-  font: inherit;
-}
-
-#login-form input:focus { border-color: #7955dc; box-shadow: 0 0 0 4px rgba(121, 85, 220, 0.12); }
-
 button { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 
-#login-button {
-  min-height: 52px;
-  border-radius: 14px;
-  background: #7650dc;
-  color: white;
-  font-weight: 800;
-}
-
-#login-button:hover { background: #6842ce; }
-#login-button:disabled { cursor: wait; opacity: 0.65; }
 @media (max-width: 520px) {
   .login-brand { left: 20px; }
   .login-card { padding: 30px 24px; border-radius: 22px; }

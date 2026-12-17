@@ -389,16 +389,6 @@
   resendButton?.addEventListener('click', resendRegistrationCode);
   verifyForm?.querySelector('[data-register-back]').addEventListener('click', () => showDetailsStep());
 
-  authModal?.querySelectorAll('.auth-form__password-toggle').forEach(button => {
-    button.addEventListener('click', () => {
-      const input = button.closest('.auth-form__control').querySelector('input');
-      const reveal = input.type === 'password';
-      input.type = reveal ? 'text' : 'password';
-      button.setAttribute('aria-pressed', String(reveal));
-      button.setAttribute('aria-label', reveal ? 'Скрыть пароль' : 'Показать пароль');
-    });
-  });
-
   // Escape and the Android back button cancel the dialog; the browser itself returns focus to where it was opened from.
   authModal?.addEventListener('close', () => {
     closeReset();

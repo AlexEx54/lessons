@@ -47,6 +47,13 @@
     }
   }
 
+  function showPassword(input, shown) {
+    const toggle = input.closest('.auth-form__control').querySelector('.auth-form__password-toggle');
+    input.type = shown ? 'text' : 'password';
+    toggle.setAttribute('aria-pressed', String(shown));
+    toggle.setAttribute('aria-label', shown ? 'Скрыть пароль' : 'Показать пароль');
+  }
+
   // Accept a pasted code with spaces or dashes, including an initial zero.
   function normalizeCode(event) {
     event.target.value = event.target.value.replace(/\D/g, '').slice(0, 6);
@@ -146,7 +153,7 @@
 
     login.querySelector('[data-forgot-password]').addEventListener('click', () => {
       loginPassword.value = '';
-      if (loginPassword.type === 'text') login.querySelector('.auth-form__password-toggle').click();
+      showPassword(loginPassword, false);
       setAuthError(login);
       email.value = loginEmail.value;
       showStep('request');
@@ -232,6 +239,12 @@
     });
     resend.addEventListener('click', () => send('request', resend));
     return close;
+  }
+
+  // The pages load this script deferred, so their forms are already parsed.
+  for (const toggle of document.querySelectorAll('.auth-form__password-toggle')) {
+    const input = toggle.closest('.auth-form__control').querySelector('input');
+    toggle.addEventListener('click', () => showPassword(input, input.type === 'password'));
   }
 
   window.AuthForms = { postJson, setAuthError, validEmail, checkNewPassword, normalizeCode, setupPasswordReset };

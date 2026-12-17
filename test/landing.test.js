@@ -45,6 +45,7 @@ function signInPage(t, html) {
   const password = view.querySelector('input[type=password]');
   email.value = 'teacher@example.test';
   password.value = 'old password';
+  view.querySelector('.auth-form__password-toggle').click();
   const open = () => view.querySelector('[data-forgot-password]').click();
   open();
   const form = document.activeElement.form;
@@ -65,6 +66,8 @@ for (const [page, html] of [['landing', landing], ['login', login]]) {
     assert.equal(requests.length, 0);
     assert.equal(fields.email.value, email.value);
     assert.equal(password.value, '');
+    assert.equal(password.type, 'password');
+    assert.equal(view.querySelector('[aria-pressed]').getAttribute('aria-pressed'), 'false');
     const contacts = JSDOM.fragment(landing).querySelectorAll('footer a[href^="mailto:"], footer a[href^="https://t.me/"]');
     assert.equal(contacts.length, 2);
     for (const link of contacts) assert.equal(form.querySelector(`a[href="${link.href}"]`).closest('[hidden]'), null);

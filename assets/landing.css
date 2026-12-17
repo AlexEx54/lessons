@@ -1940,12 +1940,6 @@ body.auth-modal-open { overflow: hidden; }
   .auth-modal__panel { padding: 30px 22px 34px; }
   .auth-modal__panel h2 { font-size: 27px; }
   .auth-modal__intro { margin: 10px 0 25px; font-size: 15px; }
-  .auth-form { gap: 17px; }
-  .auth-form--register { gap: 13px; }
-  .auth-form__field { gap: 7px; font-size: 14px; }
-  .auth-form__control { min-height: 56px; }
-  .auth-form__control input { height: 52px; font-size: 15px; }
-  .auth-form__submit { min-height: 58px; font-size: 17px; }
   .auth-form__consent { grid-template-columns: 22px 1fr; gap: 10px; font-size: 12px; }
   .auth-form__consent input { width: 20px; height: 20px; }
 }

@@ -100,12 +100,18 @@
 .auth-form.password-reset { gap: 16px; overflow-wrap: anywhere; }
 .password-reset h2 { margin: 0; font-size: clamp(24px, 6vw, 30px); letter-spacing: -0.035em; line-height: 1.15; }
 .password-reset p:not(.auth-form__error) { margin: 0; color: #5d586b; font-size: 15px; line-height: 1.5; }
-.password-reset .auth-form__control { min-height: 52px; }
-.password-reset .auth-form__control input { height: 50px; }
-.password-reset .auth-form__submit { min-height: 56px; font-size: 17px; }
 .password-reset .auth-form__link { justify-self: center; }
 .password-reset__reveal { display: flex; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
 .password-reset__reveal input { margin: 0; width: 18px; height: 18px; accent-color: #5325f5; }
 .password-reset__help { padding: 14px; border-radius: 12px; background: #f5f2ff; }
 .password-reset__help a { color: #4a20ef; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
 .password-reset :is(button, a):focus-visible { outline: 2px solid #5937ef; outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .auth-form { gap: 17px; }
+  .auth-form--register { gap: 13px; }
+  .auth-form__field { gap: 7px; font-size: 14px; }
+  .auth-form__control { min-height: 56px; }
+  .auth-form__control input { height: 52px; font-size: 15px; }
+  .auth-form__submit { min-height: 58px; font-size: 17px; }
+}
