@@ -14,10 +14,8 @@
   const verifyForm = authModal?.querySelector('[data-auth-form="verify"]');
   const loginForm = authModal?.querySelector('[data-auth-form="login"]');
   const resendButton = verifyForm?.querySelector('[data-register-resend]');
-  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  // Sending a code email can keep the server busy for up to ~40 s, so the form waits a little longer.
-  const REQUEST_TIMEOUT_MS = 45_000;
-  const CONNECTION_ERROR = 'Не удалось связаться с сервером. Проверьте интернет и попробуйте ещё раз.';
+  const { postJson, setAuthError, validEmail, checkNewPassword, setupPasswordReset, normalizeCode } = window.AuthForms;
+  const closeReset = setupPasswordReset(loginForm);
   let authNextPath = '/app';
   let toastTimer = null;
   let registrationToken = '';
@@ -123,6 +121,7 @@
   }
 
   function setAuthTab(name, moveFocus = false) {
+    closeReset();
     const activeName = name === 'register' ? 'register' : 'login';
     authTabs.forEach(tab => {
       const active = tab.dataset.authTab === activeName;
@@ -133,10 +132,6 @@
     Object.entries(authPanels).forEach(([panelName, panel]) => {
       if (panel) panel.hidden = panelName !== activeName;
     });
-  }
-
-  function safeNextPath(path) {
-    return path && path.startsWith('/') && !path.startsWith('//') ? path : '/app';
   }
 
   // Signing in from the window returns the teacher to the page they were heading to.
@@ -157,56 +152,6 @@
     authModal?.close();
   }
 
-  function clearAuthError(form) {
-    const errorBox = form.querySelector('.auth-form__error');
-    if (errorBox) {
-      errorBox.textContent = '';
-      errorBox.classList.remove('auth-form__error--notice');
-    }
-    form.querySelectorAll('[aria-invalid="true"]').forEach(input => input.removeAttribute('aria-invalid'));
-  }
-
-  function showAuthError(form, message, input) {
-    const errorBox = form.querySelector('.auth-form__error');
-    if (errorBox) {
-      errorBox.textContent = message;
-      errorBox.classList.remove('auth-form__error--notice');
-    }
-    if (input) {
-      input.setAttribute('aria-invalid', 'true');
-      input.focus();
-    }
-  }
-
-  // A lost or stalled response becomes a readable error instead of a form that waits forever.
-  async function postJson(endpoint, requestBody) {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    let response;
-    let responseText;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal,
-      });
-      responseText = await response.text();
-    } catch (_error) {
-      throw new Error(CONNECTION_ERROR);
-    } finally {
-      window.clearTimeout(timeout);
-    }
-
-    let payload = {};
-    try {
-      payload = JSON.parse(responseText);
-    } catch (_error) {
-      // A proxy error page is not JSON; the caller falls back to its own message.
-    }
-    return { response, payload };
-  }
-
   function setRegisterStep(step) {
     authPanels.register.querySelectorAll('[data-register-step]').forEach(element => {
       element.hidden = element.dataset.registerStep !== step;
@@ -217,7 +162,7 @@
     registrationToken = token;
     authPanels.register.querySelector('[data-register-email]').textContent = email;
     verifyForm.reset();
-    clearAuthError(verifyForm);
+    setAuthError(verifyForm);
     setRegisterStep('code');
     resendTimer = window.startResendCountdown(resendButton, resendAfter);
     verifyForm.elements['verify-code'].focus();
@@ -228,8 +173,7 @@
     window.clearInterval(resendTimer);
     registrationToken = '';
     setRegisterStep('details');
-    clearAuthError(registerForm);
-    if (message) showAuthError(registerForm, message);
+    setAuthError(registerForm, message);
     registerForm.elements['register-email'].focus();
   }
 
@@ -239,7 +183,7 @@
     registrationToken = '';
     setRegisterStep('details');
     setAuthTab('login');
-    clearAuthError(loginForm);
+    setAuthError(loginForm);
     loginForm.elements['login-email'].value = email;
     loginForm.elements['login-password'].value = '';
     const notice = loginForm.querySelector('.auth-form__error');
@@ -249,7 +193,7 @@
   }
 
   async function resendRegistrationCode() {
-    clearAuthError(verifyForm);
+    setAuthError(verifyForm);
     resendButton.disabled = true;
     try {
       const { response, payload } = await postJson('/api/auth/register/resend', { token: registrationToken });
@@ -258,14 +202,14 @@
         return;
       }
       if (!response.ok) {
-        showAuthError(verifyForm, payload.error || 'Не удалось отправить код.');
+        setAuthError(verifyForm, payload.error || 'Не удалось отправить код.');
         resendTimer = window.startResendCountdown(resendButton, payload.retryAfter);
         return;
       }
       resendTimer = window.startResendCountdown(resendButton, payload.resendAfter);
       verifyForm.elements['verify-code'].focus();
     } catch (error) {
-      showAuthError(verifyForm, error.message);
+      setAuthError(verifyForm, error.message);
       resendTimer = window.startResendCountdown(resendButton, 0);
     }
   }
@@ -275,7 +219,7 @@
     const passwordInput = form.elements['login-password'];
     const email = emailInput.value.trim();
 
-    if (!EMAIL_PATTERN.test(email) || email.length > 254) {
+    if (!validEmail(email)) {
       return { error: 'Укажите корректный email.', input: emailInput };
     }
     if (!passwordInput.value) {
@@ -301,15 +245,11 @@
     if (!displayName || displayName.length > 80) {
       return { error: 'Имя должно содержать от 1 до 80 символов.', input: nameInput };
     }
-    if (!EMAIL_PATTERN.test(email) || email.length > 254) {
+    if (!validEmail(email)) {
       return { error: 'Укажите корректный email.', input: emailInput };
     }
-    if (passwordInput.value.length < 10 || passwordInput.value.length > 256) {
-      return { error: 'Пароль должен содержать от 10 до 256 символов.', input: passwordInput };
-    }
-    if (passwordConfirmInput.value !== passwordInput.value) {
-      return { error: 'Пароли не совпадают.', input: passwordConfirmInput };
-    }
+    const passwordError = checkNewPassword(passwordInput, passwordConfirmInput);
+    if (passwordError) return passwordError;
     if (!termsInput.checked) {
       return { error: 'Необходимо принять условия регистрации.', input: termsInput };
     }
@@ -344,17 +284,19 @@
 
   async function submitAuthForm(form) {
     if (form.dataset.submitting === 'true') return;
-    clearAuthError(form);
+    setAuthError(form);
 
     const request = AUTH_REQUESTS[form.dataset.authForm](form);
     if (request.error) {
-      showAuthError(form, request.error, request.input);
+      setAuthError(form, request.error, request.input);
       return;
     }
 
     const submitButton = form.querySelector('.auth-form__submit');
     const idleLabel = submitButton.textContent;
     form.dataset.submitting = 'true';
+    const forgot = form.querySelector('[data-forgot-password]');
+    if (forgot) forgot.disabled = true;
     submitButton.disabled = true;
     submitButton.textContent = request.pendingLabel;
     let completed = false;
@@ -382,10 +324,11 @@
       completed = true;
       window.location.assign(authNextPath);
     } catch (error) {
-      showAuthError(form, error.message || 'Не удалось выполнить запрос.', error.input);
+      setAuthError(form, error.message || 'Не удалось выполнить запрос.', error.input);
     } finally {
       if (!completed) {
         delete form.dataset.submitting;
+        if (forgot) forgot.disabled = false;
         submitButton.disabled = false;
         submitButton.textContent = idleLabel;
       }
@@ -403,10 +346,6 @@
 
   document.querySelectorAll('.landing-nav a').forEach(link => {
     link.addEventListener('click', () => setMenu(false));
-  });
-
-  loginForm?.querySelector('.password-help').addEventListener('toggle', event => {
-    if (event.target.open) event.target.scrollIntoView({ block: 'nearest' });
   });
 
   // Delegated, because showcase cards are rendered later. A link keeps its href as the destination after sign-in.
@@ -446,10 +385,7 @@
     });
   });
 
-  // Accepts a pasted code with spaces or dashes.
-  verifyForm?.elements['verify-code'].addEventListener('input', event => {
-    event.target.value = event.target.value.replace(/\D/g, '').slice(0, 6);
-  });
+  verifyForm?.elements['verify-code'].addEventListener('input', normalizeCode);
   resendButton?.addEventListener('click', resendRegistrationCode);
   verifyForm?.querySelector('[data-register-back]').addEventListener('click', () => showDetailsStep());
 
@@ -464,7 +400,10 @@
   });
 
   // Escape and the Android back button cancel the dialog; the browser itself returns focus to where it was opened from.
-  authModal?.addEventListener('close', () => body.classList.remove('auth-modal-open'));
+  authModal?.addEventListener('close', () => {
+    closeReset();
+    body.classList.remove('auth-modal-open');
+  });
 
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') setMenu(false);

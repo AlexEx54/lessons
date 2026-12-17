@@ -80,7 +80,7 @@
       ended: role === 'teacher' ? '' : 'Учитель завершил звонок.',
       elsewhere: 'Звонок продолжается в другой вкладке. Чтобы вернуть его сюда, войдите снова.',
       occupied: 'В звонке уже другой ученик класса. Войти можно, когда он выйдет.',
-      removed: role === 'teacher' ? '' : 'Учитель убрал вас из звонка.',
+      removed: role === 'teacher' ? 'Доступ к звонку закрыт. Войдите заново.' : 'Учитель убрал вас из звонка.',
       lost: 'Связь со звонком прервалась. Войдите снова.',
     };
 
@@ -148,7 +148,7 @@
         current.media = window.CallMedia.create({ diagnostic: () => {}, applyAudio: sync, applyVideo: sync, publish: sync,
           onChange: live(render) });
         current.room = window.CallRoom.create({ endpoint: callEndpoint, media: current.media, onChange: live(render),
-          onEnded: live((reason, message) => { void finish(ENDED[reason] ?? message); }) });
+          onEnded: live(onEnded) });
         return current;
       }
       current.media = window.CallMedia.create({
@@ -173,9 +173,27 @@
         }),
         onRemote: live(render),
         onMessage: () => {},
-        onEnded: live((reason, message) => { void finish(ENDED[reason] ?? message); }),
+        onEnded: live(onEnded),
       });
       return current;
+    }
+
+    function onEnded(reason, message) {
+      const text = ENDED[reason] ?? message;
+      // LiveKit can remove the teacher after the lesson has already moved to another tab.
+      if (reason === 'revoked' || (reason === 'removed' && role === 'teacher')) revoke(text);
+      else void finish(text);
+    }
+
+    // The lesson and the call can close in either order. The group call has no signaling socket of its own.
+    function revoke(message) {
+      available = false;
+      presence = null;
+      if (call) void finish(message);
+      else {
+        note = message;
+        render();
+      }
     }
 
     function join() {
@@ -616,12 +634,12 @@
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Звонок этого занятия недоступен.');
       names = payload.names;
+      render();
     }).catch(error => {
-      available = false;
-      note = error.message;
-    }).finally(render);
+      if (available) revoke(error.message);
+    });
 
-    return { presence: receivePresence, setVisible };
+    return { presence: receivePresence, setVisible, revoke };
   }
 
   window.SessionCall = { create };

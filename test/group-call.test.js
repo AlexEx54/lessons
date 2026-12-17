@@ -79,8 +79,8 @@ function setup(t) {
   const teacher = createUser({ email: 'group@test.local', displayName: 'Анна Сергеевна', role: 'teacher', passwordHash: 'unused' }, db);
   const teacherCookie = `teach_session=${createSession(teacher.id, db).token}`;
   addLibraryLesson(db, syntheticLesson());
-  const makeSession = (className, isGroup = true) => createClassSession({ level: 'A2', age: '12-14', className, isGroup, lessonId: 'superhero', expectedRevision: 1,
-    requestKey: crypto.randomUUID(), scheduledAt: '2099-01-01T10:00:00.000Z' }, teacher.id, db);
+  const makeSession = (className, isGroup = true, owner = teacher) => createClassSession({ level: 'A2', age: '12-14', className, isGroup, lessonId: 'superhero', expectedRevision: 1,
+    requestKey: crypto.randomUUID(), scheduledAt: '2099-01-01T10:00:00.000Z' }, owner.id, db);
   // A student of a group who picked their name on this device.
   const student = (lesson, name) => {
     const token = lesson.classInvitePath.split('/').at(-1);
@@ -253,6 +253,12 @@ test('password reset removes the teacher from LiveKit while the student stays', 
     await connect(`/ws/sessions/${lesson.id}?role=${role}`, cookie).next('snapshot');
     livekit.enter((await (await pass(role, cookie)).json()).token);
   }
+  const other = createUser({ email: 'other@test.local', displayName: 'Ирина', role: 'teacher', passwordHash: 'unused' }, db);
+  const otherSession = makeSession('Другой класс', true, other);
+  const cookie = `teach_session=${createSession(other.id, db).token}`;
+  await connect(`/ws/sessions/${otherSession.id}?role=teacher`, cookie).next('snapshot');
+  livekit.enter((await (await request(`/api/sessions/${otherSession.id}/call?role=teacher`, cookie)).json()).token);
+
   const room = livekit.rooms.get(`session:${lesson.id}`);
   markEmailVerified(teacher, db);
   const token = createToken();
@@ -265,6 +271,9 @@ test('password reset removes the teacher from LiveKit while the student stays', 
   await notification;
   await waitFor(() => !room.has(teacher.id), 'teacher to leave');
   assert.ok(room.has(pupil.id));
+  assert.deepEqual(livekit.calls.filter(call => call.method === 'RemoveParticipant'), [
+    { method: 'RemoveParticipant', room: `session:${lesson.id}`, identity: teacher.id },
+  ]);
   assert.equal((await pass('teacher', teacherCookie)).status, 403);
   assert.equal((await pass('student', pupil.cookie)).status, 200);
 });

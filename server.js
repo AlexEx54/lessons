@@ -3207,7 +3207,7 @@ const videoCallChat = require('./lib/video-call-chat.js').createVideoCallChat({
 });
 const classLiveSignaling = createClassLiveSignaling({ database,
   callPresence: access => access.isGroup ? groupCall.presence(access.sessionId) : videoCallSignaling.sessionPresence(access.sessionId) });
-const groupCall = createGroupCall({ livekit: createLiveKit(), broadcast: (sessionId, payload) => classLiveSignaling.broadcast(sessionId, payload) });
+const groupCall = createGroupCall({ database, livekit: createLiveKit(), broadcast: (sessionId, payload) => classLiveSignaling.broadcast(sessionId, payload) });
 // A session's call, of either kind, ends with the session.
 function endSessionCall(sessionId) {
   videoCallSignaling.closeSessionCall(sessionId);

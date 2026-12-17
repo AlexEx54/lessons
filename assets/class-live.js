@@ -252,6 +252,7 @@
     }
     if ([4001, 4004, 4008].includes(event.code)) {
       stopped = true;
+      if (event.code === 4004) panel?.revoke(event.reason);
       setStatus(event.reason || 'Подключение закрыто', 'closed');
       showNotice(event.reason || 'Подключение закрыто. Откройте ссылку заново.', 'closed');
       return;

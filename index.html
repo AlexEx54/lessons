@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#5735ee" />
   <meta name="description" content="EasyClass — готовые интерактивные уроки английского в один клик." />
   <title>EasyClass — уроки идут как по маслу</title>
+  <link rel="stylesheet" href="/assets/auth-form.css" />
   <link rel="stylesheet" href="/assets/landing.css" />
   <link rel="stylesheet" href="/assets/yandex-auth.css" />
-  <link rel="stylesheet" href="/assets/password-help.css" />
 </head>
 <body>
   <main class="landing">
@@ -487,49 +487,44 @@
       </header>
 
       <div class="auth-modal__panel" id="auth-login-panel" role="tabpanel" aria-labelledby="auth-login-tab">
-        <h2>С возвращением!</h2>
-        <p class="auth-modal__intro">Войдите в аккаунт, чтобы продолжить работу.</p>
+        <div data-login-view>
+          <h2>С возвращением!</h2>
+          <p class="auth-modal__intro">Войдите в аккаунт, чтобы продолжить работу.</p>
 
-        <div class="yandex-auth">
-          <a class="yandex-auth__button" href="/api/auth/yandex">
-            <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#fc3f1d" /><path d="M14.6 19.5v-13h-1.9c-2.4 0-3.8 1.3-3.8 3.5s1.4 3.5 3.8 3.5h1.9m-2.4 0-3.4 6" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" /></svg>
-            Войти с Яндекс ID
-          </a>
-          <p class="yandex-auth__note">Продолжая с Яндекс ID, вы принимаете <a href="/terms" target="_blank">Пользовательское соглашение</a>, даёте <a href="/consent" target="_blank">согласие на обработку персональных данных</a> и&nbsp;подтверждаете, что ознакомились с&nbsp;<a href="/privacy" target="_blank">Политикой конфиденциальности</a>.</p>
-          <p class="yandex-auth__divider">или</p>
+          <div class="yandex-auth">
+            <a class="yandex-auth__button" href="/api/auth/yandex">
+              <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#fc3f1d" /><path d="M14.6 19.5v-13h-1.9c-2.4 0-3.8 1.3-3.8 3.5s1.4 3.5 3.8 3.5h1.9m-2.4 0-3.4 6" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" /></svg>
+              Войти с Яндекс ID
+            </a>
+            <p class="yandex-auth__note">Продолжая с Яндекс ID, вы принимаете <a href="/terms" target="_blank">Пользовательское соглашение</a>, даёте <a href="/consent" target="_blank">согласие на обработку персональных данных</a> и&nbsp;подтверждаете, что ознакомились с&nbsp;<a href="/privacy" target="_blank">Политикой конфиденциальности</a>.</p>
+            <p class="yandex-auth__divider">или</p>
+          </div>
+
+          <form class="auth-form" data-auth-form="login" novalidate>
+            <label class="auth-form__field">
+              <span>Email</span>
+              <span class="auth-form__control">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h17v12h-17zM4 7l8 6 8-6" /></svg>
+                <input type="email" name="login-email" placeholder="Введите ваш email" autocomplete="username" maxlength="254" required data-auth-initial />
+              </span>
+            </label>
+
+            <label class="auth-form__field">
+              <span>Пароль</span>
+              <span class="auth-form__control">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10h11v10h-11zM8.5 10V7.5a3.5 3.5 0 017 0V10" /></svg>
+                <input type="password" name="login-password" placeholder="Введите ваш пароль" autocomplete="current-password" required />
+                <button class="auth-form__password-toggle" type="button" aria-label="Показать пароль" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z" /><circle cx="12" cy="12" r="2.5" /></svg>
+                </button>
+              </span>
+            </label>
+
+            <button class="auth-form__link" type="button" data-forgot-password>Забыли пароль?</button>
+            <p class="auth-form__error" role="alert" aria-live="polite"></p>
+            <button class="auth-form__submit" type="submit">Войти</button>
+          </form>
         </div>
-
-        <form class="auth-form" data-auth-form="login" novalidate>
-          <label class="auth-form__field">
-            <span>Email</span>
-            <span class="auth-form__control">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h17v12h-17zM4 7l8 6 8-6" /></svg>
-              <input type="email" name="login-email" placeholder="Введите ваш email" autocomplete="username" maxlength="254" required data-auth-initial />
-            </span>
-          </label>
-
-          <label class="auth-form__field">
-            <span>Пароль</span>
-            <span class="auth-form__control">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10h11v10h-11zM8.5 10V7.5a3.5 3.5 0 017 0V10" /></svg>
-              <input type="password" name="login-password" placeholder="Введите ваш пароль" autocomplete="current-password" required />
-              <button class="auth-form__password-toggle" type="button" aria-label="Показать пароль" aria-pressed="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z" /><circle cx="12" cy="12" r="2.5" /></svg>
-              </button>
-            </span>
-          </label>
-
-          <details class="password-help">
-            <summary>Забыли пароль?</summary>
-            <div class="password-help__content">
-              <p>Чтобы восстановить доступ, напишите в поддержку на <a href="mailto:support@easyclass-edu.ru">support@easyclass-edu.ru</a> с почты, указанной при регистрации.</p>
-              <p>Нет доступа к почте? <a href="https://t.me/+albE0gXCUfY1YmJi" target="_blank" rel="noopener">Напишите в Telegram</a>.</p>
-              <p>Не отправляйте пароль и коды подтверждения.</p>
-            </div>
-          </details>
-          <p class="auth-form__error" role="alert" aria-live="polite"></p>
-          <button class="auth-form__submit" type="submit">Войти</button>
-        </form>
       </div>
 
       <div class="auth-modal__panel" id="auth-register-panel" role="tabpanel" aria-labelledby="auth-register-tab" hidden>
@@ -627,6 +622,8 @@
   </dialog>
 
   <div class="landing-toast" id="landing-toast" role="status" aria-live="polite"></div>
+  <script src="/assets/safe-next-path.js" defer></script>
+  <script src="/assets/auth-forms.js" defer></script>
   <script src="/assets/resend-countdown.js" defer></script>
   <script src="/assets/landing.js" defer></script>
 </body>

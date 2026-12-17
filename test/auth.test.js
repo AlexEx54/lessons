@@ -157,7 +157,7 @@ test('next path stays local and is safe for the Location header', () => {
   assert.equal(safeNextPath('/app?q=тест'), '/app?q=%D1%82%D0%B5%D1%81%D1%82');
   assert.equal(safeNextPath('/library/%D1%83%D1%80%D0%BE%D0%BA'), '/library/%D1%83%D1%80%D0%BE%D0%BA');
   for (const unsafe of [
-    null, '', 'app', 'https://evil.com', '//evil.com', '/\\evil.com', '//a b', '/\\%zz',
+    null, '', 'app', 'https://evil.com', '//evil.com', '/folder/..//evil.com', '/%2e//evil.com', '/\\evil.com', '//a b', '/\\%zz',
     '/app\r\nSet-Cookie: x=1', '/app\u0001', '/app\u007f',
   ]) {
     assert.equal(safeNextPath(unsafe), '/app', JSON.stringify(unsafe));

@@ -272,6 +272,14 @@ test('a room taken over by another tab ends here instead of reconnecting', async
   assert.equal(c.timer(1000), undefined);
 });
 
+test('revoked access ends the call without reconnecting', async () => {
+  const c = await joinedCall({ role: 'teacher' });
+  c.socket.drop(4004, true);
+  assert.deepEqual(c.ended, ['revoked']);
+  for (const timer of c.timers) timer.callback();
+  assert.equal(c.sockets.length, 1);
+});
+
 test('a session call held by another student ends here instead of reconnecting', async () => {
   const c = await joinedCall();
   c.socket.drop(4003, true);

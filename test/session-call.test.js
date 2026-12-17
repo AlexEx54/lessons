@@ -494,3 +494,37 @@ test('a group call ends with the reason, and the teacher ends it for everyone', 
   assert.deepEqual(teacher.requests, [`POST /api/sessions/${SESSION}/call/end`]);
   assert.deepEqual(teacher.current().room.log, ['join', 'close']);
 });
+
+test('revocation stops media and prevents a new capture even when the call closes first', async () => {
+  const reason = 'Пароль изменён. Войдите заново.';
+  for (const group of [false, true]) {
+    const s = setup({ group });
+    s.panel.presence({ teacher: false });
+    const join = s.byId('call-join');
+    join.click();
+    const { media, connection, room } = s.current();
+    if (connection) {
+      connection.options.onEnded('revoked', reason);
+      assert.equal(join.disabled, true);
+    }
+    s.panel.revoke(reason);
+    await s.settle();
+    assert.deepEqual(media.log, ['prepare', 'stop']);
+    assert.ok((room || connection).log.includes('close'));
+    assert.equal(s.byId('call-note').textContent, reason);
+    assert.equal(join.disabled, true);
+    join.click();
+    assert.equal(s.calls.length, 1);
+  }
+});
+
+test('removing the teacher from LiveKit also stops capture when the lesson moved to another tab', async () => {
+  const s = setup({ group: true });
+  s.panel.presence({ teacher: false });
+  s.byId('call-join').click();
+  s.current().room.options.onEnded('removed');
+  await s.settle();
+  assert.deepEqual(s.current().media.log, ['prepare', 'stop']);
+  assert.ok(s.byId('call-join').disabled);
+  assert.match(s.byId('call-note').textContent, /Войдите заново/);
+});
