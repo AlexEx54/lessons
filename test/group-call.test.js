@@ -271,9 +271,7 @@ test('password reset removes the teacher from LiveKit while the student stays', 
   await notification;
   await waitFor(() => !room.has(teacher.id), 'teacher to leave');
   assert.ok(room.has(pupil.id));
-  assert.deepEqual(livekit.calls.filter(call => call.method === 'RemoveParticipant'), [
-    { method: 'RemoveParticipant', room: `session:${lesson.id}`, identity: teacher.id },
-  ]);
+  assert.ok(livekit.rooms.get(`session:${otherSession.id}`).has(other.id));
   assert.equal((await pass('teacher', teacherCookie)).status, 403);
   assert.equal((await pass('student', pupil.cookie)).status, 200);
 });

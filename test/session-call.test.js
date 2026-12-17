@@ -507,7 +507,7 @@ test('revocation stops media and prevents a new capture even when the call close
       connection.options.onEnded('revoked', reason);
       assert.equal(join.disabled, true);
     }
-    s.panel.revoke(reason);
+    s.panel.disableCall(reason);
     await s.settle();
     assert.deepEqual(media.log, ['prepare', 'stop']);
     assert.ok((room || connection).log.includes('close'));

@@ -181,12 +181,12 @@
     function onEnded(reason, message) {
       const text = ENDED[reason] ?? message;
       // LiveKit can remove the teacher after the lesson has already moved to another tab.
-      if (reason === 'revoked' || (reason === 'removed' && role === 'teacher')) revoke(text);
+      if (reason === 'revoked' || (reason === 'removed' && role === 'teacher')) disable(text);
       else void finish(text);
     }
 
     // The lesson and the call can close in either order. The group call has no signaling socket of its own.
-    function revoke(message) {
+    function disable(message) {
       available = false;
       presence = null;
       if (call) void finish(message);
@@ -636,10 +636,10 @@
       names = payload.names;
       render();
     }).catch(error => {
-      if (available) revoke(error.message);
+      if (available) disable(error.message);
     });
 
-    return { presence: receivePresence, setVisible, revoke };
+    return { presence: receivePresence, setVisible, disable };
   }
 
   window.SessionCall = { create };

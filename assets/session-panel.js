@@ -116,7 +116,7 @@
     panel.hidden = readCollapsed();
     show();
 
-    return { presence: call.presence, revoke: call.revoke, receiveChat: message => chat.receive(message), syncChat: chat.sync, setWaiting };
+    return { presence: call.presence, disableCall: call.disable, receiveChat: message => chat.receive(message), syncChat: chat.sync, setWaiting };
   }
 
   window.SessionPanel = { create };

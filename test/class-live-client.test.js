@@ -460,7 +460,7 @@ test('a student of a full group waits for a free place without the panel', async
 
 test('a revoked lesson stops its call and never retries the socket', async () => {
   const reasons = [];
-  const SessionPanel = { create: () => ({ revoke: message => reasons.push(message) }) };
+  const SessionPanel = { create: () => ({ disableCall: message => reasons.push(message) }) };
   const f = await fixture('teacher', null, { SessionPanel }, { isGroup: true });
   const reason = 'Пароль изменён. Войдите заново.';
   f.sockets[0].close(4004, reason);
