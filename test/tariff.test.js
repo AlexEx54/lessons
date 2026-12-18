@@ -8,6 +8,7 @@ const test = require('node:test');
 
 const {
   TARIFF_PLANS,
+  TRIAL_DAYS,
   formatDateRu,
   formatDays,
   formatRubles,
@@ -107,4 +108,13 @@ test('getSubscriptionEndDate carries over remaining trial days and clamps short 
   expectedFree.setDate(Math.min(today.getDate(), lastDay));
   const freeSixMonths = getSubscriptionEndDate(sixMonths, { status: 'free', trialEndsAt: jan31, daysLeft: 0 });
   assert.equal(formatDateRu(freeSixMonths), formatDateRu(expectedFree));
+});
+
+test('terms page matches trial duration and paid subscription periods without retired tier names', () => {
+  const terms = fs.readFileSync(path.join(__dirname, '..', 'terms.html'), 'utf8');
+  assert.match(terms, new RegExp(`пробный период ${formatDays(TRIAL_DAYS)}`));
+  for (const plan of TARIFF_PLANS) {
+    assert.match(terms, new RegExp(`\\b${plan.months}\\s+месяц`));
+  }
+  assert.doesNotMatch(terms, /Базовый|Премиум|Годовой|пробный период 7 дней/);
 });
