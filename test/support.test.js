@@ -11,7 +11,7 @@ const { openDatabase } = require('../lib/db.js');
 const { listNotifications } = require('../lib/notification-store.js');
 const { createSession } = require('../lib/session-store.js');
 const { listSupportMessages, listSupportThreads, postSupportReply, postTeacherMessage } = require('../lib/support-store.js');
-const { createUser, publicUser } = require('../lib/user-store.js');
+const { createUser } = require('../lib/user-store.js');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -171,7 +171,7 @@ test('the support API keeps each teacher to their own thread', async t => {
   const database = openDatabase(path.join(directory, 'app.sqlite'));
   const anna = addUser(database, 'anna@example.com', 'Анна');
   const boris = addUser(database, 'boris@example.com', 'Борис');
-  postTeacherMessage(publicUser(boris), { clientId: randomUUID(), text: 'Вопрос Бориса' }, database);
+  postTeacherMessage(boris, { clientId: randomUUID(), text: 'Вопрос Бориса' }, database);
   const { token } = createSession(anna.id, database);
   database.close();
   const baseUrl = await startServer(t, directory);
@@ -208,7 +208,7 @@ test('admins see the inbox and answer a teacher in their thread', async t => {
   const database = openDatabase(path.join(directory, 'app.sqlite'));
   const anna = addUser(database, 'anna@example.com', 'Анна');
   const admin = addUser(database, 'admin@example.com', 'Админ', 'admin');
-  const question = postTeacherMessage(publicUser(anna), { clientId: randomUUID(), text: 'Где расписание?' }, database).message;
+  const question = postTeacherMessage(anna, { clientId: randomUUID(), text: 'Где расписание?' }, database).message;
   const { token } = createSession(admin.id, database);
   database.close();
   const baseUrl = await startServer(t, directory);
