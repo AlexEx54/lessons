@@ -1,80 +1,90 @@
 <!-- Настройки преподавателя. Общий AppShell добавляется серверным renderer. -->
 <section class="settings-panel" aria-labelledby="settings-title">
-  <header class="settings-heading">
-    <p class="settings-heading__eyebrow">Кабинет</p>
+  <header class="settings-header">
     <h2 id="settings-title">Настройки</h2>
-    <p id="settings-lead">Имя и аватарка показываются в шапке кабинета.</p>
+    <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="Разделы настроек" hidden>
+      <button class="settings-tab" id="settings-tab-profile" type="button" role="tab" aria-controls="settings-panel-profile" aria-selected="true" data-tab="profile">Профиль</button>
+      <button class="settings-tab" id="settings-tab-tariff" type="button" role="tab" aria-controls="settings-panel-tariff" aria-selected="false" tabindex="-1" data-tab="tariff">Тариф</button>
+    </div>
   </header>
 
-  <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="Разделы настроек" hidden>
-    <button class="settings-tab" id="settings-tab-profile" type="button" role="tab" aria-controls="settings-panel-profile" aria-selected="true" data-tab="profile">Профиль</button>
-    <button class="settings-tab" id="settings-tab-tariff" type="button" role="tab" aria-controls="settings-panel-tariff" aria-selected="false" tabindex="-1" data-tab="tariff">Тариф</button>
-  </div>
-
   <div class="settings-tabpanel" id="settings-panel-profile" role="tabpanel" aria-labelledby="settings-tab-profile">
-    <form class="settings-section settings-email" id="settings-email" aria-labelledby="email-title" hidden>
-      <div class="settings-email__row">
-        <div>
-          <h3 id="email-title">Электронная почта</h3>
-          <p id="email-address"></p>
-          <p class="settings-hint" id="email-status" role="status" tabindex="-1"></p>
-        </div>
-        <button class="settings-button" id="email-send" type="button">Подтвердить почту</button>
-      </div>
-      <div id="email-verification" hidden>
-        <p class="settings-hint" id="email-instructions">Введите 6 цифр из последнего письма. Если письма нет, проверьте папку «Спам».</p>
-        <div class="settings-email__row">
-          <label class="settings-field">
-            <span>Код из письма</span>
-            <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
-                   maxlength="6" aria-describedby="email-instructions" required disabled />
-          </label>
-          <button class="settings-button settings-button--primary" type="submit">Подтвердить</button>
-        </div>
-      </div>
-      <p class="settings-error" role="alert" hidden></p>
-    </form>
-
     <form class="settings-form" id="settings-form" inert>
-      <label class="settings-field">
-        <span>Имя</span>
-        <input name="displayName" type="text" maxlength="80" autocomplete="name" required />
-      </label>
-
-      <section class="settings-section" aria-labelledby="settings-avatar-title">
-        <h3 id="settings-avatar-title">Аватарка</h3>
-        <div class="settings-avatar">
-          <img class="settings-avatar__preview" id="settings-avatar-preview" alt="Текущая аватарка" width="112" height="112" data-user-avatar />
-          <div class="settings-avatar__actions">
-            <div class="settings-avatar__buttons">
-              <button class="settings-button settings-button--primary" id="settings-avatar-upload" type="button">Загрузить фото</button>
-              <button class="settings-button" id="settings-avatar-remove" type="button" hidden>Удалить фото</button>
+      <div class="settings-row settings-row--avatar">
+        <span class="settings-row__label" id="settings-avatar-title">Фото профиля</span>
+        <div class="settings-row__control">
+          <div class="settings-avatar-controls">
+            <div class="settings-choices" role="radiogroup" aria-labelledby="settings-avatar-title">
+              <label class="settings-choice" aria-label="Женская аватарка">
+                <input type="radio" name="avatarChoice" value="female" />
+                <span class="settings-choice__media">
+                  <img src="/assets/images/teacher-avatar-transparent.webp" alt="" width="68" height="68" />
+                </span>
+                <span class="settings-choice__check" aria-hidden="true"></span>
+              </label>
+              <label class="settings-choice" aria-label="Мужская аватарка">
+                <input type="radio" name="avatarChoice" value="male" />
+                <span class="settings-choice__media">
+                  <img src="/assets/images/teacher-avatar-male.webp" alt="" width="68" height="68" />
+                </span>
+                <span class="settings-choice__check" aria-hidden="true"></span>
+              </label>
+              <label class="settings-choice" id="settings-avatar-custom-option" aria-label="Загруженное фото" hidden>
+                <input type="radio" name="avatarChoice" value="custom" disabled />
+                <span class="settings-choice__media">
+                  <img id="settings-avatar-custom-img" alt="" width="68" height="68" />
+                </span>
+                <span class="settings-choice__check" aria-hidden="true"></span>
+              </label>
             </div>
-            <p class="settings-hint">JPG, PNG или WebP. Фото обрежется до квадрата по центру.</p>
+            <button class="settings-button settings-button--upload" id="settings-avatar-upload" type="button">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 10.5V2.75M8 2.75L5 5.75M8 2.75L11 5.75M2.75 10.5V12C2.75 12.69 3.31 13.25 4 13.25H12C12.69 13.25 13.25 12.69 13.25 12V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span id="settings-avatar-upload-label">Загрузить фото</span>
+            </button>
             <input id="settings-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
           </div>
+          <p class="settings-hint">JPG, PNG или WebP. Загруженное фото появится сразу.</p>
         </div>
+      </div>
 
-        <fieldset class="settings-choices">
-          <legend>Стандартная аватарка <span>— когда фото не загружено</span></legend>
-          <label class="settings-choice">
-            <input type="radio" name="defaultAvatar" value="female" />
-            <img src="/assets/images/teacher-avatar-transparent.webp" alt="" width="72" height="72" />
-            <span>Женская</span>
-          </label>
-          <label class="settings-choice">
-            <input type="radio" name="defaultAvatar" value="male" />
-            <img src="/assets/images/teacher-avatar-male.webp" alt="" width="72" height="72" />
-            <span>Мужская</span>
-          </label>
-        </fieldset>
-      </section>
-
-      <p class="settings-error" id="settings-error" role="alert" hidden></p>
-      <div class="settings-actions">
-        <button class="settings-button settings-button--primary" type="submit">Сохранить</button>
+      <div class="settings-row">
+        <label class="settings-row__label" for="settings-display-name">Имя</label>
+        <div class="settings-row__control">
+          <input class="settings-input" id="settings-display-name" name="displayName" type="text" maxlength="80" autocomplete="name" required />
+          <p class="settings-hint">Это имя видно в шапке кабинета.</p>
+        </div>
       </div>
     </form>
+
+    <form class="settings-row settings-email" id="settings-email" aria-labelledby="email-title" hidden>
+      <span class="settings-row__label" id="email-title">Электронная почта</span>
+      <div class="settings-row__control">
+        <div class="settings-email__summary">
+          <span class="settings-email__address" id="email-address"></span>
+          <span class="settings-email__badge" id="email-status" role="status" tabindex="-1"></span>
+          <button class="settings-button settings-button--compact" id="email-send" type="button">Подтвердить почту</button>
+        </div>
+        <div class="settings-email__verification" id="email-verification" hidden>
+          <p class="settings-hint" id="email-instructions">Введите 6 цифр из последнего письма. Если письма нет, проверьте папку «Спам».</p>
+          <div class="settings-email__verify-row">
+            <label class="settings-code-field">
+              <span>Код из письма</span>
+              <input class="settings-input settings-input--code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
+                     maxlength="6" aria-describedby="email-instructions" required disabled />
+            </label>
+            <button class="settings-button settings-button--primary" type="submit">Подтвердить</button>
+          </div>
+        </div>
+        <p class="settings-error" role="alert" hidden></p>
+      </div>
+    </form>
+
+    <div class="settings-footer">
+      <p class="settings-error" id="settings-error" role="alert" hidden></p>
+      <button class="settings-button settings-button--primary settings-footer__submit" id="settings-submit" type="submit" form="settings-form" disabled>Сохранить изменения</button>
+    </div>
   </div>
 
   <div class="settings-tabpanel settings-tariff" id="settings-panel-tariff" role="tabpanel" aria-labelledby="settings-tab-tariff" hidden>
@@ -99,7 +109,7 @@
         <p class="tariff-summary__text" id="tariff-summary"></p>
         <button class="settings-button settings-button--primary tariff-summary__submit" type="submit">Оформить подписку</button>
       </div>
-      <p class="settings-hint tariff-footnote">Оплата банковской картой через Робокассу, чек придёт на почту. <a href="/terms" target="_blank" rel="noopener">Условия оплаты и возврата</a>.</p>
+      <p class="settings-hint tariff-footnote">Оплата по СБП или картой, чек придёт на почту. <a href="/terms" target="_blank" rel="noopener">Условия оплаты и возврата</a>.</p>
     </form>
 
     <section class="settings-section tariff-included" aria-labelledby="tariff-included-title">

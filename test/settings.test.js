@@ -77,31 +77,34 @@ test('settings page is available to teachers only', async t => {
   assert.match(html, /id="settings-tabs"/);
   assert.match(html, /id="settings-panel-tariff"/);
   assert.match(html, /id="settings-form"/);
+  assert.match(html, /id="settings-avatar-custom-option"/);
   assert.match(html, /src="\/assets\/images\/teacher-avatar-transparent\.webp" alt="" width="62" height="62" data-user-avatar/);
 });
 
-test('teacher changes name and default avatar', async t => {
+test('teacher changes name and avatar choice', async t => {
   const { call } = await setup(t);
 
   const initial = (await (await call('/api/auth/me')).json()).user;
-  assert.equal(initial.defaultAvatar, 'female');
+  assert.equal(initial.avatarChoice, 'female');
   assert.equal(initial.customAvatarUrl, null);
   assert.equal(initial.avatarUrl, '/assets/images/teacher-avatar-transparent.webp');
   assert.equal(initial.tariff.status, 'trial');
   assert.equal(initial.tariff.daysLeft, 14);
 
   for (const body of [
-    { displayName: '   ', defaultAvatar: 'male' },
-    { displayName: 'x'.repeat(81), defaultAvatar: 'male' },
-    { displayName: 'Иван', defaultAvatar: 'robot' },
+    { displayName: '   ', avatarChoice: 'male' },
+    { displayName: 'x'.repeat(81), avatarChoice: 'male' },
+    { displayName: 'Иван', avatarChoice: 'robot' },
+    { displayName: 'Иван', avatarChoice: 'custom' },
   ]) {
     assert.equal((await patchProfile(call, body)).status, 400);
   }
 
-  const saved = await patchProfile(call, { displayName: '  Иван {{SUPPORT_URL}}  ', defaultAvatar: 'male' });
+  const saved = await patchProfile(call, { displayName: '  Иван {{SUPPORT_URL}}  ', avatarChoice: 'male' });
   assert.equal(saved.status, 200);
   const { user } = await saved.json();
   assert.equal(user.displayName, 'Иван {{SUPPORT_URL}}');
+  assert.equal(user.avatarChoice, 'male');
   assert.equal(user.avatarUrl, '/assets/images/teacher-avatar-male.webp');
 
   const html = await (await call('/app')).text();
@@ -109,7 +112,7 @@ test('teacher changes name and default avatar', async t => {
   assert.match(html, /src="\/assets\/images\/teacher-avatar-male\.webp"/);
 });
 
-test('teacher uploads, replaces and removes an avatar photo', async t => {
+test('teacher uploads, replaces, and switches between custom and default avatars', async t => {
   const { baseUrl, call, avatarsDirectory } = await setup(t);
   const upload = (body, type) => call('/api/profile/avatar', { method: 'PUT', headers: { 'Content-Type': type }, body });
 
@@ -118,10 +121,12 @@ test('teacher uploads, replaces and removes an avatar photo', async t => {
 
   const first = await upload(WEBP, 'image/webp');
   assert.equal(first.status, 200);
-  const firstUrl = (await first.json()).user.avatarUrl;
-  assert.match(firstUrl, /^\/api\/avatars\/[a-f0-9-]{36}\.webp$/);
+  const firstUser = (await first.json()).user;
+  assert.equal(firstUser.avatarChoice, 'custom');
+  assert.equal(firstUser.avatarUrl, firstUser.customAvatarUrl);
+  assert.match(firstUser.avatarUrl, /^\/api\/avatars\/[a-f0-9-]{36}\.webp$/);
 
-  const served = await fetch(`${baseUrl}${firstUrl}`);
+  const served = await fetch(`${baseUrl}${firstUser.avatarUrl}`);
   assert.equal(served.status, 200);
   assert.equal(served.headers.get('content-type'), 'image/webp');
   assert.match(served.headers.get('cache-control'), /immutable/);
@@ -129,15 +134,25 @@ test('teacher uploads, replaces and removes an avatar photo', async t => {
 
   const second = await upload(PNG, 'image/png');
   const secondUser = (await second.json()).user;
+  assert.equal(secondUser.avatarChoice, 'custom');
   assert.match(secondUser.customAvatarUrl, /\.png$/);
-  assert.equal((await fetch(`${baseUrl}${firstUrl}`)).status, 404);
+  assert.equal((await fetch(`${baseUrl}${firstUser.avatarUrl}`)).status, 404);
   assert.equal(fs.readdirSync(avatarsDirectory).length, 1);
 
-  const removed = await call('/api/profile/avatar', { method: 'DELETE' });
-  const removedUser = (await removed.json()).user;
-  assert.equal(removedUser.customAvatarUrl, null);
-  assert.equal(removedUser.avatarUrl, '/assets/images/teacher-avatar-transparent.webp');
-  assert.equal(fs.readdirSync(avatarsDirectory).length, 0);
+  const switchedToDefault = await patchProfile(call, { displayName: 'Анна', avatarChoice: 'male' });
+  assert.equal(switchedToDefault.status, 200);
+  const defaultUser = (await switchedToDefault.json()).user;
+  assert.equal(defaultUser.avatarChoice, 'male');
+  assert.equal(defaultUser.avatarUrl, '/assets/images/teacher-avatar-male.webp');
+  assert.equal(defaultUser.customAvatarUrl, secondUser.customAvatarUrl);
+  assert.equal(fs.readdirSync(avatarsDirectory).length, 1);
 
+  const switchedBackToCustom = await patchProfile(call, { displayName: 'Анна', avatarChoice: 'custom' });
+  assert.equal(switchedBackToCustom.status, 200);
+  const customAgainUser = (await switchedBackToCustom.json()).user;
+  assert.equal(customAgainUser.avatarChoice, 'custom');
+  assert.equal(customAgainUser.avatarUrl, secondUser.customAvatarUrl);
+
+  assert.equal((await call('/api/profile/avatar', { method: 'DELETE' })).status, 405);
   assert.equal((await fetch(`${baseUrl}/api/avatars/..%2Fapp.sqlite`)).status, 404);
 });

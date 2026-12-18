@@ -3,7 +3,6 @@
 
   const AVATAR_SIZE = 256;
   const TARIFF_TOAST = 'Онлайн-оплата скоро заработает — подключим её в ближайшем обновлении.';
-  const settingsLead = document.getElementById('settings-lead');
   const settingsTabs = document.getElementById('settings-tabs');
   const tabButtons = [...settingsTabs.querySelectorAll('[role="tab"]')];
   const profilePanel = document.getElementById('settings-panel-profile');
@@ -20,9 +19,12 @@
   const tariffPlans = document.getElementById('tariff-plans');
   const tariffSummary = document.getElementById('tariff-summary');
   const form = document.getElementById('settings-form');
-  const preview = document.getElementById('settings-avatar-preview');
+  const submitButton = document.getElementById('settings-submit');
+  const customAvatarOption = document.getElementById('settings-avatar-custom-option');
+  const customAvatarRadio = customAvatarOption.querySelector('input');
+  const customAvatarImage = document.getElementById('settings-avatar-custom-img');
   const uploadButton = document.getElementById('settings-avatar-upload');
-  const removeButton = document.getElementById('settings-avatar-remove');
+  const uploadLabel = document.getElementById('settings-avatar-upload-label');
   const fileInput = document.getElementById('settings-avatar-input');
   const errorMessage = document.getElementById('settings-error');
   const emailForm = document.getElementById('settings-email');
@@ -61,22 +63,23 @@
   function setBusy(busy) {
     form.inert = busy;
     form.setAttribute('aria-busy', String(busy));
+    submitButton.disabled = busy;
   }
 
-  function selectedDefaultAvatarSrc() {
-    return form.querySelector('[name="defaultAvatar"]:checked')?.parentElement.querySelector('img').getAttribute('src');
-  }
-
-  // Updates every avatar on the page, including the header, without touching unsaved form fields.
+  // Updates avatar controls and header avatars without touching an unsaved displayName input.
   function applyAvatar(nextUser) {
     user = nextUser;
-    removeButton.hidden = !user.customAvatarUrl;
+    const hasCustomAvatar = Boolean(user.customAvatarUrl);
+    customAvatarOption.hidden = !hasCustomAvatar;
+    customAvatarRadio.disabled = !hasCustomAvatar;
+    if (hasCustomAvatar) customAvatarImage.src = user.customAvatarUrl;
+    uploadLabel.textContent = hasCustomAvatar ? 'Поменять аватарку' : 'Загрузить фото';
+    form.elements.avatarChoice.value = user.avatarChoice;
     document.querySelectorAll('[data-user-avatar]').forEach(image => { image.src = user.avatarUrl; });
   }
 
   function applyProfile(nextUser) {
     form.elements.displayName.value = nextUser.displayName;
-    form.elements.defaultAvatar.value = nextUser.defaultAvatar;
     document.querySelectorAll('[data-user-name]').forEach(element => { element.textContent = nextUser.displayName; });
     applyAvatar(nextUser);
   }
@@ -91,7 +94,8 @@
   function showEmailStatus(profile) {
     emailForm.hidden = profile.role !== 'teacher';
     document.getElementById('email-address').textContent = profile.email;
-    emailStatus.textContent = profile.emailVerified ? 'Почта подтверждена' : 'Почта не подтверждена';
+    emailStatus.textContent = profile.emailVerified ? 'Подтверждена' : 'Не подтверждена';
+    emailStatus.classList.toggle('settings-email__badge--verified', profile.emailVerified);
     sendButton.hidden = profile.emailVerified;
     if (profile.emailVerified) {
       window.clearInterval(resendTimer);
@@ -184,22 +188,6 @@
     }
   }
 
-  async function removeAvatar() {
-    showError();
-    setBusy(true);
-    try {
-      const payload = await request('/api/profile/avatar', { method: 'DELETE' });
-      applyAvatar(payload.user);
-      // The default avatar may already be changed in the form but not saved yet.
-      preview.src = selectedDefaultAvatarSrc();
-      window.AppShell.showToast('Фото удалено.');
-    } catch (error) {
-      showError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveProfile(event) {
     event.preventDefault();
     showError();
@@ -210,7 +198,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           displayName: form.elements.displayName.value,
-          defaultAvatar: form.elements.defaultAvatar.value,
+          avatarChoice: form.elements.avatarChoice.value,
         }),
       });
       applyProfile(payload.user);
@@ -232,9 +220,6 @@
   function setActiveTab(tab, syncUrl = true) {
     activeTab = tab;
     const isTariff = tab === 'tariff';
-    settingsLead.textContent = isTariff
-      ? 'Текущий доступ и периоды подписки.'
-      : 'Имя и аватарка показываются в шапке кабинета.';
     tabButtons.forEach(button => {
       const selected = button.dataset.tab === tab;
       button.setAttribute('aria-selected', String(selected));
@@ -319,7 +304,7 @@
       } else {
         profilePanel.hidden = false;
       }
-      form.inert = false;
+      setBusy(false);
     } catch (error) {
       profilePanel.hidden = false;
       window.AppShell.showToast(error.message);
@@ -345,10 +330,6 @@
     const [file] = fileInput.files;
     fileInput.value = '';
     if (file) uploadAvatar(file);
-  });
-  removeButton.addEventListener('click', removeAvatar);
-  form.addEventListener('change', event => {
-    if (event.target.name === 'defaultAvatar' && !user.customAvatarUrl) preview.src = selectedDefaultAvatarSrc();
   });
   form.addEventListener('submit', saveProfile);
   load();

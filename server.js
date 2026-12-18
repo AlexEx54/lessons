@@ -41,7 +41,7 @@ const { startPasswordReset, cancelPasswordReset, verifyResetCode, completePasswo
 const { createSession, createToken, deleteSession, loginWithPassword } = require('./lib/session-store.js');
 const { MAX_DISPLAY_NAME_LENGTH, findOrCreateYandexUser, findUserByEmail, findUserById, normalizeEmail } = require('./lib/user-store.js');
 const {
-  avatarFilePath, confirmEmail, deleteEmailVerification, removeAvatar, replaceAvatar, startEmailVerification, updateProfile,
+  avatarFilePath, confirmEmail, deleteEmailVerification, replaceAvatar, startEmailVerification, updateProfile,
 } = require('./lib/profile-store.js');
 const { listNotifications, markNotificationRead } = require('./lib/notification-store.js');
 const { listSupportMessages, listSupportThreads, postSupportReply, postTeacherMessage } = require('./lib/support-store.js');
@@ -1670,13 +1670,11 @@ async function handleRequest(req, res) {
     return;
   }
 
-  if ((req.method === 'PUT' || req.method === 'DELETE') && pathname === '/api/profile/avatar') {
+  if (req.method === 'PUT' && pathname === '/api/profile/avatar') {
     const user = requireTeacherAuth(req, res);
     if (!user) return;
     try {
-      const updatedUser = req.method === 'PUT'
-        ? replaceAvatar(user.id, await readImageBody(req), AVATARS_DIR, database)
-        : removeAvatar(user.id, AVATARS_DIR, database);
+      const updatedUser = replaceAvatar(user.id, await readImageBody(req), AVATARS_DIR, database);
       json(res, 200, { user: updatedUser });
     } catch (error) {
       if (!error.statusCode) console.error('Cannot update avatar:', error);
