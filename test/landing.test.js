@@ -194,3 +194,35 @@ test('closing the dialog clears a revealed password and discards a late save res
   open();
   assert.equal(document.activeElement, form.elements.email);
 });
+
+test('landing pricing shows 14-day trial, three periods with ruble savings, and opens registration', t => {
+  const dom = new JSDOM(landing, { url: 'https://easyclass.test/', runScripts: 'outside-only' });
+  const { window } = dom;
+  t.after(() => window.close());
+  const { document } = window;
+  window.matchMedia = () => ({ matches: true, addEventListener() {} });
+  const modal = document.querySelector('dialog');
+  modal.showModal = () => { modal.open = true; };
+  for (const script of document.scripts) {
+    runInContext(fs.readFileSync(path.join(__dirname, '..', script.getAttribute('src')), 'utf8'), dom.getInternalVMContext());
+  }
+
+  const pricing = document.getElementById('pricing');
+  assert.match(pricing.textContent, /14 дней полного доступа бесплатно — карта не нужна/);
+  assert.match(pricing.textContent, /Что входит в полный доступ/);
+  assert.doesNotMatch(pricing.textContent, /Базовый/);
+  assert.equal(pricing.querySelectorAll('[data-soon]').length, 0);
+
+  const cards = [...pricing.querySelectorAll('.pricing-card')];
+  assert.equal(cards.length, 3);
+  assert.match(cards[0].textContent, /1 месяц[\s\S]*690 ₽[\s\S]*690 ₽ раз в месяц/);
+  assert.ok(cards[1].classList.contains('pricing-card--featured'));
+  assert.match(cards[1].textContent, /Популярный[\s\S]*6 месяцев[\s\S]*620 ₽[\s\S]*3 720 ₽ за полгода[\s\S]*Экономия 420 ₽/);
+  assert.match(cards[2].textContent, /1 год[\s\S]*550 ₽[\s\S]*6 600 ₽ за год[\s\S]*Экономия 1 680 ₽/);
+  assert.match(pricing.querySelector('.pricing__footnote').textContent, /После 14 дней[\s\S]*бесплатном доступе/);
+
+  cards[1].querySelector('.pricing-card__button').click();
+  assert.equal(modal.open, true);
+  assert.equal(document.getElementById('auth-register-panel').hidden, false);
+  assert.equal(document.getElementById('auth-login-panel').hidden, true);
+});

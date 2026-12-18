@@ -295,61 +295,59 @@
     <section class="pricing" id="pricing" aria-labelledby="pricing-title">
       <div class="pricing__inner">
         <h2 id="pricing-title">Тарифы</h2>
+        <p class="pricing__lead">14 дней полного доступа бесплатно — карта не нужна</p>
+
+        <div class="pricing__included">
+          <p class="pricing__included-title">Что входит в полный доступ</p>
+          <ul class="pricing__included-list">
+            <li>Вся библиотека интерактивных уроков A1–C1</li>
+            <li>Безлимитное количество классов и учеников</li>
+            <li>Постоянные ссылки для учеников без регистрации</li>
+            <li>Встроенные видеозвонки с чатом и обменом файлами</li>
+            <li>Автопроверка заданий и скрытые заметки учителя</li>
+            <li>Расписание и история проведённых занятий</li>
+          </ul>
+        </div>
 
         <div class="pricing__cards">
           <article class="pricing-card">
             <div class="pricing-card__body">
-              <p class="pricing-card__name">Базовый</p>
-              <p class="pricing-card__price">Бесплатно</p>
-              <p class="pricing-card__description">Попробуйте платформу и создайте первые уроки бесплатно.</p>
-              <ul class="pricing-card__features">
-                <li>Доступ к 3 демо-урокам</li>
-                <li>До 2 классов</li>
-                <li>Все интерактивные функции</li>
-              </ul>
+              <p class="pricing-card__name">1 месяц</p>
+              <p class="pricing-card__price"><strong>690 ₽</strong><span>/ мес</span></p>
+              <p class="pricing-card__billing">690 ₽ раз в месяц</p>
             </div>
             <div class="pricing-card__footer">
-              <p class="pricing-card__total"><strong>0 ₽</strong><span>/ мес.</span></p>
-              <a class="pricing-card__button" href="/app" data-auth-open="register">Начать бесплатно</a>
+              <a class="pricing-card__button" href="/app" data-auth-open="register">Попробовать 14 дней бесплатно</a>
             </div>
           </article>
 
           <article class="pricing-card pricing-card--featured">
-            <span class="pricing-card__badge">Популярно</span>
+            <span class="pricing-card__badge">Популярный</span>
             <div class="pricing-card__body">
-              <p class="pricing-card__name">Премиум</p>
-              <p class="pricing-card__price"><strong>990 ₽</strong><span>/ мес.</span></p>
-              <p class="pricing-card__description">Всё необходимое для эффективной и увлекательной работы.</p>
-              <ul class="pricing-card__features">
-                <li>Полный доступ ко всем урокам</li>
-                <li>Безлимитное количество классов</li>
-                <li>Интерактивные задания и автопроверка</li>
-                <li>Приоритетная поддержка</li>
-              </ul>
+              <p class="pricing-card__name">6 месяцев</p>
+              <p class="pricing-card__price"><strong>620 ₽</strong><span>/ мес</span></p>
+              <p class="pricing-card__billing">3 720 ₽ за полгода</p>
+              <p class="pricing-card__savings">Экономия 420 ₽</p>
             </div>
             <div class="pricing-card__footer">
-              <button class="pricing-card__button pricing-card__button--primary" type="button" data-soon="Тариф Премиум">Выбрать Премиум</button>
-              <p class="pricing-card__note">7 дней бесплатно, затем 990 ₽/мес.</p>
+              <a class="pricing-card__button pricing-card__button--primary" href="/app" data-auth-open="register">Попробовать 14 дней бесплатно</a>
             </div>
           </article>
 
           <article class="pricing-card">
             <div class="pricing-card__body">
-              <p class="pricing-card__name">Годовой</p>
-              <p class="pricing-card__price"><strong>8 990 ₽</strong><span>/ год</span></p>
-              <p class="pricing-card__description">Максимальная выгода при годовой подписке.</p>
-              <ul class="pricing-card__features">
-                <li>Все возможности тарифа Премиум</li>
-                <li>3 месяца в подарок</li>
-                <li>Выгоднее на 24%</li>
-              </ul>
+              <p class="pricing-card__name">1 год</p>
+              <p class="pricing-card__price"><strong>550 ₽</strong><span>/ мес</span></p>
+              <p class="pricing-card__billing">6 600 ₽ за год</p>
+              <p class="pricing-card__savings">Экономия 1 680 ₽</p>
             </div>
             <div class="pricing-card__footer">
-              <button class="pricing-card__button" type="button" data-soon="Годовой тариф">Выбрать годовой</button>
-              <p class="pricing-card__note">Экономия 2 890 ₽</p>
+              <a class="pricing-card__button" href="/app" data-auth-open="register">Попробовать 14 дней бесплатно</a>
             </div>
           </article>
         </div>
+
+        <p class="pricing__footnote">После 14 дней материалы и классы сохранятся: можно продолжить в бесплатном доступе (до 2 классов и 3 демо-урока) или оформить подписку в кабинете.</p>
       </div>
     </section>
 
@@ -621,7 +619,6 @@
     </section>
   </dialog>
 
-  <div class="landing-toast" id="landing-toast" role="status" aria-live="polite"></div>
   <script src="/assets/safe-next-path.js" defer></script>
   <script src="/assets/auth-forms.js" defer></script>
   <script src="/assets/resend-countdown.js" defer></script>

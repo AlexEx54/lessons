@@ -3,7 +3,6 @@
 
   const body = document.body;
   const menuToggle = document.getElementById('menu-toggle');
-  const toast = document.getElementById('landing-toast');
   const authModal = document.getElementById('auth-modal');
   const authTabs = [...(authModal?.querySelectorAll('[data-auth-tab]') || [])];
   const authPanels = {
@@ -19,7 +18,6 @@
   const { postJson, setAuthError, setAuthNotice, validEmail, checkNewPassword, setupPasswordReset, normalizeCode } = window.AuthForms;
   const closeReset = setupPasswordReset(loginForm);
   let authNextPath = '/app';
-  let toastTimer = null;
   let registrationToken = '';
   let resendTimer = null;
 
@@ -113,13 +111,6 @@
     body.classList.toggle('nav-open', open);
     menuToggle.setAttribute('aria-expanded', String(open));
     menuToggle.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
-  }
-
-  function showToast(label) {
-    toast.textContent = `${label}: раздел скоро появится.`;
-    toast.classList.add('landing-toast--visible');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove('landing-toast--visible'), 2400);
   }
 
   function setAuthTab(name, moveFocus = false) {
@@ -333,13 +324,6 @@
   }
 
   menuToggle.addEventListener('click', () => setMenu(!body.classList.contains('nav-open')));
-
-  document.querySelectorAll('[data-soon]').forEach(button => {
-    button.addEventListener('click', () => {
-      setMenu(false);
-      showToast(button.dataset.soon);
-    });
-  });
 
   document.querySelectorAll('.landing-nav a').forEach(link => {
     link.addEventListener('click', () => setMenu(false));
