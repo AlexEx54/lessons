@@ -6,7 +6,14 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { formatDays, getUserTariff } = require('../assets/tariff.js');
+const {
+  TARIFF_PLANS,
+  formatDateRu,
+  formatDays,
+  formatRubles,
+  getSubscriptionEndDate,
+  getUserTariff,
+} = require('../assets/tariff.js');
 const { openDatabase } = require('../lib/db.js');
 const { createSession, findUserBySessionToken } = require('../lib/session-store.js');
 const { createUser } = require('../lib/user-store.js');
@@ -71,4 +78,33 @@ test('formatDays inflects Russian day counts across singular, paucal, teen and p
   assert.equal(formatDays(14), '14 дней');
   assert.equal(formatDays(21), '21 день');
   assert.equal(formatDays(22), '22 дня');
+});
+
+test('formatRubles and formatDateRu format prices and dates for Russian UI', () => {
+  assert.equal(formatRubles(690), '690\u00a0₽');
+  assert.equal(formatRubles(1680), '1\u00a0680\u00a0₽');
+  assert.equal(formatRubles(3720), '3\u00a0720\u00a0₽');
+  assert.equal(formatRubles(6600), '6\u00a0600\u00a0₽');
+
+  assert.equal(formatDateRu(new Date(2026, 0, 5)), '05.01.2026');
+  assert.equal(formatDateRu(new Date(2026, 11, 18)), '18.12.2026');
+});
+
+test('getSubscriptionEndDate carries over remaining trial days and clamps short months', () => {
+  const oneMonth = TARIFF_PLANS.find(plan => plan.id === '1m');
+  const sixMonths = TARIFF_PLANS.find(plan => plan.id === '6m');
+  const jan31 = new Date(2026, 0, 31, 12, 0, 0).toISOString();
+
+  const trialClamped = getSubscriptionEndDate(oneMonth, { status: 'trial', trialEndsAt: jan31, daysLeft: 10 });
+  assert.equal(formatDateRu(trialClamped), '28.02.2026');
+
+  const trialSixMonths = getSubscriptionEndDate(sixMonths, { status: 'trial', trialEndsAt: jan31, daysLeft: 10 });
+  assert.equal(formatDateRu(trialSixMonths), '31.07.2026');
+
+  const today = new Date();
+  const expectedFree = new Date(today.getFullYear(), today.getMonth() + sixMonths.months, 1);
+  const lastDay = new Date(expectedFree.getFullYear(), expectedFree.getMonth() + 1, 0).getDate();
+  expectedFree.setDate(Math.min(today.getDate(), lastDay));
+  const freeSixMonths = getSubscriptionEndDate(sixMonths, { status: 'free', trialEndsAt: jan31, daysLeft: 0 });
+  assert.equal(formatDateRu(freeSixMonths), formatDateRu(expectedFree));
 });

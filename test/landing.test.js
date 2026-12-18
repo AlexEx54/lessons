@@ -6,9 +6,12 @@ const path = require('node:path');
 const test = require('node:test');
 const { runInContext } = require('node:vm');
 const { JSDOM } = require('jsdom');
+const { TARIFF_PLANS, TRIAL_DAYS, formatDays, formatRubles } = require('../assets/tariff.js');
 
 const landing = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const login = fs.readFileSync(path.join(__dirname, '../login.html'), 'utf8');
+const settings = fs.readFileSync(path.join(__dirname, '../settings.html'), 'utf8');
+const settingsScript = fs.readFileSync(path.join(__dirname, '../assets/settings.js'), 'utf8');
 
 test('landing navigation takes guests to the platform overview and lesson showcase', () => {
   const header = landing.match(/<header\b[\s\S]*?<\/header>/)[0];
@@ -207,19 +210,45 @@ test('landing pricing shows 14-day trial, three periods with ruble savings, and 
     runInContext(fs.readFileSync(path.join(__dirname, '..', script.getAttribute('src')), 'utf8'), dom.getInternalVMContext());
   }
 
+  const normalizeSpace = text => text.replace(/\s+/g, ' ').trim();
   const pricing = document.getElementById('pricing');
-  assert.match(pricing.textContent, /14 дней полного доступа бесплатно — карта не нужна/);
+  assert.match(normalizeSpace(pricing.textContent), new RegExp(`${formatDays(TRIAL_DAYS)} полного доступа бесплатно — карта не нужна`));
   assert.match(pricing.textContent, /Что входит в полный доступ/);
   assert.doesNotMatch(pricing.textContent, /Базовый/);
   assert.equal(pricing.querySelectorAll('[data-soon]').length, 0);
 
+  const settingsDom = new JSDOM(settings);
+  t.after(() => settingsDom.window.close());
+  const landingIncluded = [...pricing.querySelectorAll('.pricing__included-list li')].map(item => normalizeSpace(item.textContent));
+  const settingsIncluded = [...settingsDom.window.document.querySelectorAll('.tariff-included__list li')].map(item => normalizeSpace(item.textContent));
+  assert.deepEqual(landingIncluded, settingsIncluded);
+
   const cards = [...pricing.querySelectorAll('.pricing-card')];
-  assert.equal(cards.length, 3);
-  assert.match(cards[0].textContent, /1 месяц[\s\S]*690 ₽[\s\S]*690 ₽ раз в месяц/);
-  assert.ok(cards[1].classList.contains('pricing-card--featured'));
-  assert.match(cards[1].textContent, /Популярный[\s\S]*6 месяцев[\s\S]*620 ₽[\s\S]*3 720 ₽ за полгода[\s\S]*Экономия 420 ₽/);
-  assert.match(cards[2].textContent, /1 год[\s\S]*550 ₽[\s\S]*6 600 ₽ за год[\s\S]*Экономия 1 680 ₽/);
-  assert.match(pricing.querySelector('.pricing__footnote').textContent, /После 14 дней[\s\S]*бесплатном доступе/);
+  assert.equal(cards.length, TARIFF_PLANS.length);
+  TARIFF_PLANS.forEach((plan, index) => {
+    const card = cards[index];
+    assert.equal(card.classList.contains('pricing-card--featured'), plan.featured);
+    assert.equal(normalizeSpace(card.querySelector('.pricing-card__name').textContent), plan.title);
+    assert.equal(
+      normalizeSpace(card.querySelector('.pricing-card__price strong').textContent),
+      normalizeSpace(formatRubles(plan.monthlyPrice)),
+    );
+    assert.equal(
+      normalizeSpace(card.querySelector('.pricing-card__billing').textContent),
+      normalizeSpace(`${formatRubles(plan.totalPrice)} ${plan.billingSuffix}`),
+    );
+    const badge = card.querySelector('.pricing-card__badge');
+    assert.equal(badge ? normalizeSpace(badge.textContent) : null, plan.featured ? 'Популярный' : null);
+    const savings = card.querySelector('.pricing-card__savings');
+    assert.equal(
+      savings ? normalizeSpace(savings.textContent) : null,
+      plan.savings > 0 ? normalizeSpace(`Экономия ${formatRubles(plan.savings)}`) : null,
+    );
+  });
+
+  const freeLimitCopy = 'до 2 классов и 3 демо-урока';
+  assert.match(pricing.querySelector('.pricing__footnote').textContent, new RegExp(`После ${formatDays(TRIAL_DAYS)}[\\s\\S]*бесплатном доступе[\\s\\S]*${freeLimitCopy}`));
+  assert.match(settingsScript, new RegExp(freeLimitCopy));
 
   cards[1].querySelector('.pricing-card__button').click();
   assert.equal(modal.open, true);

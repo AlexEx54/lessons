@@ -73,6 +73,9 @@ test('settings page is available to teachers only', async t => {
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /<a class="nav-item nav-item--active" href="\/settings" aria-current="page">/);
+  assert.match(html, /<script src="\/assets\/tariff\.js" defer><\/script>/);
+  assert.match(html, /id="settings-tabs"/);
+  assert.match(html, /id="settings-panel-tariff"/);
   assert.match(html, /id="settings-form"/);
   assert.match(html, /src="\/assets\/images\/teacher-avatar-transparent\.webp" alt="" width="62" height="62" data-user-avatar/);
 });
@@ -84,6 +87,8 @@ test('teacher changes name and default avatar', async t => {
   assert.equal(initial.defaultAvatar, 'female');
   assert.equal(initial.customAvatarUrl, null);
   assert.equal(initial.avatarUrl, '/assets/images/teacher-avatar-transparent.webp');
+  assert.equal(initial.tariff.status, 'trial');
+  assert.equal(initial.tariff.daysLeft, 14);
 
   for (const body of [
     { displayName: '   ', defaultAvatar: 'male' },
