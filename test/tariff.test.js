@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { getUserTariff } = require('../assets/tariff.js');
+const { formatDays, getUserTariff } = require('../assets/tariff.js');
 const { openDatabase } = require('../lib/db.js');
 const { createSession, findUserBySessionToken } = require('../lib/session-store.js');
 const { createUser } = require('../lib/user-store.js');
@@ -60,4 +60,15 @@ test('session lookup returns computed trial and free tariff from stored user cre
   const afterTrial = findUserBySessionToken(token, database);
   assert.equal(afterTrial.tariff.status, 'free');
   assert.equal(afterTrial.tariff.daysLeft, 0);
+});
+
+test('formatDays inflects Russian day counts across singular, paucal, teen and plural forms', () => {
+  assert.equal(formatDays(1), '1 день');
+  assert.equal(formatDays(2), '2 дня');
+  assert.equal(formatDays(4), '4 дня');
+  assert.equal(formatDays(5), '5 дней');
+  assert.equal(formatDays(11), '11 дней');
+  assert.equal(formatDays(14), '14 дней');
+  assert.equal(formatDays(21), '21 день');
+  assert.equal(formatDays(22), '22 дня');
 });

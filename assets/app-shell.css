@@ -1270,7 +1270,7 @@ p { margin: 0; }
   z-index: 20;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 190px;
+  min-width: 224px;
   padding: 8px;
   border: 1px solid rgba(63, 46, 110, 0.12);
   border-radius: 14px;
@@ -1335,6 +1335,39 @@ p { margin: 0; }
 .mobile-profile-menu a:hover,
 .mobile-profile-menu button:hover {
   background: #f4f0ff;
+}
+
+.profile-menu a.profile-menu__tariff,
+.mobile-profile-menu a.profile-menu__tariff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.profile-menu__tariff-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--purple);
+  background: var(--purple-soft);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.profile-menu__tariff-icon {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 body[data-auth-state="authenticated"] .profile-menu__login,
