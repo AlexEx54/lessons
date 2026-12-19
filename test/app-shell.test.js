@@ -270,7 +270,7 @@ test('teacher sees tariff link with trial gift icon or free label in both profil
   });
 
   assert.equal(
-    (trialHtml.match(/<a class="profile-menu__tariff" href="\/settings\?tab=tariff" role="menuitem"><span>Тариф<\/span><span class="profile-menu__tariff-badge"><svg class="profile-menu__tariff-icon"[\s\S]*?<\/svg>14 дней<\/span><\/a>/g) || []).length,
+    (trialHtml.match(/<a class="profile-menu__tariff" href="\/settings\?tab=subscription" role="menuitem"><span>Подписка<\/span><span class="profile-menu__tariff-badge"><svg class="profile-menu__tariff-icon"[\s\S]*?<\/svg>14 дней<\/span><\/a>/g) || []).length,
     2,
   );
 
@@ -285,7 +285,7 @@ test('teacher sees tariff link with trial gift icon or free label in both profil
   });
 
   assert.equal(
-    (freeHtml.match(/<a class="profile-menu__tariff" href="\/settings\?tab=tariff" role="menuitem"><span>Тариф<\/span><span class="profile-menu__tariff-badge">Бесплатный<\/span><\/a>/g) || []).length,
+    (freeHtml.match(/<a class="profile-menu__tariff" href="\/settings\?tab=subscription" role="menuitem"><span>Подписка<\/span><span class="profile-menu__tariff-badge">Бесплатно<\/span><\/a>/g) || []).length,
     2,
   );
   assert.doesNotMatch(freeHtml, /profile-menu__tariff-icon/);
@@ -299,6 +299,6 @@ test('admin and guest do not see the profile menu tariff link', async () => {
 
   for (const html of [adminHtml, guestHtml]) {
     assert.doesNotMatch(html, /profile-menu__tariff/);
-    assert.doesNotMatch(html, /\/settings\?tab=tariff/);
+    assert.doesNotMatch(html, /\/settings\?tab=subscription/);
   }
 });

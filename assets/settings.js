@@ -39,7 +39,7 @@
   let resendTimer;
   let user = null;
 
-  if (requestedTab === 'tariff') profilePanel.hidden = true;
+  if (requestedTab === 'subscription') profilePanel.hidden = true;
 
   async function request(url, options) {
     const response = await fetch(url, options).catch(() => {
@@ -219,17 +219,17 @@
 
   function setActiveTab(tab, syncUrl = true) {
     activeTab = tab;
-    const isTariff = tab === 'tariff';
+    const isSubscription = tab === 'subscription';
     tabButtons.forEach(button => {
       const selected = button.dataset.tab === tab;
       button.setAttribute('aria-selected', String(selected));
       button.tabIndex = selected ? 0 : -1;
     });
-    profilePanel.hidden = isTariff;
-    tariffPanel.hidden = !isTariff;
+    profilePanel.hidden = isSubscription;
+    tariffPanel.hidden = !isSubscription;
     if (syncUrl) {
       const url = new URL(window.location.href);
-      if (isTariff) url.searchParams.set('tab', 'tariff');
+      if (isSubscription) url.searchParams.set('tab', 'subscription');
       else url.searchParams.delete('tab');
       window.history.replaceState(null, '', url);
     }
@@ -300,7 +300,7 @@
       if (payload.user.tariff) {
         renderTariff(payload.user.tariff);
         settingsTabs.hidden = false;
-        setActiveTab(requestedTab === 'tariff' ? 'tariff' : 'profile', false);
+        setActiveTab(requestedTab === 'subscription' ? 'subscription' : 'profile', false);
       } else {
         profilePanel.hidden = false;
       }
