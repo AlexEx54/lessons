@@ -304,7 +304,9 @@
       state.lesson = lesson;
       const meta = lesson.meta || {};
       document.title = `${meta.title || meta.topic || 'Урок'} — EasyClass`;
-      byId('lesson-title').textContent = `${meta.title || meta.topic || 'Новый урок'} (${meta.level || 'A2'})`;
+      // The header cuts a long title at two lines; the tooltip keeps it whole.
+      const title = byId('lesson-title');
+      title.textContent = title.title = `${meta.title || meta.topic || 'Новый урок'} (${meta.level || 'A2'})`;
       byId('lesson-number').textContent = `Lesson ${meta.lessonNumber || 1} of 1`;
       byId('total-time').textContent = formatTime((meta.durationMinutes || 45) * 60);
       stages.replaceChildren(...lesson.stages.map(stageButton));

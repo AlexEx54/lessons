@@ -168,7 +168,7 @@
     peerPresent = role === 'teacher' ? present.length > 0 : teacher;
     paint();
     if (role === 'teacher' && isGroup) {
-      // Below 1440 px the names hide with the label, so the button keeps their number.
+      // In the compact header the names hide with the label, so the button keeps their number.
       studentCount.hidden = !present.length;
       studentCount.textContent = String(present.length);
       setStatus(peerPresent ? `В классе: ${present.join(', ')}` : 'Ожидаем учеников', peerPresent ? 'connected' : 'waiting');
