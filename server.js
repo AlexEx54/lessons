@@ -10,7 +10,7 @@ loadDotEnv(path.join(__dirname, '.env'));
 
 const { renderAppPage } = require('./lib/app-shell.js');
 const { withClassModal } = require('./lib/class-modal-kit.js');
-const { canScheduleLessons } = require('./assets/tariff.js');
+const { canScheduleLessons, findTariffPlan, getUserTariff } = require('./assets/tariff.js');
 const {
   clearSessionCookie,
   clearYandexStateCookie,
@@ -44,6 +44,18 @@ const { MAX_DISPLAY_NAME_LENGTH, findOrCreateYandexUser, findUserByEmail, findUs
 const {
   avatarFilePath, confirmEmail, deleteEmailVerification, replaceAvatar, startEmailVerification, updateProfile,
 } = require('./lib/profile-store.js');
+const { completePayment, createPayment, findUserPayment } = require('./lib/payment-store.js');
+const {
+  ROBOKASSA_PAYMENT_URL,
+  buildPaymentFormFields,
+  fetchOperationState,
+  parseInvId,
+  parseOutSumKopecks,
+  resultSignature,
+  robokassaConfig,
+  successSignature,
+  verifySignature,
+} = require('./lib/robokassa.js');
 const { listNotifications, markNotificationRead } = require('./lib/notification-store.js');
 const { listSupportMessages, listSupportThreads, postSupportReply, postTeacherMessage } = require('./lib/support-store.js');
 const { fetchYandexProfile, yandexAuthorizeUrl, yandexConfig } = require('./lib/yandex-auth.js');
@@ -607,9 +619,17 @@ function requireAdminAuth(req, res) {
   return user;
 }
 
-function redirect(res, location, extraHeaders = {}) {
-  res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...extraHeaders });
+function redirect(res, location, extraHeaders = {}, statusCode = 302) {
+  res.writeHead(statusCode, { Location: location, 'Cache-Control': 'no-store', ...extraHeaders });
   res.end();
+}
+
+async function readRobokassaParams(req, requestUrl) {
+  if (req.method === 'POST') {
+    const raw = (await readRawBody(req, 16 * 1024)).toString('utf8');
+    return new URLSearchParams(raw);
+  }
+  return requestUrl.searchParams;
 }
 
 function loginRedirect(pathname) {
@@ -1688,6 +1708,134 @@ async function handleRequest(req, res) {
       if (!error.statusCode) console.error('Cannot update avatar:', error);
       json(res, error.statusCode || 500, { error: error.statusCode ? error.message : 'Не удалось сохранить аватарку.' });
     }
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/payments/checkout') {
+    const user = requireTeacherAuth(req, res);
+    if (!user) return;
+    if (user.role !== 'teacher') {
+      json(res, 403, { error: 'Оплата подписки доступна только преподавателю.' });
+      return;
+    }
+    const config = robokassaConfig();
+    if (!config) {
+      json(res, 503, { error: 'Оплата временно недоступна.' });
+      return;
+    }
+    const body = await readJsonBody(req).catch(() => null);
+    const plan = body && typeof body.planId === 'string' ? findTariffPlan(body.planId) : null;
+    if (!plan) {
+      json(res, 400, { error: 'Выберите доступный тариф.' });
+      return;
+    }
+    const payment = createPayment({ userId: user.id, planId: plan.id }, database);
+    const fields = buildPaymentFormFields(config, payment, plan, user.email);
+    json(res, 201, { paymentId: payment.id, action: ROBOKASSA_PAYMENT_URL, fields });
+    return;
+  }
+
+  if ((req.method === 'POST' || req.method === 'GET') && pathname === '/api/payments/robokassa/result') {
+    const config = robokassaConfig();
+    if (!config) {
+      res.writeHead(503, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    const params = await readRobokassaParams(req, requestUrl).catch(() => null);
+    const outSum = params?.get('OutSum')?.trim() || '';
+    const rawInvId = params?.get('InvId')?.trim() || '';
+    const signature = params?.get('SignatureValue')?.trim() || '';
+    const invId = parseInvId(rawInvId);
+    const paidAmountKopecks = parseOutSumKopecks(outSum);
+    if (!outSum || !rawInvId || !signature || invId === null || paidAmountKopecks === null) {
+      res.writeHead(400, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    if (!verifySignature(resultSignature(config, outSum, rawInvId), signature)) {
+      console.warn(`Robokassa callback rejected: invalid signature for InvId=${invId}`);
+      res.writeHead(403, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    const result = completePayment({ paymentId: invId, paidAmountKopecks }, database);
+    if (result.status === 'paid' || result.status === 'already_paid') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(`OK${invId}`);
+      return;
+    }
+    if (result.status === 'not_found') {
+      console.warn(`Robokassa callback rejected: unknown InvId=${invId}`);
+      res.writeHead(404, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    console.warn(`Robokassa callback rejected: amount mismatch for InvId=${invId}`);
+    res.writeHead(400, { 'Cache-Control': 'no-store' });
+    res.end();
+    return;
+  }
+
+  if ((req.method === 'GET' || req.method === 'POST') && pathname === '/api/payments/robokassa/success') {
+    const params = await readRobokassaParams(req, requestUrl).catch(() => new URLSearchParams());
+    const outSum = params.get('OutSum')?.trim() || '';
+    const rawInvId = params.get('InvId')?.trim() || '';
+    const signature = params.get('SignatureValue')?.trim() || '';
+    const invId = parseInvId(rawInvId);
+    const config = robokassaConfig();
+    const valid = Boolean(
+      config && outSum && rawInvId && signature && invId !== null
+      && verifySignature(successSignature(config, outSum, rawInvId), signature),
+    );
+    // SuccessURL is a browser redirect only; subscription activation happens in ResultURL / OpStateExt.
+    // 303 converts a cross-site POST from Robokassa into a top-level GET so SameSite=Lax cookies stay attached.
+    redirect(
+      res,
+      valid ? `/settings?tab=subscription&payment=success&invId=${invId}` : '/settings?tab=subscription',
+      {},
+      303,
+    );
+    return;
+  }
+
+  if ((req.method === 'GET' || req.method === 'POST') && pathname === '/api/payments/robokassa/fail') {
+    await readRobokassaParams(req, requestUrl).catch(() => null);
+    redirect(res, '/settings?tab=subscription&payment=fail', {}, 303);
+    return;
+  }
+
+  const paymentDetail = pathname.match(/^\/api\/payments\/([^/]+)$/);
+  if (req.method === 'GET' && paymentDetail) {
+    const user = requireTeacherAuth(req, res);
+    if (!user) return;
+    const paymentId = parseInvId(paymentDetail[1]);
+    if (paymentId === null) {
+      json(res, 400, { error: 'Некорректный номер платежа.' });
+      return;
+    }
+    let payment = findUserPayment(paymentId, user.id, database);
+    if (!payment) {
+      json(res, 404, { error: 'Платёж не найден.' });
+      return;
+    }
+    if (payment.status === 'pending') {
+      try {
+        const state = await fetchOperationState(robokassaConfig(), payment.id);
+        if (state.status === 'found' && state.code === 100) {
+          const completed = completePayment({
+            paymentId: payment.id,
+            paidAmountKopecks: state.outSumKopecks ?? payment.amountRub * 100,
+            paidAt: state.stateDateMs ?? Date.now(),
+          }, database);
+          if (completed.payment) payment = completed.payment;
+        }
+      } catch (error) {
+        console.warn(`Robokassa OpStateExt check failed for InvId=${payment.id}:`, error.message);
+      }
+    }
+    const freshUser = findUserById(user.id, database);
+    json(res, 200, { payment, tariff: getUserTariff(freshUser) });
     return;
   }
 

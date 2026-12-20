@@ -59,6 +59,9 @@ Set these environment variables in the production `.env` on the VPS:
 - `YANDEX_REDIRECT_URI`: must exactly match a Redirect URI of that app; production is `https://www.easyclass-edu.ru/api/auth/yandex/callback`. Without these three variables the «Войти с Яндекс ID» button returns to `/login` with an error.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`: mailbox for registration, profile email verification and password recovery. Production uses `mail.easyclass-edu.ru`, `465`, `noreply@easyclass-edu.ru` and that mailbox's password (see «Mail»). All require SMTP in production. Without SMTP, local development prints only registration codes to the console. Profile verification and password recovery always require SMTP.
 - `MAIL_FROM`: optional sender header; defaults to `EasyClass <SMTP_USER>`.
+- `ROBOKASSA_MERCHANT_LOGIN`, `ROBOKASSA_PASSWORD1`, `ROBOKASSA_PASSWORD2`: Robokassa shop credentials (`npm run robokassa:setup -- prod` writes them to `/opt/teach_platform/.env`). In Robokassa shop settings set `ResultURL` to `https://www.easyclass-edu.ru/api/payments/robokassa/result` (POST), `SuccessURL` to `https://www.easyclass-edu.ru/api/payments/robokassa/success` (POST or GET), and `FailURL` to `https://www.easyclass-edu.ru/api/payments/robokassa/fail` (POST or GET).
+- `ROBOKASSA_HASH_ALGORITHM`: hash algorithm configured in Robokassa (`MD5`, `SHA256`, or `SHA512`; defaults to `SHA256`).
+- `ROBOKASSA_IS_TEST`: set `1` for test payments (uses Robokassa test passwords and disables `OpStateExt`), `0` for live payments.
 
 ## Caddy
 

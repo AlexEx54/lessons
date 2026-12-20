@@ -3,10 +3,8 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
 const { openDatabase } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
 const { createSession } = require('../lib/session-store.js');
@@ -14,6 +12,7 @@ const { listClasses, updateClass, deleteClass, listClassHistory, createClassSess
 const { putMedia } = require('./helpers/media.js');
 const { joinClass, classOverview, pickStudent, authorizeSession } = require('../lib/class-live-store.js');
 const { addLibraryLesson } = require('./helpers/library.js');
+const { startServer } = require('./helpers/server.js');
 function fixture(t, dbPath = ':memory:') {
   const db = openDatabase(dbPath);
   t.after(() => db.close());
@@ -246,27 +245,6 @@ test('the class home lists upcoming sessions nearest first and past ones newest 
   assert.equal(overview.current.cover, running.cover);
   assert.throws(() => classOverview({ headers: {} }, 'missing', db), { statusCode: 404 });
 });
-async function startServer(t, dir, dbPath) {
-  const probe = net.createServer();
-  await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
-  const port = probe.address().port;
-  await new Promise(resolve => probe.close(resolve));
-  const server = spawn(process.execPath, ['server.js'], {
-    cwd: path.join(__dirname, '..'),
-    env: { ...process.env, APP_DB_PATH: dbPath, DRAFT_ASSETS_DIR: dir, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'test' },
-    stdio: 'ignore',
-  });
-  t.after(async () => { server.kill(); await new Promise(resolve => (server.exitCode !== null ? resolve() : server.once('exit', resolve))); });
-  const base = `http://127.0.0.1:${port}`;
-  let ready = false;
-  for (let i = 0; i < 80; i += 1) {
-    try { ready = (await fetch(`${base}/health`)).ok; } catch {}
-    if (ready) break;
-    await new Promise(resolve => setTimeout(resolve, 50));
-  }
-  assert.ok(ready);
-  return base;
-}
 
 test('session API creates once, renders schedule and teacher lesson, protects all routes and supports snapshot audio ranges', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'classes-http-'));
