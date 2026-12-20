@@ -38,14 +38,31 @@
     }),
   ]);
 
-  function getUserTariff(user) {
+  function findTariffPlan(planId) {
+    return TARIFF_PLANS.find(plan => plan.id === planId) || null;
+  }
+
+  function getUserTariff(user, now = Date.now()) {
     if (user.role !== 'teacher') return null;
+    const nowMs = Number(now);
     const trialEndsAtMs = Date.parse(user.created_at) + TRIAL_DAYS * DAY_MS;
-    const remainingMs = trialEndsAtMs - Date.now();
+    const trialEndsAt = new Date(trialEndsAtMs).toISOString();
+    const subscriptionEndsAt = user.subscription_ends_at || null;
+    const subscriptionEndsAtMs = subscriptionEndsAt ? Date.parse(subscriptionEndsAt) : NaN;
+    if (subscriptionEndsAtMs > nowMs) {
+      return {
+        status: 'active',
+        trialEndsAt,
+        subscriptionEndsAt,
+        daysLeft: Math.ceil((subscriptionEndsAtMs - nowMs) / DAY_MS),
+      };
+    }
+    const remainingMs = trialEndsAtMs - nowMs;
     const daysLeft = remainingMs > 0 ? Math.ceil(remainingMs / DAY_MS) : 0;
     return {
       status: daysLeft > 0 ? 'trial' : 'expired',
-      trialEndsAt: new Date(trialEndsAtMs).toISOString(),
+      trialEndsAt,
+      subscriptionEndsAt,
       daysLeft,
     };
   }
@@ -73,12 +90,29 @@
     return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
   }
 
-  function getSubscriptionEndDate(plan, tariff) {
-    const base = tariff.status === 'trial' ? new Date(tariff.trialEndsAt) : new Date();
-    const end = new Date(base.getFullYear(), base.getMonth() + plan.months, 1);
-    const lastDay = new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
-    end.setDate(Math.min(base.getDate(), lastDay));
-    return end;
+  function addMonthsUtc(baseDate, months) {
+    const targetYear = baseDate.getUTCFullYear();
+    const targetMonth = baseDate.getUTCMonth() + months;
+    const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(
+      targetYear,
+      targetMonth,
+      Math.min(baseDate.getUTCDate(), lastDay),
+      baseDate.getUTCHours(),
+      baseDate.getUTCMinutes(),
+      baseDate.getUTCSeconds(),
+      baseDate.getUTCMilliseconds(),
+    ));
+  }
+
+  function getSubscriptionStartDate(tariff, now = Date.now()) {
+    if (tariff.status === 'active' && tariff.subscriptionEndsAt) return new Date(tariff.subscriptionEndsAt);
+    if (tariff.status === 'trial') return new Date(tariff.trialEndsAt);
+    return new Date(now);
+  }
+
+  function getSubscriptionEndDate(plan, tariff, now = Date.now()) {
+    return addMonthsUtc(getSubscriptionStartDate(tariff, now), plan.months);
   }
 
   const api = Object.freeze({
@@ -86,10 +120,12 @@
     TRIAL_DAYS,
     TARIFF_PLANS,
     canScheduleLessons,
+    findTariffPlan,
     formatDateRu,
     formatDays,
     formatRubles,
     getSubscriptionEndDate,
+    getSubscriptionStartDate,
     getUserTariff,
   });
 

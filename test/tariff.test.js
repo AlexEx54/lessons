@@ -10,10 +10,12 @@ const {
   TARIFF_PLANS,
   TRIAL_DAYS,
   canScheduleLessons,
+  findTariffPlan,
   formatDateRu,
   formatDays,
   formatRubles,
   getSubscriptionEndDate,
+  getSubscriptionStartDate,
   getUserTariff,
 } = require('../assets/tariff.js');
 const { openDatabase } = require('../lib/db.js');
@@ -41,9 +43,40 @@ test('new teacher starts a 14-day trial and keeps trial status until the last da
 test('teacher moves to expired status after 14 days and admin has no tariff', () => {
   const expired = getUserTariff({ role: 'teacher', created_at: isoOffset(-(14 * DAY_MS + 60 * 1000)) });
   assert.equal(expired.status, 'expired');
+  assert.equal(expired.subscriptionEndsAt, null);
   assert.equal(expired.daysLeft, 0);
 
   assert.equal(getUserTariff({ role: 'admin', created_at: isoOffset(0) }), null);
+});
+
+test('getUserTariff returns active status while subscription_ends_at is in the future and preserves it when expired', () => {
+  const now = Date.parse('2026-06-10T10:00:00.000Z');
+  const createdAt = '2026-01-01T10:00:00.000Z';
+
+  const active = getUserTariff({
+    role: 'teacher',
+    created_at: createdAt,
+    subscription_ends_at: '2026-07-10T10:00:00.000Z',
+  }, now);
+  assert.equal(active.status, 'active');
+  assert.equal(active.subscriptionEndsAt, '2026-07-10T10:00:00.000Z');
+  assert.equal(active.daysLeft, 30);
+
+  const expiredPaid = getUserTariff({
+    role: 'teacher',
+    created_at: createdAt,
+    subscription_ends_at: '2026-06-09T10:00:00.000Z',
+  }, now);
+  assert.equal(expiredPaid.status, 'expired');
+  assert.equal(expiredPaid.subscriptionEndsAt, '2026-06-09T10:00:00.000Z');
+  assert.equal(expiredPaid.daysLeft, 0);
+});
+
+test('findTariffPlan resolves known plans and returns null for unknown ids', () => {
+  assert.equal(findTariffPlan('1m')?.totalPrice, 690);
+  assert.equal(findTariffPlan('6m')?.months, 6);
+  assert.equal(findTariffPlan('12m')?.totalPrice, 6600);
+  assert.equal(findTariffPlan('unknown'), null);
 });
 
 test('session lookup returns computed trial and expired tariff from stored user created_at', t => {
@@ -92,23 +125,29 @@ test('formatRubles and formatDateRu format prices and dates for Russian UI', () 
   assert.equal(formatDateRu(new Date(2026, 11, 18)), '18.12.2026');
 });
 
-test('getSubscriptionEndDate carries over remaining trial days and clamps short months', () => {
-  const oneMonth = TARIFF_PLANS.find(plan => plan.id === '1m');
-  const sixMonths = TARIFF_PLANS.find(plan => plan.id === '6m');
-  const jan31 = new Date(2026, 0, 31, 12, 0, 0).toISOString();
+test('getSubscriptionEndDate carries over remaining trial or active days and clamps short months in UTC', () => {
+  const oneMonth = findTariffPlan('1m');
+  const sixMonths = findTariffPlan('6m');
+  const jan31 = '2026-01-31T12:30:00.000Z';
+  const now = Date.parse('2026-06-10T09:15:00.000Z');
 
-  const trialClamped = getSubscriptionEndDate(oneMonth, { status: 'trial', trialEndsAt: jan31, daysLeft: 10 });
+  const trialClamped = getSubscriptionEndDate(oneMonth, { status: 'trial', trialEndsAt: jan31, subscriptionEndsAt: null, daysLeft: 10 }, now);
+  assert.equal(trialClamped.toISOString(), '2026-02-28T12:30:00.000Z');
   assert.equal(formatDateRu(trialClamped), '28.02.2026');
 
-  const trialSixMonths = getSubscriptionEndDate(sixMonths, { status: 'trial', trialEndsAt: jan31, daysLeft: 10 });
-  assert.equal(formatDateRu(trialSixMonths), '31.07.2026');
+  const leapClamped = getSubscriptionEndDate(oneMonth, { status: 'trial', trialEndsAt: '2028-01-31T12:30:00.000Z', subscriptionEndsAt: null, daysLeft: 10 }, now);
+  assert.equal(leapClamped.toISOString(), '2028-02-29T12:30:00.000Z');
 
-  const today = new Date();
-  const expectedFree = new Date(today.getFullYear(), today.getMonth() + sixMonths.months, 1);
-  const lastDay = new Date(expectedFree.getFullYear(), expectedFree.getMonth() + 1, 0).getDate();
-  expectedFree.setDate(Math.min(today.getDate(), lastDay));
-  const expiredSixMonths = getSubscriptionEndDate(sixMonths, { status: 'expired', trialEndsAt: jan31, daysLeft: 0 });
-  assert.equal(formatDateRu(expiredSixMonths), formatDateRu(expectedFree));
+  const trialSixMonths = getSubscriptionEndDate(sixMonths, { status: 'trial', trialEndsAt: jan31, subscriptionEndsAt: null, daysLeft: 10 }, now);
+  assert.equal(trialSixMonths.toISOString(), '2026-07-31T12:30:00.000Z');
+
+  const activeTariff = { status: 'active', trialEndsAt: jan31, subscriptionEndsAt: '2026-08-31T08:00:00.000Z', daysLeft: 82 };
+  assert.equal(getSubscriptionStartDate(activeTariff, now).toISOString(), '2026-08-31T08:00:00.000Z');
+  assert.equal(getSubscriptionEndDate(oneMonth, activeTariff, now).toISOString(), '2026-09-30T08:00:00.000Z');
+
+  const expiredTariff = { status: 'expired', trialEndsAt: jan31, subscriptionEndsAt: null, daysLeft: 0 };
+  assert.equal(getSubscriptionStartDate(expiredTariff, now).toISOString(), '2026-06-10T09:15:00.000Z');
+  assert.equal(getSubscriptionEndDate(sixMonths, expiredTariff, now).toISOString(), '2026-12-10T09:15:00.000Z');
 });
 
 test('terms page matches trial duration and paid subscription periods without retired tier names', () => {
