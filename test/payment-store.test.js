@@ -9,7 +9,7 @@ const test = require('node:test');
 
 const { canScheduleLessons, getUserTariff } = require('../assets/tariff.js');
 const { applyMigrations, openDatabase } = require('../lib/db.js');
-const { completePayment, createPayment, failPayment, findUserPayment, listPendingPayments } = require('../lib/payment-store.js');
+const { completePayment, createPayment, failPayment, findUserPayment, listPendingPayments, previewPromoCode } = require('../lib/payment-store.js');
 const { createSession, findUserBySessionToken } = require('../lib/session-store.js');
 const { createUser, findUserById } = require('../lib/user-store.js');
 
@@ -228,4 +228,44 @@ test('migration 039 upgrades a populated pre-039 database without losing users',
   const paid = completePayment({ paymentId: payment.id, paidAmountKopecks: 69000 }, database);
   assert.equal(paid.status, 'paid');
   assert.equal(getUserTariff(findUserById(existing.id, database)).status, 'active');
+});
+
+test('promo codes lower payment amount across plans and reject invalid codes or env config', t => {
+  const database = createTestDatabase(t);
+  const teacher = createUser({ email: 'promo@example.com', displayName: 'А', passwordHash: '' }, database);
+  const env = { PAYMENT_PROMO_CODES: ' Promo_Ten:10, big_one:9999 ' };
+
+  assert.deepEqual(previewPromoCode({ planId: '12m', promoCode: '  PROMO_TEN  ' }, env), {
+    amountRub: 10,
+    promoCode: 'promo_ten',
+  });
+  // Never makes a plan more expensive than its base price.
+  assert.deepEqual(previewPromoCode({ planId: '1m', promoCode: 'big_one' }, env), {
+    amountRub: 690,
+    promoCode: 'big_one',
+  });
+
+  assert.throws(
+    () => previewPromoCode({ planId: '6m', promoCode: 'unknown' }, env),
+    error => error.statusCode === 400,
+  );
+  assert.throws(
+    () => previewPromoCode({ planId: '6m', promoCode: 'promo_ten' }, { PAYMENT_PROMO_CODES: 'broken' }),
+    /Invalid PAYMENT_PROMO_CODES/,
+  );
+
+  const payment = createPayment({ userId: teacher.id, planId: '12m', promoCode: 'PROMO_TEN' }, database, env);
+  assert.equal(payment.amountRub, 10);
+  assert.equal(payment.promoCode, 'promo_ten');
+  assert.equal(payment.months, 12);
+
+  assert.throws(
+    () => createPayment({ userId: teacher.id, planId: '12m', promoCode: 'disabled' }, database, {}),
+    error => error.statusCode === 400,
+  );
+
+  const paid = completePayment({ paymentId: payment.id, paidAmountKopecks: 1000 }, database);
+  assert.equal(paid.status, 'paid');
+  assert.equal(paid.payment.promoCode, 'promo_ten');
+  assert.equal(getUserTariff(findUserById(teacher.id, database)).status, 'active');
 });

@@ -77,6 +77,8 @@ test('settings page is available to teachers only', async t => {
   assert.match(html, /id="settings-tabs"/);
   assert.match(html, /id="settings-panel-tariff"/);
   assert.match(html, /id="tariff-notice"/);
+  assert.match(html, /id="tariff-promo-toggle"/);
+  assert.match(html, /id="tariff-promo-input"/);
   assert.match(html, /id="tariff-submit"/);
   assert.match(html, /id="tariff-error"/);
   assert.match(html, /id="settings-form"/);
@@ -85,6 +87,7 @@ test('settings page is available to teachers only', async t => {
 
   const settingsScript = fs.readFileSync(path.join(ROOT, 'assets', 'settings.js'), 'utf8');
   assert.doesNotMatch(settingsScript, /TARIFF_TOAST|Онлайн-оплата скоро заработает/);
+  assert.match(settingsScript, /\/api\/payments\/promo/);
   assert.match(settingsScript, /\/api\/payments\/checkout/);
   assert.match(settingsScript, /\/api\/payments\/\$\{encodeURIComponent/);
 });

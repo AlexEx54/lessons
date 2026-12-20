@@ -62,6 +62,7 @@ Set these environment variables in the production `.env` on the VPS:
 - `ROBOKASSA_MERCHANT_LOGIN`, `ROBOKASSA_PASSWORD1`, `ROBOKASSA_PASSWORD2`: Robokassa shop credentials (`npm run robokassa:setup -- prod` writes them to `/opt/teach_platform/.env`). In Robokassa shop settings set `ResultURL` to `https://www.easyclass-edu.ru/api/payments/robokassa/result` (POST), `SuccessURL` to `https://www.easyclass-edu.ru/api/payments/robokassa/success` (POST or GET), and `FailURL` to `https://www.easyclass-edu.ru/api/payments/robokassa/fail` (POST or GET).
 - `ROBOKASSA_HASH_ALGORITHM`: hash algorithm configured in Robokassa (`MD5`, `SHA256`, or `SHA512`; defaults to `SHA256`).
 - `ROBOKASSA_IS_TEST`: set `1` for test payments (uses Robokassa test passwords and disables `OpStateExt`), `0` for live payments.
+- `PAYMENT_PROMO_CODES`: optional comma-separated `code:amount_rub` promo codes (e.g. `testpromo:10`) checked server-side on `POST /api/payments/promo` and `POST /api/payments/checkout`.
 
 ## Caddy
 

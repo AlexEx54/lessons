@@ -104,16 +104,33 @@
       </div>
     </section>
 
-    <form class="settings-section tariff-checkout" id="tariff-form" aria-labelledby="tariff-plans-title">
+    <section class="settings-section tariff-checkout" id="tariff-checkout" aria-labelledby="tariff-plans-title">
       <h3 id="tariff-plans-title">Выберите период подписки</h3>
-      <div class="tariff-plans" id="tariff-plans" role="radiogroup" aria-labelledby="tariff-plans-title"></div>
+      <form id="tariff-form" aria-labelledby="tariff-plans-title">
+        <div class="tariff-plans" id="tariff-plans" role="radiogroup" aria-labelledby="tariff-plans-title"></div>
+      </form>
+      <form class="tariff-promo" id="tariff-promo">
+        <button class="tariff-promo__toggle" id="tariff-promo-toggle" type="button" aria-expanded="false" aria-controls="tariff-promo-box">Есть промокод?</button>
+        <div class="tariff-promo__box" id="tariff-promo-box" hidden>
+          <div class="tariff-promo__row">
+            <input class="settings-input tariff-promo__input" id="tariff-promo-input" type="text" maxlength="64"
+                   placeholder="Введите промокод" autocomplete="off" spellcheck="false" aria-label="Промокод" />
+            <button class="settings-button settings-button--compact" id="tariff-promo-apply" type="submit">Применить</button>
+          </div>
+          <p class="settings-error" id="tariff-promo-error" role="alert" hidden></p>
+        </div>
+        <div class="tariff-promo__applied" id="tariff-promo-applied" hidden>
+          <span class="tariff-promo__chip" id="tariff-promo-label"></span>
+          <button class="tariff-promo__remove" id="tariff-promo-remove" type="button">Убрать</button>
+        </div>
+      </form>
       <div class="tariff-summary">
         <p class="tariff-summary__text" id="tariff-summary"></p>
-        <button class="settings-button settings-button--primary tariff-summary__submit" id="tariff-submit" type="submit">Оформить подписку</button>
+        <button class="settings-button settings-button--primary tariff-summary__submit" id="tariff-submit" type="submit" form="tariff-form">Оформить подписку</button>
       </div>
       <p class="settings-error" id="tariff-error" role="alert" hidden></p>
       <p class="settings-hint tariff-footnote">Оплата по СБП или картой, чек придёт на почту. <a href="/terms" target="_blank" rel="noopener">Условия оплаты и возврата</a>.</p>
-    </form>
+    </section>
 
     <section class="settings-section tariff-included" aria-labelledby="tariff-included-title">
       <h3 id="tariff-included-title">Что входит в полный доступ</h3>

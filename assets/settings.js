@@ -17,8 +17,18 @@
   const tariffProgressTrack = document.getElementById('tariff-progress-track');
   const tariffProgressFill = document.getElementById('tariff-progress-fill');
   const tariffProgressMeta = document.getElementById('tariff-progress-meta');
+  const tariffCheckout = document.getElementById('tariff-checkout');
   const tariffForm = document.getElementById('tariff-form');
   const tariffPlans = document.getElementById('tariff-plans');
+  const tariffPromoForm = document.getElementById('tariff-promo');
+  const tariffPromoToggle = document.getElementById('tariff-promo-toggle');
+  const tariffPromoBox = document.getElementById('tariff-promo-box');
+  const tariffPromoInput = document.getElementById('tariff-promo-input');
+  const tariffPromoApply = document.getElementById('tariff-promo-apply');
+  const tariffPromoError = document.getElementById('tariff-promo-error');
+  const tariffPromoApplied = document.getElementById('tariff-promo-applied');
+  const tariffPromoLabel = document.getElementById('tariff-promo-label');
+  const tariffPromoRemove = document.getElementById('tariff-promo-remove');
   const tariffSummary = document.getElementById('tariff-summary');
   const tariffSubmit = document.getElementById('tariff-submit');
   const tariffError = document.getElementById('tariff-error');
@@ -42,6 +52,7 @@
   const paymentResult = initialParams.get('payment');
   const paymentInvId = initialParams.get('invId');
   let activeTab = 'profile';
+  let appliedPromo = null;
   let emailToken = '';
   let pollingPayment = false;
   let resendTimer;
@@ -248,6 +259,30 @@
     tariffError.hidden = !message;
   }
 
+  function showPromoError(message = '') {
+    tariffPromoError.textContent = message;
+    tariffPromoError.hidden = !message;
+  }
+
+  function setPromoBusy(busy) {
+    tariffPromoInput.disabled = busy;
+    tariffPromoApply.disabled = busy;
+    tariffPromoApply.textContent = busy ? 'Проверяем…' : 'Применить';
+  }
+
+  function renderPromoState() {
+    const hasPromo = Boolean(appliedPromo);
+    tariffPromoApplied.hidden = !hasPromo;
+    if (hasPromo) {
+      tariffPromoLabel.textContent = `Промокод ${appliedPromo.code} применён`;
+      tariffPromoToggle.hidden = true;
+      tariffPromoToggle.setAttribute('aria-expanded', 'false');
+      tariffPromoBox.hidden = true;
+    } else {
+      tariffPromoToggle.hidden = false;
+    }
+  }
+
   function showTariffNotice(message = '', tone = 'info') {
     tariffNotice.textContent = message;
     tariffNotice.hidden = !message;
@@ -260,8 +295,8 @@
   }
 
   function setTariffBusy(busy, busyLabel = 'Переходим к оплате…') {
-    tariffForm.inert = busy;
-    tariffForm.setAttribute('aria-busy', String(busy));
+    tariffCheckout.inert = busy;
+    tariffCheckout.setAttribute('aria-busy', String(busy));
     tariffSubmit.disabled = busy;
     tariffSubmit.textContent = busy ? busyLabel : tariffSubmitLabel();
   }
@@ -289,9 +324,17 @@
     const plan = window.Tariff.findTariffPlan(selectedId);
     if (!plan || !user?.tariff) return;
     const endDate = window.Tariff.formatDateRu(window.Tariff.getSubscriptionEndDate(plan, user.tariff));
+    const effectivePrice = appliedPromo ? Math.min(plan.totalPrice, appliedPromo.amountRub) : plan.totalPrice;
+    const priceNodes = effectivePrice < plan.totalPrice
+      ? [
+        createEl('s', 'tariff-summary__old', window.Tariff.formatRubles(plan.totalPrice)),
+        ' ',
+        createEl('strong', '', window.Tariff.formatRubles(effectivePrice)),
+      ]
+      : [createEl('strong', '', window.Tariff.formatRubles(plan.totalPrice))];
     tariffSummary.replaceChildren(
       'К оплате: ',
-      createEl('strong', '', window.Tariff.formatRubles(plan.totalPrice)),
+      ...priceNodes,
       ' · полный доступ до ',
       createEl('strong', '', endDate),
     );
@@ -374,6 +417,49 @@
     checkoutForm.submit();
   }
 
+  async function applyPromoCode(event) {
+    event?.preventDefault();
+    showPromoError();
+    showTariffError();
+    const promoCode = tariffPromoInput.value.trim();
+    if (!promoCode) {
+      showPromoError('Введите промокод.');
+      tariffPromoInput.focus();
+      return;
+    }
+    const planId = tariffForm.elements.tariffPlan.value;
+    let failed = false;
+    setPromoBusy(true);
+    try {
+      const payload = await request('/api/payments/promo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId, promoCode }),
+      });
+      appliedPromo = { code: payload.promoCode, amountRub: payload.amountRub };
+      renderPromoState();
+      updateTariffSummary();
+    } catch (error) {
+      failed = true;
+      showPromoError(error.message);
+    } finally {
+      setPromoBusy(false);
+      if (failed) tariffPromoInput.focus();
+    }
+  }
+
+  function removePromoCode() {
+    appliedPromo = null;
+    tariffPromoInput.value = '';
+    showPromoError();
+    showTariffError();
+    renderPromoState();
+    tariffPromoBox.hidden = true;
+    tariffPromoToggle.setAttribute('aria-expanded', 'false');
+    updateTariffSummary();
+    tariffPromoToggle.focus();
+  }
+
   async function startCheckout(event) {
     event.preventDefault();
     showTariffError();
@@ -384,7 +470,7 @@
       const payload = await request('/api/payments/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId }),
+        body: JSON.stringify({ planId, ...(appliedPromo ? { promoCode: appliedPromo.code } : {}) }),
       });
       submitRobokassaForm(payload.action, payload.fields);
     } catch (error) {
@@ -499,6 +585,16 @@
     showTariffError();
     updateTariffSummary();
   });
+  tariffPromoToggle.addEventListener('click', () => {
+    const opening = tariffPromoBox.hidden;
+    tariffPromoBox.hidden = !opening;
+    tariffPromoToggle.setAttribute('aria-expanded', String(opening));
+    showPromoError();
+    if (opening) tariffPromoInput.focus();
+  });
+  tariffPromoInput.addEventListener('input', () => showPromoError());
+  tariffPromoForm.addEventListener('submit', applyPromoCode);
+  tariffPromoRemove.addEventListener('click', removePromoCode);
   tariffForm.addEventListener('submit', startCheckout);
   window.addEventListener('pageshow', () => {
     document.querySelector('[data-robokassa-checkout]')?.remove();

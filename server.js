@@ -44,7 +44,7 @@ const { MAX_DISPLAY_NAME_LENGTH, findOrCreateYandexUser, findUserByEmail, findUs
 const {
   avatarFilePath, confirmEmail, deleteEmailVerification, replaceAvatar, startEmailVerification, updateProfile,
 } = require('./lib/profile-store.js');
-const { completePayment, createPayment, failPayment, findUserPayment, listPendingPayments } = require('./lib/payment-store.js');
+const { completePayment, createPayment, failPayment, findUserPayment, listPendingPayments, previewPromoCode } = require('./lib/payment-store.js');
 const {
   ROBOKASSA_PAYMENT_URL,
   buildPaymentFormFields,
@@ -202,6 +202,7 @@ const codeMailLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 
 const resetVerifyLimiter = createRateLimiter({ limit: 50, windowMs: 60 * 60 * 1000 });
 // Generous for a real conversation, but stops a script from flooding every admin's bell.
 const supportMessageLimiter = createRateLimiter({ limit: 20, windowMs: 10 * 60 * 1000 });
+const promoCheckLimiter = createRateLimiter({ limit: 20, windowMs: 10 * 60 * 1000 });
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_DRAFT_AUDIO_BYTES = 20 * 1024 * 1024;
 const IMAGE_TYPES = Object.freeze({
@@ -1773,6 +1774,29 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (req.method === 'POST' && pathname === '/api/payments/promo') {
+    const user = requireTeacherAuth(req, res);
+    if (!user) return;
+    if (user.role !== 'teacher') {
+      json(res, 403, { error: 'Оплата подписки доступна только преподавателю.' });
+      return;
+    }
+    const retryAfter = promoCheckLimiter.retryAfter(user.id);
+    if (rejectRateLimit(res, retryAfter, 'Слишком много проверок промокода. Попробуйте через несколько минут.')) return;
+    const body = await readJsonBody(req).catch(() => null);
+    try {
+      const pricing = previewPromoCode({ planId: body?.planId, promoCode: body?.promoCode });
+      json(res, 200, pricing);
+    } catch (error) {
+      if (error.statusCode) {
+        json(res, error.statusCode, { error: error.message });
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+
   if (req.method === 'POST' && pathname === '/api/payments/checkout') {
     const user = requireTeacherAuth(req, res);
     if (!user) return;
@@ -1786,9 +1810,13 @@ async function handleRequest(req, res) {
       return;
     }
     const body = await readJsonBody(req).catch(() => null);
+    if (body?.promoCode != null && body?.promoCode !== '') {
+      const retryAfter = promoCheckLimiter.retryAfter(user.id);
+      if (rejectRateLimit(res, retryAfter, 'Слишком много проверок промокода. Попробуйте через несколько минут.')) return;
+    }
     let payment;
     try {
-      payment = createPayment({ userId: user.id, planId: body?.planId }, database);
+      payment = createPayment({ userId: user.id, planId: body?.planId, promoCode: body?.promoCode }, database);
     } catch (error) {
       if (error.statusCode) {
         json(res, error.statusCode, { error: error.message });

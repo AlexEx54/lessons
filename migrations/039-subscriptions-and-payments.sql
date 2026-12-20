@@ -4,6 +4,7 @@ CREATE TABLE payments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   plan_id TEXT NOT NULL CHECK (length(plan_id) > 0),
+  promo_code TEXT,
   amount_rub INTEGER NOT NULL CHECK (amount_rub > 0),
   months INTEGER NOT NULL CHECK (months > 0),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed')),

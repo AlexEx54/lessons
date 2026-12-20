@@ -480,3 +480,77 @@ test('Robokassa checkout, ResultURL idempotency, Success/Fail 303 redirects, and
   });
   assert.equal(unlockedSchedule.status, 201);
 });
+
+test('promo code endpoint validates code and lowers checkout amount and receipt sum', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-robokassa-promo-'));
+  const dbPath = path.join(dir, 'app.sqlite');
+  const db = openDatabase(dbPath);
+  t.after(() => {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const teacher = createUser({
+    email: 'promo@test.local',
+    displayName: 'Promo Teacher',
+    role: 'teacher',
+    passwordHash: 'unused',
+  }, db);
+  const teacherCookie = `teach_session=${createSession(teacher.id, db).token}`;
+  const env = { ...TEST_ENV, PAYMENT_PROMO_CODES: 'demo_ten:10' };
+  const config = robokassaConfig(env);
+  const base = await startServer(t, dir, dbPath, env);
+
+  const badPromo = await fetch(`${base}/api/payments/promo`, {
+    method: 'POST',
+    headers: { Cookie: teacherCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ planId: '6m', promoCode: 'nope' }),
+  });
+  assert.equal(badPromo.status, 400);
+
+  const okPromo = await fetch(`${base}/api/payments/promo`, {
+    method: 'POST',
+    headers: { Cookie: teacherCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ planId: '6m', promoCode: ' DEMO_TEN ' }),
+  });
+  assert.equal(okPromo.status, 200);
+  assert.deepEqual(await okPromo.json(), { promoCode: 'demo_ten', amountRub: 10 });
+
+  const badCheckout = await fetch(`${base}/api/payments/checkout`, {
+    method: 'POST',
+    headers: { Cookie: teacherCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ planId: '6m', promoCode: 'nope' }),
+  });
+  assert.equal(badCheckout.status, 400);
+
+  const checkoutRes = await fetch(`${base}/api/payments/checkout`, {
+    method: 'POST',
+    headers: { Cookie: teacherCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ planId: '6m', promoCode: 'demo_ten' }),
+  });
+  assert.equal(checkoutRes.status, 201);
+  const checkout = await checkoutRes.json();
+  assert.equal(checkout.fields.OutSum, '10.00');
+  const receipt = JSON.parse(decodeURIComponent(checkout.fields.Receipt));
+  assert.equal(receipt.items[0].sum, 10);
+
+  const resultRes = await fetch(`${base}/api/payments/robokassa/result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      OutSum: '10.00',
+      InvId: String(checkout.paymentId),
+      SignatureValue: resultSignature(config, '10.00', String(checkout.paymentId)),
+    }).toString(),
+  });
+  assert.equal(resultRes.status, 200);
+  assert.equal(await resultRes.text(), `OK${checkout.paymentId}`);
+
+  const paidStatus = await (await fetch(`${base}/api/payments/${checkout.paymentId}`, {
+    headers: { Cookie: teacherCookie },
+  })).json();
+  assert.equal(paidStatus.payment.status, 'paid');
+  assert.equal(paidStatus.payment.amountRub, 10);
+  assert.equal(paidStatus.payment.promoCode, 'demo_ten');
+  assert.equal(paidStatus.tariff.status, 'active');
+});
