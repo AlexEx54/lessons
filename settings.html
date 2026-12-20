@@ -88,6 +88,8 @@
   </div>
 
   <div class="settings-tabpanel settings-tariff" id="settings-panel-tariff" role="tabpanel" aria-labelledby="settings-tab-tariff" hidden>
+    <p class="tariff-notice" id="tariff-notice" role="status" aria-live="polite" hidden></p>
+
     <section class="settings-section tariff-status" id="tariff-status" aria-labelledby="tariff-status-title">
       <div class="tariff-status__top">
         <span class="tariff-status__badge" id="tariff-status-badge"></span>
@@ -107,8 +109,9 @@
       <div class="tariff-plans" id="tariff-plans" role="radiogroup" aria-labelledby="tariff-plans-title"></div>
       <div class="tariff-summary">
         <p class="tariff-summary__text" id="tariff-summary"></p>
-        <button class="settings-button settings-button--primary tariff-summary__submit" type="submit">Оформить подписку</button>
+        <button class="settings-button settings-button--primary tariff-summary__submit" id="tariff-submit" type="submit">Оформить подписку</button>
       </div>
+      <p class="settings-error" id="tariff-error" role="alert" hidden></p>
       <p class="settings-hint tariff-footnote">Оплата по СБП или картой, чек придёт на почту. <a href="/terms" target="_blank" rel="noopener">Условия оплаты и возврата</a>.</p>
     </form>
 

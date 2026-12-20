@@ -76,9 +76,17 @@ test('settings page is available to teachers only', async t => {
   assert.match(html, /<script src="\/assets\/tariff\.js" defer><\/script>/);
   assert.match(html, /id="settings-tabs"/);
   assert.match(html, /id="settings-panel-tariff"/);
+  assert.match(html, /id="tariff-notice"/);
+  assert.match(html, /id="tariff-submit"/);
+  assert.match(html, /id="tariff-error"/);
   assert.match(html, /id="settings-form"/);
   assert.match(html, /id="settings-avatar-custom-option"/);
   assert.match(html, /src="\/assets\/images\/teacher-avatar-transparent\.webp" alt="" width="62" height="62" data-user-avatar/);
+
+  const settingsScript = fs.readFileSync(path.join(ROOT, 'assets', 'settings.js'), 'utf8');
+  assert.doesNotMatch(settingsScript, /TARIFF_TOAST|Онлайн-оплата скоро заработает/);
+  assert.match(settingsScript, /\/api\/payments\/checkout/);
+  assert.match(settingsScript, /\/api\/payments\/\$\{encodeURIComponent/);
 });
 
 test('teacher changes name and avatar choice', async t => {

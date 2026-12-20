@@ -19,7 +19,6 @@ const {
   parseOutSumKopecks,
   resultSignature,
   robokassaConfig,
-  successSignature,
   verifySignature,
 } = require('../lib/robokassa.js');
 const { addLibraryLesson } = require('./helpers/library.js');
@@ -41,10 +40,13 @@ const EMPTY_ROBOKASSA_ENV = Object.freeze({
   ROBOKASSA_IS_TEST: '',
 });
 
-test('robokassaConfig reads credentials, normalizes algorithm, and rejects incomplete or invalid config', () => {
+test('robokassaConfig reads credentials, normalizes algorithm, and throws on invalid algorithm', () => {
   assert.equal(robokassaConfig({}), null);
   assert.equal(robokassaConfig({ ...TEST_ENV, ROBOKASSA_PASSWORD2: '   ' }), null);
-  assert.equal(robokassaConfig({ ...TEST_ENV, ROBOKASSA_HASH_ALGORITHM: 'SHA1' }), null);
+  assert.throws(
+    () => robokassaConfig({ ...TEST_ENV, ROBOKASSA_HASH_ALGORITHM: 'SHA1' }),
+    /Unsupported ROBOKASSA_HASH_ALGORITHM: SHA1/,
+  );
 
   assert.deepEqual(robokassaConfig(TEST_ENV), {
     merchantLogin: 'easyclass_shop',
@@ -139,14 +141,13 @@ test('buildPaymentFormFields produces NPD fiscal receipt, Moscow ExpirationDate,
   assert.equal(withoutEmail.IsTest, '0');
 });
 
-test('resultSignature, successSignature, and verifySignature handle case-insensitive hex and raw OutSum', () => {
+test('resultSignature and verifySignature handle case-insensitive hex and raw OutSum', () => {
   const config = robokassaConfig(TEST_ENV);
   const resSig = resultSignature(config, '690.000000', '9');
-  const sucSig = successSignature(config, '690.00', '9');
+  const otherSig = resultSignature(config, '690.00', '9');
 
   assert.equal(verifySignature(resSig, resSig.toUpperCase()), true);
-  assert.equal(verifySignature(sucSig, sucSig), true);
-  assert.equal(verifySignature(resSig, sucSig), false);
+  assert.equal(verifySignature(resSig, otherSig), false);
   assert.equal(verifySignature(resSig, 'z'.repeat(resSig.length)), false);
   assert.equal(verifySignature(resSig, resSig.slice(0, -2)), false);
 });
@@ -200,6 +201,18 @@ test('fetchOperationState skips OpStateExt in test mode and parses live XML resp
   fetchHandler = async () => ({
     ok: true,
     status: 200,
+    text: async () => '<OperationStateResponse><Result><Code>0</Code></Result><State><Code>100</Code></State><Info /></OperationStateResponse>',
+  });
+  assert.deepEqual(await fetchOperationState(liveConfig, 12), {
+    status: 'found',
+    code: 100,
+    outSumKopecks: null,
+    stateDateMs: null,
+  });
+
+  fetchHandler = async () => ({
+    ok: true,
+    status: 200,
     text: async () => '<OperationStateResponse><Result><Code>3</Code></Result></OperationStateResponse>',
   });
   assert.deepEqual(await fetchOperationState(liveConfig, 999), { status: 'not_found' });
@@ -242,7 +255,7 @@ test('payment endpoints return 503 when Robokassa is not configured', async t =>
   });
   assert.equal(result.status, 503);
 
-  const success = await fetch(`${base}/api/payments/robokassa/success?OutSum=690.00&InvId=1&SignatureValue=abc`, {
+  const success = await fetch(`${base}/api/payments/robokassa/success?OutSum=690.00&InvId=abc`, {
     redirect: 'manual',
   });
   assert.equal(success.status, 303);
@@ -354,8 +367,7 @@ test('Robokassa checkout, ResultURL idempotency, Success/Fail 303 redirects, and
   assert.equal(pendingStatus.payment.status, 'pending');
   assert.equal(pendingStatus.tariff.status, 'expired');
 
-  // SuccessURL returns 303 and never activates subscription.
-  const validSuccessSig = successSignature(config, '3720.00', String(checkout.paymentId));
+  // SuccessURL returns 303 with parsed InvId and never activates subscription.
   const successPost = await fetch(`${base}/api/payments/robokassa/success`, {
     method: 'POST',
     redirect: 'manual',
@@ -363,7 +375,6 @@ test('Robokassa checkout, ResultURL idempotency, Success/Fail 303 redirects, and
     body: new URLSearchParams({
       OutSum: '3720.00',
       InvId: String(checkout.paymentId),
-      SignatureValue: validSuccessSig.toUpperCase(),
     }).toString(),
   });
   assert.equal(successPost.status, 303);
@@ -373,7 +384,7 @@ test('Robokassa checkout, ResultURL idempotency, Success/Fail 303 redirects, and
   );
 
   const invalidSuccess = await fetch(
-    `${base}/api/payments/robokassa/success?OutSum=3720.00&InvId=${checkout.paymentId}&SignatureValue=deadbeef`,
+    `${base}/api/payments/robokassa/success?OutSum=3720.00&InvId=bad`,
     { redirect: 'manual' },
   );
   assert.equal(invalidSuccess.status, 303);

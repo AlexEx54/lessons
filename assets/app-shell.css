@@ -1359,6 +1359,11 @@ p { margin: 0; }
   white-space: nowrap;
 }
 
+.profile-menu__tariff-badge--active {
+  color: #16794b;
+  background: #e8f8ef;
+}
+
 .profile-menu__tariff-icon {
   width: 13px;
   height: 13px;

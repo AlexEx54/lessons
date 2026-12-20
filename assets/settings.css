@@ -37,6 +37,7 @@
 .settings-choice[hidden],
 .settings-email[hidden],
 .settings-email__verification[hidden],
+.tariff-notice[hidden],
 .tariff-progress[hidden] { display: none; }
 
 .settings-tab {
@@ -349,7 +350,35 @@
   gap: 18px;
 }
 
+.tariff-notice {
+  padding: 14px 18px;
+  border: 1px solid #dcd5fb;
+  border-radius: 14px;
+  color: #3f2b8a;
+  background: #f6f3ff;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.tariff-notice--success {
+  border-color: #bfe8d0;
+  color: #14663f;
+  background: #edfbf3;
+}
+
+.tariff-notice--warning {
+  border-color: #f3d9ae;
+  color: #84500e;
+  background: #fff8eb;
+}
+
 .tariff-status { gap: 12px; }
+
+.tariff-status--active {
+  border-color: #bfe8d0;
+  background: linear-gradient(180deg, #f3fcf7 0%, #fff 100%);
+}
 
 .tariff-status--trial {
   border-color: #dcd5fb;
@@ -371,6 +400,11 @@
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
+}
+
+.tariff-status--active .tariff-status__badge {
+  color: #16794b;
+  background: #e8f8ef;
 }
 
 .tariff-status--trial .tariff-status__badge {
@@ -411,6 +445,7 @@
 }
 
 .tariff-checkout { gap: 18px; }
+.tariff-checkout[aria-busy="true"] { cursor: wait; }
 
 .tariff-plans {
   display: grid;

@@ -6,7 +6,7 @@ CREATE TABLE payments (
   plan_id TEXT NOT NULL CHECK (length(plan_id) > 0),
   amount_rub INTEGER NOT NULL CHECK (amount_rub > 0),
   months INTEGER NOT NULL CHECK (months > 0),
-  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed')),
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
   paid_at TEXT,

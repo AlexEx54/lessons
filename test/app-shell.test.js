@@ -293,6 +293,28 @@ test('teacher sees tariff link with trial gift icon or inactive label in both pr
   assert.match(expiredHtml, /id="class-modal" data-scheduling-locked="true"/);
   assert.match(expiredHtml, /Подписка от 550\u00a0₽\/мес/);
   assert.doesNotMatch(expiredHtml, /\{\{[A-Z_]+\}\}/);
+
+  const activeHtml = await renderAppPage('home', {
+    user: {
+      id: 'teacher-3',
+      displayName: 'Мария',
+      email: 'maria@example.com',
+      role: 'teacher',
+      tariff: {
+        status: 'active',
+        trialEndsAt: '2026-11-01T00:00:00.000Z',
+        subscriptionEndsAt: '2027-05-01T00:00:00.000Z',
+        daysLeft: 180,
+      },
+    },
+  });
+
+  assert.equal(
+    (activeHtml.match(/<a class="profile-menu__tariff" href="\/settings\?tab=subscription" role="menuitem"><span>Подписка<\/span><span class="profile-menu__tariff-badge profile-menu__tariff-badge--active">Активна<\/span><\/a>/g) || []).length,
+    2,
+  );
+  assert.doesNotMatch(activeHtml, /profile-menu__tariff-icon/);
+  assert.match(activeHtml, /id="class-modal" data-scheduling-locked="false"/);
 });
 
 test('admin and guest do not see the profile menu tariff link', async () => {

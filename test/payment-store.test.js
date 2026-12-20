@@ -9,7 +9,7 @@ const test = require('node:test');
 
 const { canScheduleLessons, getUserTariff } = require('../assets/tariff.js');
 const { applyMigrations, openDatabase } = require('../lib/db.js');
-const { completePayment, createPayment, findUserPayment } = require('../lib/payment-store.js');
+const { completePayment, createPayment, failPayment, findUserPayment, listPendingPayments } = require('../lib/payment-store.js');
 const { createSession, findUserBySessionToken } = require('../lib/session-store.js');
 const { createUser, findUserById } = require('../lib/user-store.js');
 
@@ -157,6 +157,40 @@ test('findUserPayment scopes lookup to the payment owner', t => {
   assert.equal(findUserPayment(payment.id, owner.id, database)?.id, payment.id);
   assert.equal(findUserPayment(payment.id, other.id, database), null);
   assert.equal(findUserPayment(999999, owner.id, database), null);
+});
+
+test('listPendingPayments returns newest recent pending payments within limit', t => {
+  const database = createTestDatabase(t);
+  const teacher = createUser({ email: 'pending@example.com', displayName: 'А', passwordHash: '' }, database);
+  const now = Date.parse('2026-06-10T12:00:00.000Z');
+
+  createPayment({ userId: teacher.id, planId: '1m', now: now - 30 * 60 * 60 * 1000 }, database);
+  const paid = createPayment({ userId: teacher.id, planId: '1m', now: now - 2 * 60 * 60 * 1000 }, database);
+  completePayment({ paymentId: paid.id, paidAmountKopecks: 69000, paidAt: now - 60 * 60 * 1000 }, database);
+  const olderRecent = createPayment({ userId: teacher.id, planId: '6m', now: now - 60 * 60 * 1000 }, database);
+  const newestRecent = createPayment({ userId: teacher.id, planId: '12m', now: now - 5 * 60 * 1000 }, database);
+
+  const allRecent = listPendingPayments({ since: now - DAY_MS }, database);
+  assert.deepEqual(allRecent.map(item => item.id), [newestRecent.id, olderRecent.id]);
+
+  const limited = listPendingPayments({ since: now - DAY_MS, limit: 1 }, database);
+  assert.deepEqual(limited.map(item => item.id), [newestRecent.id]);
+});
+
+test('failPayment marks pending payments as failed without overwriting paid ones', t => {
+  const database = createTestDatabase(t);
+  const teacher = createUser({ email: 'fail@example.com', displayName: 'А', passwordHash: '' }, database);
+  const now = Date.parse('2026-06-10T12:00:00.000Z');
+
+  const pending = createPayment({ userId: teacher.id, planId: '1m', now }, database);
+  const failed = failPayment(pending.id, database);
+  assert.equal(failed.status, 'failed');
+  assert.deepEqual(listPendingPayments({ since: now - DAY_MS }, database), []);
+
+  const paid = createPayment({ userId: teacher.id, planId: '1m', now }, database);
+  completePayment({ paymentId: paid.id, paidAmountKopecks: 69000, paidAt: now }, database);
+  assert.equal(failPayment(paid.id, database).status, 'paid');
+  assert.equal(failPayment(999999, database), null);
 });
 
 test('migration 039 upgrades a populated pre-039 database without losing users', t => {

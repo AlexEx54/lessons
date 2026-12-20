@@ -2,11 +2,13 @@
   'use strict';
 
   const AVATAR_SIZE = 256;
-  const TARIFF_TOAST = 'Онлайн-оплата скоро заработает — подключим её в ближайшем обновлении.';
+  const PAYMENT_NOTICE_KEY = 'easyclass:paymentNotice';
+  const PAYMENT_POLL_DELAYS_MS = [1500, 2000, 2500, 3000, 3000];
   const settingsTabs = document.getElementById('settings-tabs');
   const tabButtons = [...settingsTabs.querySelectorAll('[role="tab"]')];
   const profilePanel = document.getElementById('settings-panel-profile');
   const tariffPanel = document.getElementById('settings-panel-tariff');
+  const tariffNotice = document.getElementById('tariff-notice');
   const tariffStatus = document.getElementById('tariff-status');
   const tariffStatusBadge = document.getElementById('tariff-status-badge');
   const tariffStatusTitle = document.getElementById('tariff-status-title');
@@ -18,6 +20,8 @@
   const tariffForm = document.getElementById('tariff-form');
   const tariffPlans = document.getElementById('tariff-plans');
   const tariffSummary = document.getElementById('tariff-summary');
+  const tariffSubmit = document.getElementById('tariff-submit');
+  const tariffError = document.getElementById('tariff-error');
   const form = document.getElementById('settings-form');
   const submitButton = document.getElementById('settings-submit');
   const customAvatarOption = document.getElementById('settings-avatar-custom-option');
@@ -33,13 +37,17 @@
   const verification = document.getElementById('email-verification');
   const codeInput = emailForm.elements.code;
   const emailError = emailForm.querySelector('[role="alert"]');
-  const requestedTab = new URLSearchParams(window.location.search).get('tab');
+  const initialParams = new URLSearchParams(window.location.search);
+  const requestedTab = initialParams.get('tab');
+  const paymentResult = initialParams.get('payment');
+  const paymentInvId = initialParams.get('invId');
   let activeTab = 'profile';
   let emailToken = '';
+  let pollingPayment = false;
   let resendTimer;
   let user = null;
 
-  if (requestedTab === 'subscription') profilePanel.hidden = true;
+  if (requestedTab === 'subscription' || paymentResult) profilePanel.hidden = true;
 
   async function request(url, options) {
     const response = await fetch(url, options).catch(() => {
@@ -235,9 +243,51 @@
     }
   }
 
+  function showTariffError(message = '') {
+    tariffError.textContent = message;
+    tariffError.hidden = !message;
+  }
+
+  function showTariffNotice(message = '', tone = 'info') {
+    tariffNotice.textContent = message;
+    tariffNotice.hidden = !message;
+    tariffNotice.classList.toggle('tariff-notice--success', tone === 'success');
+    tariffNotice.classList.toggle('tariff-notice--warning', tone === 'warning');
+  }
+
+  function tariffSubmitLabel() {
+    return user?.tariff?.status === 'active' ? 'Продлить подписку' : 'Оформить подписку';
+  }
+
+  function setTariffBusy(busy, busyLabel = 'Переходим к оплате…') {
+    tariffForm.inert = busy;
+    tariffForm.setAttribute('aria-busy', String(busy));
+    tariffSubmit.disabled = busy;
+    tariffSubmit.textContent = busy ? busyLabel : tariffSubmitLabel();
+  }
+
+  function savePaymentNotice(message) {
+    try {
+      window.sessionStorage.setItem(PAYMENT_NOTICE_KEY, message);
+    } catch {
+      // Ignore storage failures in restricted browsing modes.
+    }
+  }
+
+  function takePaymentNotice() {
+    try {
+      const message = window.sessionStorage.getItem(PAYMENT_NOTICE_KEY);
+      if (message) window.sessionStorage.removeItem(PAYMENT_NOTICE_KEY);
+      return message || '';
+    } catch {
+      return '';
+    }
+  }
+
   function updateTariffSummary() {
     const selectedId = tariffForm.elements.tariffPlan.value;
-    const plan = window.Tariff.TARIFF_PLANS.find(item => item.id === selectedId);
+    const plan = window.Tariff.findTariffPlan(selectedId);
+    if (!plan || !user?.tariff) return;
     const endDate = window.Tariff.formatDateRu(window.Tariff.getSubscriptionEndDate(plan, user.tariff));
     tariffSummary.replaceChildren(
       'К оплате: ',
@@ -247,26 +297,8 @@
     );
   }
 
-  function renderTariff(tariff) {
-    const isTrial = tariff.status === 'trial';
-    tariffStatus.classList.toggle('tariff-status--trial', isTrial);
-    tariffStatusBadge.textContent = isTrial ? 'Пробный период' : 'Подписка не активна';
-    tariffStatusTitle.textContent = isTrial
-      ? `Осталось ${window.Tariff.formatDays(tariff.daysLeft)} полного доступа`
-      : 'Пробный период завершился';
-    tariffStatusNote.textContent = isTrial
-      ? `Полный доступ открыт до ${window.Tariff.formatDateRu(tariff.trialEndsAt)}. При оформлении подписки оставшиеся дни сохранятся.`
-      : window.Tariff.EXPIRED_TRIAL_NOTE;
-
-    tariffProgress.hidden = !isTrial;
-    if (isTrial) {
-      const percent = Math.round((tariff.daysLeft / window.Tariff.TRIAL_DAYS) * 100);
-      tariffProgressTrack.setAttribute('aria-valuemax', String(window.Tariff.TRIAL_DAYS));
-      tariffProgressTrack.setAttribute('aria-valuenow', String(tariff.daysLeft));
-      tariffProgressFill.style.width = `${percent}%`;
-      tariffProgressMeta.textContent = `Осталось ${tariff.daysLeft} из ${window.Tariff.TRIAL_DAYS} дней`;
-    }
-
+  function ensureTariffPlans() {
+    if (tariffPlans.childElementCount > 0) return;
     const planCards = window.Tariff.TARIFF_PLANS.map(plan => {
       const card = createEl('label', 'tariff-plan');
       const input = createEl('input');
@@ -289,7 +321,149 @@
       return card;
     });
     tariffPlans.replaceChildren(...planCards);
+  }
+
+  function renderTariff(tariff) {
+    const isActive = tariff.status === 'active';
+    const isTrial = tariff.status === 'trial';
+    tariffStatus.classList.toggle('tariff-status--active', isActive);
+    tariffStatus.classList.toggle('tariff-status--trial', isTrial);
+    if (isActive) {
+      tariffStatusBadge.textContent = 'Активна';
+      tariffStatusTitle.textContent = `Подписка активна до ${window.Tariff.formatDateRu(tariff.subscriptionEndsAt)}`;
+      tariffStatusNote.textContent = `Осталось ${window.Tariff.formatDays(tariff.daysLeft)} полного доступа. Вы можете продлить подписку заранее — новый период добавится к текущей дате окончания.`;
+    } else if (isTrial) {
+      tariffStatusBadge.textContent = 'Пробный период';
+      tariffStatusTitle.textContent = `Осталось ${window.Tariff.formatDays(tariff.daysLeft)} полного доступа`;
+      tariffStatusNote.textContent = `Полный доступ открыт до ${window.Tariff.formatDateRu(tariff.trialEndsAt)}. При оформлении подписки оставшиеся дни сохранятся.`;
+    } else {
+      tariffStatusBadge.textContent = 'Подписка не активна';
+      tariffStatusTitle.textContent = tariff.subscriptionEndsAt ? 'Подписка завершилась' : 'Пробный период завершился';
+      tariffStatusNote.textContent = window.Tariff.EXPIRED_TRIAL_NOTE;
+    }
+
+    tariffProgress.hidden = !isTrial;
+    if (isTrial) {
+      const percent = Math.round((tariff.daysLeft / window.Tariff.TRIAL_DAYS) * 100);
+      tariffProgressTrack.setAttribute('aria-valuemax', String(window.Tariff.TRIAL_DAYS));
+      tariffProgressTrack.setAttribute('aria-valuenow', String(tariff.daysLeft));
+      tariffProgressFill.style.width = `${percent}%`;
+      tariffProgressMeta.textContent = `Осталось ${tariff.daysLeft} из ${window.Tariff.TRIAL_DAYS} дней`;
+    }
+
+    ensureTariffPlans();
+    if (!tariffSubmit.disabled) tariffSubmit.textContent = tariffSubmitLabel();
     updateTariffSummary();
+  }
+
+  function submitRobokassaForm(action, fields) {
+    document.querySelector('[data-robokassa-checkout]')?.remove();
+    const checkoutForm = document.createElement('form');
+    checkoutForm.method = 'POST';
+    checkoutForm.action = action;
+    checkoutForm.hidden = true;
+    checkoutForm.dataset.robokassaCheckout = 'true';
+    for (const [name, value] of Object.entries(fields)) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = String(value);
+      checkoutForm.append(input);
+    }
+    document.body.append(checkoutForm);
+    checkoutForm.submit();
+  }
+
+  async function startCheckout(event) {
+    event.preventDefault();
+    showTariffError();
+    const planId = tariffForm.elements.tariffPlan.value;
+    if (!window.Tariff.findTariffPlan(planId)) return;
+    setTariffBusy(true);
+    try {
+      const payload = await request('/api/payments/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId }),
+      });
+      submitRobokassaForm(payload.action, payload.fields);
+    } catch (error) {
+      showTariffError(error.message);
+      setTariffBusy(false);
+    }
+  }
+
+  function clearPaymentParams() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('payment');
+    url.searchParams.delete('invId');
+    url.searchParams.set('tab', 'subscription');
+    window.history.replaceState(null, '', url);
+  }
+
+  async function pollPaymentStatus(invId) {
+    let reloading = false;
+    pollingPayment = true;
+    setTariffBusy(true, 'Проверяем оплату…');
+    showTariffNotice('Проверяем оплату…');
+    try {
+      for (let attempt = 0; attempt <= PAYMENT_POLL_DELAYS_MS.length; attempt += 1) {
+        try {
+          const payload = await request(`/api/payments/${encodeURIComponent(invId)}`, { cache: 'no-store' });
+          if (payload.payment?.status === 'paid') {
+            clearPaymentParams();
+            const until = payload.tariff?.subscriptionEndsAt
+              ? ` Подписка активна до ${window.Tariff.formatDateRu(payload.tariff.subscriptionEndsAt)}.`
+              : '';
+            const message = `Оплата прошла!${until}`;
+            if (payload.tariff && user?.tariff?.status !== payload.tariff.status) {
+              savePaymentNotice(message);
+              reloading = true;
+              window.location.reload();
+              return;
+            }
+            if (payload.tariff) {
+              user = { ...user, tariff: payload.tariff };
+              renderTariff(payload.tariff);
+            }
+            showTariffNotice(message, 'success');
+            return;
+          }
+          if (payload.payment?.status === 'failed') {
+            clearPaymentParams();
+            showTariffNotice('Оплата не была завершена. Вы можете выбрать период и попробовать снова.', 'warning');
+            return;
+          }
+        } catch (error) {
+          if (error.status === 400 || error.status === 404) {
+            clearPaymentParams();
+            showTariffNotice(error.message, 'warning');
+            return;
+          }
+          showTariffNotice('Не удалось проверить статус платежа — повторно оплачивать пока не нужно. Обновите страницу через минуту.', 'warning');
+          return;
+        }
+        if (attempt < PAYMENT_POLL_DELAYS_MS.length) {
+          await new Promise(resolve => window.setTimeout(resolve, PAYMENT_POLL_DELAYS_MS[attempt]));
+        }
+      }
+      showTariffNotice('Платёж обрабатывается — повторно оплачивать не нужно. Как только придёт подтверждение от банка, подписка активируется автоматически; обновите страницу через минуту.');
+    } finally {
+      pollingPayment = false;
+      if (!reloading) setTariffBusy(false);
+    }
+  }
+
+  function handlePaymentReturn() {
+    if (!paymentResult) return;
+    if (paymentResult === 'fail') {
+      clearPaymentParams();
+      showTariffNotice('Оплата не завершена. Если средства не списались, вы можете выбрать период и попробовать снова.', 'warning');
+    } else if (paymentResult === 'success' && /^[1-9]\d*$/.test(paymentInvId || '')) {
+      pollPaymentStatus(paymentInvId);
+    } else {
+      clearPaymentParams();
+    }
   }
 
   async function load() {
@@ -300,7 +474,10 @@
       if (payload.user.tariff) {
         renderTariff(payload.user.tariff);
         settingsTabs.hidden = false;
-        setActiveTab(requestedTab === 'subscription' ? 'subscription' : 'profile', false);
+        const savedNotice = takePaymentNotice();
+        setActiveTab(requestedTab === 'subscription' || paymentResult || savedNotice ? 'subscription' : 'profile', false);
+        if (savedNotice) showTariffNotice(savedNotice, 'success');
+        handlePaymentReturn();
       } else {
         profilePanel.hidden = false;
       }
@@ -318,10 +495,14 @@
     setActiveTab(next.dataset.tab);
     next.focus();
   });
-  tariffForm.addEventListener('change', updateTariffSummary);
-  tariffForm.addEventListener('submit', event => {
-    event.preventDefault();
-    window.AppShell.showToast(TARIFF_TOAST);
+  tariffForm.addEventListener('change', () => {
+    showTariffError();
+    updateTariffSummary();
+  });
+  tariffForm.addEventListener('submit', startCheckout);
+  window.addEventListener('pageshow', () => {
+    document.querySelector('[data-robokassa-checkout]')?.remove();
+    if (user?.tariff && !pollingPayment) setTariffBusy(false);
   });
   sendButton.addEventListener('click', handleEmailVerification);
   emailForm.addEventListener('submit', handleEmailVerification);

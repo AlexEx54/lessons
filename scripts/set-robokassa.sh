@@ -12,7 +12,7 @@ SERVER_PORT=${SERVER_PORT:-22}
 SERVER_USER=${SERVER_USER:-root}
 APP_DIR=${APP_DIR:-/opt/teach_platform}
 PUBLIC_URL=${PUBLIC_URL:-https://www.easyclass-edu.ru}
-LOCAL_URL=${LOCAL_URL:-http://127.0.0.1:8787}
+LOCAL_URL=${LOCAL_URL:-}
 TARGET=${1:-local}
 
 fail() {
@@ -45,9 +45,14 @@ case "$TARGET" in
 esac
 
 printf 'Настройки Робокассы → %s\n' "$TARGET"
-printf 'ResultURL:  %s/api/payments/robokassa/result\n' "$BASE_URL"
-printf 'SuccessURL: %s/api/payments/robokassa/success\n' "$BASE_URL"
-printf 'FailURL:    %s/api/payments/robokassa/fail\n\n' "$BASE_URL"
+if [[ -n "$BASE_URL" ]]; then
+  printf 'ResultURL:  %s/api/payments/robokassa/result\n' "$BASE_URL"
+  printf 'SuccessURL: %s/api/payments/robokassa/success\n' "$BASE_URL"
+  printf 'FailURL:    %s/api/payments/robokassa/fail\n\n' "$BASE_URL"
+else
+  printf 'Внимание: для полного цикла оплаты локально нужен HTTPS-туннель (Робокасса не достучится до localhost, а OpStateExt в тестовом режиме не работает).\n'
+  printf 'Передайте LOCAL_URL=https://<tunnel> npm run robokassa:setup или проверяйте тестовые платежи на сервере.\n\n'
+fi
 
 read -rp 'MerchantLogin: ' MERCHANT_LOGIN
 IFS= read -rsp 'Пароль #1 (ввод скрыт): ' PASSWORD1

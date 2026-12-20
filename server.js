@@ -44,7 +44,7 @@ const { MAX_DISPLAY_NAME_LENGTH, findOrCreateYandexUser, findUserByEmail, findUs
 const {
   avatarFilePath, confirmEmail, deleteEmailVerification, replaceAvatar, startEmailVerification, updateProfile,
 } = require('./lib/profile-store.js');
-const { completePayment, createPayment, findUserPayment } = require('./lib/payment-store.js');
+const { completePayment, createPayment, failPayment, findUserPayment, listPendingPayments } = require('./lib/payment-store.js');
 const {
   ROBOKASSA_PAYMENT_URL,
   buildPaymentFormFields,
@@ -53,7 +53,6 @@ const {
   parseOutSumKopecks,
   resultSignature,
   robokassaConfig,
-  successSignature,
   verifySignature,
 } = require('./lib/robokassa.js');
 const { listNotifications, markNotificationRead } = require('./lib/notification-store.js');
@@ -624,12 +623,75 @@ function redirect(res, location, extraHeaders = {}, statusCode = 302) {
   res.end();
 }
 
+const PAYMENT_RECONCILE_INTERVAL_MS = 2 * 60 * 1000;
+const PAYMENT_RECONCILE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const PAYMENT_RECONCILE_BATCH_LIMIT = 50;
+
 async function readRobokassaParams(req, requestUrl) {
   if (req.method === 'POST') {
     const raw = (await readRawBody(req, 16 * 1024)).toString('utf8');
     return new URLSearchParams(raw);
   }
   return requestUrl.searchParams;
+}
+
+async function reconcilePendingPayment(payment, config) {
+  if (!payment || payment.status !== 'pending' || !config || config.isTest) return payment;
+  try {
+    const state = await fetchOperationState(config, payment.id);
+    if (state.status !== 'found') return payment;
+    if (state.code === 10 || state.code === 60) {
+      return failPayment(payment.id, database) || payment;
+    }
+    if (state.code !== 100) return payment;
+    if (state.outSumKopecks === null) {
+      console.warn(`Robokassa OpStateExt skipped for InvId=${payment.id}: missing OutSum`);
+      return payment;
+    }
+    const completed = completePayment({
+      paymentId: payment.id,
+      paidAmountKopecks: state.outSumKopecks,
+      paidAt: state.stateDateMs ?? Date.now(),
+    }, database);
+    if (completed.status === 'paid' || completed.status === 'already_paid') {
+      return completed.payment;
+    }
+    if (completed.status === 'amount_mismatch') {
+      console.warn(
+        `Robokassa OpStateExt rejected: amount mismatch for InvId=${payment.id} (got=${state.outSumKopecks}, expected=${payment.amountRub * 100})`,
+      );
+    }
+  } catch (error) {
+    console.warn(`Robokassa OpStateExt check failed for InvId=${payment.id}:`, error.message);
+  }
+  return payment;
+}
+
+let reconcilingPayments = false;
+async function reconcileRecentPendingPayments() {
+  if (reconcilingPayments) return;
+  let config;
+  try {
+    config = robokassaConfig();
+  } catch (error) {
+    console.warn('Robokassa pending payment reconciliation skipped:', error.message);
+    return;
+  }
+  if (!config || config.isTest) return;
+  reconcilingPayments = true;
+  try {
+    const pending = listPendingPayments({
+      since: Date.now() - PAYMENT_RECONCILE_WINDOW_MS,
+      limit: PAYMENT_RECONCILE_BATCH_LIMIT,
+    }, database);
+    for (const payment of pending) {
+      await reconcilePendingPayment(payment, config);
+    }
+  } catch (error) {
+    console.warn('Robokassa pending payment reconciliation failed:', error.message);
+  } finally {
+    reconcilingPayments = false;
+  }
 }
 
 function loginRedirect(pathname) {
@@ -1724,13 +1786,17 @@ async function handleRequest(req, res) {
       return;
     }
     const body = await readJsonBody(req).catch(() => null);
-    const plan = body && typeof body.planId === 'string' ? findTariffPlan(body.planId) : null;
-    if (!plan) {
-      json(res, 400, { error: 'Выберите доступный тариф.' });
-      return;
+    let payment;
+    try {
+      payment = createPayment({ userId: user.id, planId: body?.planId }, database);
+    } catch (error) {
+      if (error.statusCode) {
+        json(res, error.statusCode, { error: error.message });
+        return;
+      }
+      throw error;
     }
-    const payment = createPayment({ userId: user.id, planId: plan.id }, database);
-    const fields = buildPaymentFormFields(config, payment, plan, user.email);
+    const fields = buildPaymentFormFields(config, payment, findTariffPlan(payment.planId), user.email);
     json(res, 201, { paymentId: payment.id, action: ROBOKASSA_PAYMENT_URL, fields });
     return;
   }
@@ -1779,20 +1845,12 @@ async function handleRequest(req, res) {
 
   if ((req.method === 'GET' || req.method === 'POST') && pathname === '/api/payments/robokassa/success') {
     const params = await readRobokassaParams(req, requestUrl).catch(() => new URLSearchParams());
-    const outSum = params.get('OutSum')?.trim() || '';
-    const rawInvId = params.get('InvId')?.trim() || '';
-    const signature = params.get('SignatureValue')?.trim() || '';
-    const invId = parseInvId(rawInvId);
-    const config = robokassaConfig();
-    const valid = Boolean(
-      config && outSum && rawInvId && signature && invId !== null
-      && verifySignature(successSignature(config, outSum, rawInvId), signature),
-    );
+    const invId = parseInvId(params.get('InvId'));
     // SuccessURL is a browser redirect only; subscription activation happens in ResultURL / OpStateExt.
     // 303 converts a cross-site POST from Robokassa into a top-level GET so SameSite=Lax cookies stay attached.
     redirect(
       res,
-      valid ? `/settings?tab=subscription&payment=success&invId=${invId}` : '/settings?tab=subscription',
+      invId !== null ? `/settings?tab=subscription&payment=success&invId=${invId}` : '/settings?tab=subscription',
       {},
       303,
     );
@@ -1820,19 +1878,13 @@ async function handleRequest(req, res) {
       return;
     }
     if (payment.status === 'pending') {
+      let config = null;
       try {
-        const state = await fetchOperationState(robokassaConfig(), payment.id);
-        if (state.status === 'found' && state.code === 100) {
-          const completed = completePayment({
-            paymentId: payment.id,
-            paidAmountKopecks: state.outSumKopecks ?? payment.amountRub * 100,
-            paidAt: state.stateDateMs ?? Date.now(),
-          }, database);
-          if (completed.payment) payment = completed.payment;
-        }
+        config = robokassaConfig();
       } catch (error) {
         console.warn(`Robokassa OpStateExt check failed for InvId=${payment.id}:`, error.message);
       }
+      payment = await reconcilePendingPayment(payment, config);
     }
     const freshUser = findUserById(user.id, database);
     json(res, 200, { payment, tariff: getUserTariff(freshUser) });
@@ -3387,3 +3439,4 @@ server.on('upgrade', (req, socket, head) => {
 server.listen(PORT, HOST, () => {
   console.log(`EasyClass server running on http://${HOST}:${PORT}`);
 });
+setInterval(reconcileRecentPendingPayments, PAYMENT_RECONCILE_INTERVAL_MS).unref();
