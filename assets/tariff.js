@@ -3,6 +3,7 @@
 
   const DAY_MS = 24 * 60 * 60 * 1000;
   const TRIAL_DAYS = 14;
+  const EXPIRED_TRIAL_NOTE = 'Ваши классы, заметки, библиотека уроков и видеозвонки остаются доступны. Чтобы планировать новые занятия с учениками, оформите подписку.';
 
   const TARIFF_PLANS = Object.freeze([
     Object.freeze({
@@ -43,10 +44,14 @@
     const remainingMs = trialEndsAtMs - Date.now();
     const daysLeft = remainingMs > 0 ? Math.ceil(remainingMs / DAY_MS) : 0;
     return {
-      status: daysLeft > 0 ? 'trial' : 'free',
+      status: daysLeft > 0 ? 'trial' : 'expired',
       trialEndsAt: new Date(trialEndsAtMs).toISOString(),
       daysLeft,
     };
+  }
+
+  function canScheduleLessons(user) {
+    return !user?.tariff || user.tariff.status === 'trial' || user.tariff.status === 'active';
   }
 
   function formatDays(days) {
@@ -77,8 +82,10 @@
   }
 
   const api = Object.freeze({
+    EXPIRED_TRIAL_NOTE,
     TRIAL_DAYS,
     TARIFF_PLANS,
+    canScheduleLessons,
     formatDateRu,
     formatDays,
     formatRubles,

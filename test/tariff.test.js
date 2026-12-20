@@ -9,6 +9,7 @@ const test = require('node:test');
 const {
   TARIFF_PLANS,
   TRIAL_DAYS,
+  canScheduleLessons,
   formatDateRu,
   formatDays,
   formatRubles,
@@ -37,15 +38,15 @@ test('new teacher starts a 14-day trial and keeps trial status until the last da
   assert.equal(lastDay.daysLeft, 1);
 });
 
-test('teacher moves to free access after 14 days and admin has no tariff', () => {
+test('teacher moves to expired status after 14 days and admin has no tariff', () => {
   const expired = getUserTariff({ role: 'teacher', created_at: isoOffset(-(14 * DAY_MS + 60 * 1000)) });
-  assert.equal(expired.status, 'free');
+  assert.equal(expired.status, 'expired');
   assert.equal(expired.daysLeft, 0);
 
   assert.equal(getUserTariff({ role: 'admin', created_at: isoOffset(0) }), null);
 });
 
-test('session lookup returns computed trial and free tariff from stored user created_at', t => {
+test('session lookup returns computed trial and expired tariff from stored user created_at', t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-platform-tariff-'));
   const database = openDatabase(path.join(directory, 'app.sqlite'));
   t.after(() => {
@@ -66,7 +67,7 @@ test('session lookup returns computed trial and free tariff from stored user cre
   database.prepare('UPDATE users SET created_at = ? WHERE id = ?')
     .run(isoOffset(-15 * DAY_MS), teacher.id);
   const afterTrial = findUserBySessionToken(token, database);
-  assert.equal(afterTrial.tariff.status, 'free');
+  assert.equal(afterTrial.tariff.status, 'expired');
   assert.equal(afterTrial.tariff.daysLeft, 0);
 });
 
@@ -106,8 +107,8 @@ test('getSubscriptionEndDate carries over remaining trial days and clamps short 
   const expectedFree = new Date(today.getFullYear(), today.getMonth() + sixMonths.months, 1);
   const lastDay = new Date(expectedFree.getFullYear(), expectedFree.getMonth() + 1, 0).getDate();
   expectedFree.setDate(Math.min(today.getDate(), lastDay));
-  const freeSixMonths = getSubscriptionEndDate(sixMonths, { status: 'free', trialEndsAt: jan31, daysLeft: 0 });
-  assert.equal(formatDateRu(freeSixMonths), formatDateRu(expectedFree));
+  const expiredSixMonths = getSubscriptionEndDate(sixMonths, { status: 'expired', trialEndsAt: jan31, daysLeft: 0 });
+  assert.equal(formatDateRu(expiredSixMonths), formatDateRu(expectedFree));
 });
 
 test('terms page matches trial duration and paid subscription periods without retired tier names', () => {
@@ -116,5 +117,15 @@ test('terms page matches trial duration and paid subscription periods without re
   for (const plan of TARIFF_PLANS) {
     assert.match(terms, new RegExp(`\\b${plan.months}\\s+месяц`));
   }
-  assert.doesNotMatch(terms, /Базовый|Премиум|Годовой|пробный период 7 дней/);
+  assert.match(terms, /планирование новых занятий/);
+  assert.doesNotMatch(terms, /Базовый|Премиум|Годовой|пробный период 7 дней|бесплатный доступ/);
+});
+
+test('canScheduleLessons blocks only teachers without an active trial or subscription', () => {
+  assert.equal(canScheduleLessons({ tariff: { status: 'trial', daysLeft: 5 } }), true);
+  assert.equal(canScheduleLessons({ tariff: { status: 'active', daysLeft: 30 } }), true);
+  assert.equal(canScheduleLessons({ tariff: { status: 'expired', daysLeft: 0 } }), false);
+  assert.equal(canScheduleLessons({ tariff: { status: 'cancelled', daysLeft: 0 } }), false);
+  assert.equal(canScheduleLessons({ tariff: null }), true);
+  assert.equal(canScheduleLessons(null), true);
 });

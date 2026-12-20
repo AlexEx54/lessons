@@ -24,7 +24,7 @@ body.modal-open {
 :where(.class-modal, .slot-picker) ::after { box-sizing: border-box; }
 :where(.class-modal, .slot-picker) :where(button, input) { font: inherit; }
 :where(.class-modal, .slot-picker) :where(button) { padding: 0; border: 0; color: inherit; background: none; cursor: pointer; }
-:where(.class-modal, .slot-picker) :where(button, input):focus-visible { outline: 3px solid rgba(96, 54, 247, 0.3); outline-offset: 3px; }
+:where(.class-modal, .slot-picker) :where(button, input, a):focus-visible { outline: 3px solid rgba(96, 54, 247, 0.3); outline-offset: 3px; }
 :where(.class-modal, .slot-picker) :where(img) { display: block; max-width: 100%; }
 :where(.class-modal, .slot-picker) :where(h2, h3, p) { margin: 0; }
 :where(.class-modal) .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -1109,6 +1109,21 @@ body.modal-open {
 .class-error { color:#b32949; font-size:13px; margin:0 0 12px; }
 .class-error:empty { display:none; }
 .class-dialog[aria-busy="true"] { cursor:progress; }
+.class-dialog--paywall { width:min(520px, calc(100vw - 48px)); padding:40px 42px 32px; }
+.class-paywall { display:grid; justify-items:start; gap:14px; }
+.class-paywall__icon { display:grid; place-items:center; width:52px; height:52px; border-radius:16px; color:var(--purple); background:var(--purple-soft); }
+.class-paywall__icon svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.class-paywall h2 { padding-right:36px; font-size:26px; font-weight:800; line-height:1.2; letter-spacing:-0.02em; }
+.class-paywall__description { color:var(--muted); font-size:15px; line-height:1.58; }
+.class-paywall__note { width:100%; padding:13px 16px; border:1px solid var(--line); border-radius:14px; background:#faf9ff; color:var(--ink); font-size:14px; font-weight:600; }
+.class-paywall__actions { display:flex; align-items:center; justify-content:space-between; width:100%; margin-top:10px; padding-top:20px; border-top:1px solid #eceaf5; gap:14px; }
+.class-paywall__cta { min-width:0; padding:0 24px; text-decoration:none; }
+@media (max-width:720px) {
+  .class-dialog--paywall { width:100%; padding:28px 20px 24px; }
+  .class-paywall h2 { font-size:22px; }
+  .class-paywall__actions { flex-direction:column-reverse; align-items:stretch; }
+  .class-paywall__cta { width:100%; }
+}
 .class-completion__launch { cursor:pointer; }
 #class-completion-time { color:var(--muted); margin-top:12px; font-size:13px; }
 @media (max-width:600px) { .class-picker-fields { grid-template-columns:1fr; } }

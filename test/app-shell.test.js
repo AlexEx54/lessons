@@ -258,7 +258,7 @@ test('the lesson preview gets the class modal, while live lessons keep the plain
   assert.match(preview, /id="slot-picker"[\s\S]*src="\/assets\/class-invite\.js"[\s\S]*<\/body>/);
 });
 
-test('teacher sees tariff link with trial gift icon or free label in both profile menus', async () => {
+test('teacher sees tariff link with trial gift icon or inactive label in both profile menus', async () => {
   const trialHtml = await renderAppPage('home', {
     user: {
       id: 'teacher-1',
@@ -273,22 +273,26 @@ test('teacher sees tariff link with trial gift icon or free label in both profil
     (trialHtml.match(/<a class="profile-menu__tariff" href="\/settings\?tab=subscription" role="menuitem"><span>Подписка<\/span><span class="profile-menu__tariff-badge"><svg class="profile-menu__tariff-icon"[\s\S]*?<\/svg>14 дней<\/span><\/a>/g) || []).length,
     2,
   );
+  assert.match(trialHtml, /id="class-modal" data-scheduling-locked="false"/);
 
-  const freeHtml = await renderAppPage('home', {
+  const expiredHtml = await renderAppPage('home', {
     user: {
       id: 'teacher-2',
       displayName: 'Ольга',
       email: 'olga@example.com',
       role: 'teacher',
-      tariff: { status: 'free', trialEndsAt: '2026-11-01T00:00:00.000Z', daysLeft: 0 },
+      tariff: { status: 'expired', trialEndsAt: '2026-11-01T00:00:00.000Z', daysLeft: 0 },
     },
   });
 
   assert.equal(
-    (freeHtml.match(/<a class="profile-menu__tariff" href="\/settings\?tab=subscription" role="menuitem"><span>Подписка<\/span><span class="profile-menu__tariff-badge">Бесплатно<\/span><\/a>/g) || []).length,
+    (expiredHtml.match(/<a class="profile-menu__tariff" href="\/settings\?tab=subscription" role="menuitem"><span>Подписка<\/span><span class="profile-menu__tariff-badge">Не активна<\/span><\/a>/g) || []).length,
     2,
   );
-  assert.doesNotMatch(freeHtml, /profile-menu__tariff-icon/);
+  assert.doesNotMatch(expiredHtml, /profile-menu__tariff-icon/);
+  assert.match(expiredHtml, /id="class-modal" data-scheduling-locked="true"/);
+  assert.match(expiredHtml, /Подписка от 550\u00a0₽\/мес/);
+  assert.doesNotMatch(expiredHtml, /\{\{[A-Z_]+\}\}/);
 });
 
 test('admin and guest do not see the profile menu tariff link', async () => {
@@ -299,6 +303,7 @@ test('admin and guest do not see the profile menu tariff link', async () => {
 
   for (const html of [adminHtml, guestHtml]) {
     assert.doesNotMatch(html, /profile-menu__tariff/);
-    assert.doesNotMatch(html, /\/settings\?tab=subscription/);
+    assert.doesNotMatch(html, /href="\/settings\?tab=subscription" role="menuitem"/);
+    assert.match(html, /id="class-modal" data-scheduling-locked="false"/);
   }
 });

@@ -1,4 +1,4 @@
-<dialog class="class-modal" id="class-modal" aria-labelledby="class-dialog-title" aria-describedby="class-dialog-description">
+<dialog class="class-modal" id="class-modal" data-scheduling-locked="{{SCHEDULING_LOCKED}}" aria-labelledby="class-dialog-title" aria-describedby="class-dialog-description">
   <button class="class-modal__backdrop" type="button" data-close-class-modal aria-label="Закрыть окно"></button>
   <section class="class-dialog">
     <button class="class-dialog__close" type="button" data-close-class-modal aria-label="Закрыть" autofocus>
@@ -181,6 +181,24 @@
           Начать занятие прямо сейчас
         </button>
         <button class="class-completion__done" id="class-completion-done-button" type="button">Готово</button>
+      </footer>
+    </div>
+
+    <div class="class-paywall" id="class-paywall" hidden>
+      <span class="class-paywall__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5" /><path d="M8 3v4M16 3v4M4 10h16M9.5 15l1.7 1.7 3.3-3.4" /></svg>
+      </span>
+      <h2 id="class-paywall-title">Пробный период завершился</h2>
+      <p class="class-paywall__description" id="class-paywall-description">
+        {{PAYWALL_DESCRIPTION}}
+      </p>
+      <p class="class-paywall__note">Подписка от {{MIN_MONTHLY_PRICE}}/мес — полный доступ без ограничений.</p>
+      <footer class="class-paywall__actions">
+        <button class="class-dialog__cancel" type="button" data-close-class-modal>Позже</button>
+        <a class="class-dialog__next class-paywall__cta" id="class-paywall-cta" href="/settings?tab=subscription">
+          Оформить подписку
+          <span aria-hidden="true">→</span>
+        </a>
       </footer>
     </div>
   </section>

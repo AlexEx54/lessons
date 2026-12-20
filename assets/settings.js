@@ -250,13 +250,13 @@
   function renderTariff(tariff) {
     const isTrial = tariff.status === 'trial';
     tariffStatus.classList.toggle('tariff-status--trial', isTrial);
-    tariffStatusBadge.textContent = isTrial ? 'Пробный период' : 'Бесплатный доступ';
+    tariffStatusBadge.textContent = isTrial ? 'Пробный период' : 'Подписка не активна';
     tariffStatusTitle.textContent = isTrial
       ? `Осталось ${window.Tariff.formatDays(tariff.daysLeft)} полного доступа`
       : 'Пробный период завершился';
     tariffStatusNote.textContent = isTrial
       ? `Полный доступ открыт до ${window.Tariff.formatDateRu(tariff.trialEndsAt)}. При оформлении подписки оставшиеся дни сохранятся.`
-      : 'Ваши материалы и классы сохранены. В бесплатном доступе открыты до 2 классов и 3 демо-урока.';
+      : window.Tariff.EXPIRED_TRIAL_NOTE;
 
     tariffProgress.hidden = !isTrial;
     if (isTrial) {

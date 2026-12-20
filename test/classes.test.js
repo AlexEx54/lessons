@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -245,27 +246,36 @@ test('the class home lists upcoming sessions nearest first and past ones newest 
   assert.equal(overview.current.cover, running.cover);
   assert.throws(() => classOverview({ headers: {} }, 'missing', db), { statusCode: 404 });
 });
-test('session API creates once, renders schedule and teacher lesson, protects all routes and supports snapshot audio ranges', async t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'classes-http-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const { db, teacher, other, input, plan } = fixture(t, path.join(dir, 'app.sqlite'));
-  const cookie = `teach_session=${createSession(teacher.id, db).token}`;
-  const otherCookie = `teach_session=${createSession(other.id, db).token}`;
-  const net = require('node:net');
+async function startServer(t, dir, dbPath) {
   const probe = net.createServer();
   await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
   const port = probe.address().port;
   await new Promise(resolve => probe.close(resolve));
-  const server = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, APP_DB_PATH: path.join(dir, 'app.sqlite'), DRAFT_ASSETS_DIR: dir, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'test' }, stdio: 'ignore' });
-  t.after(async () => { server.kill(); await new Promise(resolve => server.exitCode !== null ? resolve() : server.once('exit', resolve)); });
+  const server = spawn(process.execPath, ['server.js'], {
+    cwd: path.join(__dirname, '..'),
+    env: { ...process.env, APP_DB_PATH: dbPath, DRAFT_ASSETS_DIR: dir, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'test' },
+    stdio: 'ignore',
+  });
+  t.after(async () => { server.kill(); await new Promise(resolve => (server.exitCode !== null ? resolve() : server.once('exit', resolve))); });
   const base = `http://127.0.0.1:${port}`;
   let ready = false;
-  for (let i = 0; i < 80; i++) {
-    try { ready = (await fetch(base + '/health')).ok; } catch {}
+  for (let i = 0; i < 80; i += 1) {
+    try { ready = (await fetch(`${base}/health`)).ok; } catch {}
     if (ready) break;
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   assert.ok(ready);
+  return base;
+}
+
+test('session API creates once, renders schedule and teacher lesson, protects all routes and supports snapshot audio ranges', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'classes-http-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const dbPath = path.join(dir, 'app.sqlite');
+  const { db, teacher, other, input, plan } = fixture(t, dbPath);
+  const cookie = `teach_session=${createSession(teacher.id, db).token}`;
+  const otherCookie = `teach_session=${createSession(other.id, db).token}`;
+  const base = await startServer(t, dir, dbPath);
   const request = (route, auth = cookie, method = 'GET', body) => fetch(base + route, { method, redirect: 'manual', headers: { ...(auth ? { Cookie: auth } : {}), 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   assert.equal((await request('/schedule', null)).status, 302);
   assert.equal((await request('/classes', null)).headers.get('location'), '/login?next=%2Fclasses');
@@ -347,6 +357,54 @@ test('session API creates once, renders schedule and teacher lesson, protects al
   assert.match(emptyHome.headers.get('set-cookie'), /^class_guest_/);
   assert.equal((await (await request(`/api${session.classInvitePath}`, null)).json()).current, null);
   assert.equal((await (await request('/api/classes')).json()).classes.length, 2);
+});
+
+test('expired trial blocks new sessions while allowing idempotent retries, rescheduling and admin scheduling', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'classes-tariff-gate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const dbPath = path.join(dir, 'app.sqlite');
+  const { db, teacher, input } = fixture(t, dbPath);
+  const admin = createUser({ email: 'admin@test.local', displayName: 'Админ', passwordHash: 'unused', role: 'admin' }, db);
+
+  // Schedule one session during trial, then expire the teacher's trial.
+  const existingSession = createClassSession(input, teacher.id, db);
+  db.prepare('UPDATE users SET created_at = ? WHERE id = ?')
+    .run(new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(), teacher.id);
+
+  const teacherCookie = `teach_session=${createSession(teacher.id, db).token}`;
+  const adminCookie = `teach_session=${createSession(admin.id, db).token}`;
+  const base = await startServer(t, dir, dbPath);
+  const request = (route, cookie, method = 'GET', body) => fetch(`${base}${route}`, {
+    method,
+    headers: { Cookie: cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+
+  // New scheduling request returns 402 with SUBSCRIPTION_REQUIRED.
+  const blocked = await request('/api/sessions', teacherCookie, 'POST', { ...input, requestKey: crypto.randomUUID(), scheduledAt: '2099-02-01T10:00:00.000Z' });
+  assert.equal(blocked.status, 402);
+  const blockedPayload = await blocked.json();
+  assert.equal(blockedPayload.code, 'SUBSCRIPTION_REQUIRED');
+  assert.match(blockedPayload.error, /подписку/);
+
+  // Idempotent retry of a session already created before expiry still succeeds.
+  const retried = await request('/api/sessions', teacherCookie, 'POST', input);
+  assert.equal(retried.status, 201);
+  assert.equal((await retried.json()).session.id, existingSession.id);
+
+  // Rescheduling an existing session still works.
+  const rescheduled = await request(`/api/sessions/${existingSession.id}`, teacherCookie, 'PATCH', { scheduledAt: '2099-01-05T10:00:00.000Z' });
+  assert.equal(rescheduled.status, 200);
+
+  // Library preview marks the scheduling modal locked for expired teacher, unlocked for admin.
+  const teacherPreview = await (await request('/library/superhero', teacherCookie)).text();
+  assert.match(teacherPreview, /id="class-modal" data-scheduling-locked="true"/);
+  const adminPreview = await (await request('/library/superhero', adminCookie)).text();
+  assert.match(adminPreview, /id="class-modal" data-scheduling-locked="false"/);
+
+  // Admin can still schedule new lessons.
+  const adminScheduled = await request('/api/sessions', adminCookie, 'POST', { ...input, requestKey: crypto.randomUUID() });
+  assert.equal(adminScheduled.status, 201);
 });
 
 test('invite names transliterate Russian, normalize punctuation and have a bounded fallback', () => {

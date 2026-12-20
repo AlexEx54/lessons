@@ -10,6 +10,7 @@ loadDotEnv(path.join(__dirname, '.env'));
 
 const { renderAppPage } = require('./lib/app-shell.js');
 const { withClassModal } = require('./lib/class-modal-kit.js');
+const { canScheduleLessons } = require('./assets/tariff.js');
 const {
   clearSessionCookie,
   clearYandexStateCookie,
@@ -507,8 +508,15 @@ function serveAppPage(pageId, res, context = {}) {
 }
 
 // The library preview is the lesson player plus the «Новое занятие» window, so a teacher can schedule the lesson right there.
-function serveLibraryLessonPage(res) {
-  return serveRenderedPage(res, 'the library lesson page', async () => withClassModal(await fs.promises.readFile(path.join(ROOT, 'lesson-editor.html'), 'utf8')));
+function serveLibraryLessonPage(res, user) {
+  return serveRenderedPage(
+    res,
+    'the library lesson page',
+    async () => withClassModal(
+      await fs.promises.readFile(path.join(ROOT, 'lesson-editor.html'), 'utf8'),
+      { canSchedule: canScheduleLessons(user) },
+    ),
+  );
 }
 
 function readJsonBody(req) {
@@ -1849,7 +1857,7 @@ async function handleRequest(req, res) {
     }
     const lesson = findLibraryLesson((libraryPage || libraryDetail)[1], database);
     if (!lesson) { json(res, 404, { error: 'Урок недоступен.' }); return; }
-    if (libraryPage) serveLibraryLessonPage(res);
+    if (libraryPage) serveLibraryLessonPage(res, user);
     else json(res, 200, { lesson });
     return;
   }
@@ -1983,10 +1991,13 @@ async function handleRequest(req, res) {
       return;
     }
     try {
-      const session = createClassSession(await readJsonBody(req), user.id, database);
+      const session = createClassSession(await readJsonBody(req), user.id, database, { canSchedule: canScheduleLessons(user) });
       json(res, 201, { session });
     } catch (error) {
-      json(res, error.statusCode || 500, { error: error.statusCode ? error.message : 'Не удалось запланировать занятие.' });
+      json(res, error.statusCode || 500, {
+        error: error.statusCode ? error.message : 'Не удалось запланировать занятие.',
+        ...(error.code ? { code: error.code } : {}),
+      });
     }
     return;
   }

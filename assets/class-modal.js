@@ -40,6 +40,8 @@
   const completionHintNew = document.getElementById('class-completion-hint-new');
   const completionHintGroup = document.getElementById('class-completion-hint-group');
   const completionHintExisting = document.getElementById('class-completion-hint-existing');
+  const classPaywall = document.getElementById('class-paywall');
+  const classPaywallCta = document.getElementById('class-paywall-cta');
   let onCreated = null;
   let classStep = 1;
   let classes = [];
@@ -196,6 +198,20 @@
     if (classStep === 1) focusClassStep();
   }
 
+  function showPaywall() {
+    classError.textContent = '';
+    classProgress.hidden = true;
+    classDialog.querySelectorAll('[data-class-step]').forEach(step => {
+      step.hidden = true;
+      step.classList.remove('class-step--active');
+    });
+    classDialog.classList.add('class-dialog--paywall');
+    classPaywall.hidden = false;
+    classModal.setAttribute('aria-labelledby', 'class-paywall-title');
+    classModal.setAttribute('aria-describedby', 'class-paywall-description');
+    window.requestAnimationFrame(() => classPaywallCta.focus());
+  }
+
   // `time` prefills the datetime-local field (the next full hour by default) and `classId` preselects a class, skipping the first step.
   // `lessonId` preselects a library lesson and shows it first among the recommendations.
   // `onCreated` receives the session right after it is saved.
@@ -204,6 +220,10 @@
     onCreated = createdCallback;
     classModal.showModal();
     document.body.classList.add('modal-open');
+    if (classModal.dataset.schedulingLocked === 'true') {
+      showPaywall();
+      return;
+    }
     createdSession = null;
     selectedRecommendationId = lessonId;
     preferredLessonId = lessonId;
@@ -225,6 +245,9 @@
 
   function setClassStep(stepNumber) {
     classStep = stepNumber;
+    classDialog.classList.remove('class-dialog--paywall');
+    classProgress.hidden = false;
+    classPaywall.hidden = true;
     classDialog.querySelectorAll('[data-class-step]').forEach(step => {
       const isActive = Number(step.dataset.classStep) === stepNumber;
       step.hidden = !isActive;
@@ -478,6 +501,11 @@
       const response = await fetch('/api/sessions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...input, requestKey }) });
       const result = await response.json();
       if (!response.ok) {
+        if (response.status === 402) {
+          classModal.dataset.schedulingLocked = 'true';
+          showPaywall();
+          return;
+        }
         if (response.status === 409) {
           selectedRecommendationId = null;
           await loadRecommendations();

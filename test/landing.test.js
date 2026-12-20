@@ -11,7 +11,6 @@ const { TARIFF_PLANS, TRIAL_DAYS, formatDays, formatRubles } = require('../asset
 const landing = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const login = fs.readFileSync(path.join(__dirname, '../login.html'), 'utf8');
 const settings = fs.readFileSync(path.join(__dirname, '../settings.html'), 'utf8');
-const settingsScript = fs.readFileSync(path.join(__dirname, '../assets/settings.js'), 'utf8');
 
 test('landing navigation takes guests to the platform overview and lesson showcase', () => {
   const header = landing.match(/<header\b[\s\S]*?<\/header>/)[0];
@@ -246,9 +245,8 @@ test('landing pricing shows 14-day trial, three periods with ruble savings, and 
     );
   });
 
-  const freeLimitCopy = 'до 2 классов и 3 демо-урока';
-  assert.match(pricing.querySelector('.pricing__footnote').textContent, new RegExp(`После ${formatDays(TRIAL_DAYS)}[\\s\\S]*бесплатном доступе[\\s\\S]*${freeLimitCopy}`));
-  assert.match(settingsScript, new RegExp(freeLimitCopy));
+  assert.match(pricing.querySelector('.pricing__footnote').textContent, new RegExp(`После ${formatDays(TRIAL_DAYS)}[\\s\\S]*планировать новые занятия с учениками`));
+  assert.doesNotMatch(pricing.textContent, /демо-урок/);
 
   cards[1].querySelector('.pricing-card__button').click();
   assert.equal(modal.open, true);
