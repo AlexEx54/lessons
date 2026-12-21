@@ -297,7 +297,7 @@ test('session API creates once, renders schedule and teacher lesson, protects al
   const guest = home.headers.get('set-cookie').split(';')[0];
   const list = await request(`${session.classInvitePath}/sessions`, guest);
   assert.equal(list.status, 200);
-  assert.equal(list.headers.get('set-cookie'), null);
+  assert.match(list.headers.get('set-cookie'), new RegExp(`^${guest}; .*Max-Age=7776000`));
   assert.match(await list.text(), /id="class-sessions"/);
   const invite = await request(session.sessionInvitePath, guest);
   assert.equal(invite.status, 302);
@@ -437,4 +437,31 @@ test('a group student picks a name once per device and enters sessions as that s
   const singleDevice = { headers: { cookie: joinClass({ headers: {} }, tokenOf(single), db).cookie.split(';')[0] } };
   assert.equal(authorizeSession(singleDevice, single.id, db, 'student').studentId, undefined);
   assert.equal(classOverview(singleDevice, tokenOf(single), db).students, undefined);
+});
+
+test('a guest session slides forward on use, so a weekly student is never cut off by its expiry', t => {
+  const { db, plan } = fixture(t);
+  const session = plan(), token = tokenOf(session);
+  const joined = joinClass({ headers: {} }, token, db, session.id);
+  assert.match(joined.cookie, /; Max-Age=7776000/);
+  const device = { headers: { cookie: joined.cookie.split(';')[0] } };
+  const expiry = () => db.prepare('SELECT expires_at FROM class_guest_sessions').get().expires_at;
+  const ttl = 90 * 24 * 3600 * 1000;
+  // A week-old session a minute from its end is renewed by any access and keeps working.
+  db.prepare('UPDATE class_guest_sessions SET expires_at = ?').run(Date.now() + 60000);
+  assert.ok(authorizeSession(device, session.id, db, 'student'));
+  assert.ok(expiry() > Date.now() + ttl - 60000);
+  // Within the hour after a renewal nothing is written.
+  const renewed = Date.now() + ttl - 30 * 60000;
+  db.prepare('UPDATE class_guest_sessions SET expires_at = ?').run(renewed);
+  assert.ok(authorizeSession(device, session.id, db, 'student'));
+  assert.equal(expiry(), renewed);
+  // Coming back by the link keeps the same session and hands its cookie back with a fresh lifetime.
+  const again = joinClass(device, token, db, session.id);
+  assert.equal(again.cookie, joined.cookie);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM class_guest_sessions').get().n, 1);
+  // A session that has already ended is not revived.
+  db.prepare('UPDATE class_guest_sessions SET expires_at = ?').run(Date.now() - 1);
+  assert.equal(authorizeSession(device, session.id, db, 'student'), null);
+  assert.notEqual(joinClass(device, token, db, session.id).cookie, joined.cookie);
 });

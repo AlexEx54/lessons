@@ -155,3 +155,44 @@ for (const channel of ['sessions', 'notes']) test(`${channel}: server announces 
     socket.terminate();
   }
 });
+
+test('sessions: a lesson outlives the date its guest session was due to end, an ended one still closes the socket', { timeout: 10000 }, async t => {
+  const db = openDatabase(':memory:');
+  const teacher = createUser({ email: 'renewal@test.example', displayName: 'Teacher', role: 'admin', passwordHash: 'unused' }, db);
+  addLibraryLesson(db, syntheticLesson());
+  const lesson = createClassSession({ level: 'A2', age: '12-14', className: 'Renewal', lessonId: 'superhero', expectedRevision: 1, requestKey: crypto.randomUUID(), scheduledAt: '2099-01-01T10:00:00Z' }, teacher.id, db);
+  const cookie = joinClass({ headers: {} }, lesson.classInvitePath.split('/').at(-1), db, lesson.id).cookie.split(';')[0];
+  const signaling = createClassLiveSignaling({ database: db });
+  const server = http.createServer();
+  server.on('upgrade', signaling.handleUpgrade);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  t.after(async () => {
+    for (const socket of signaling.webSocketServer.clients) socket.terminate();
+    await new Promise(resolve => signaling.webSocketServer.close(resolve));
+    await new Promise(resolve => server.close(resolve));
+    db.close();
+  });
+  const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/ws/sessions/${lesson.id}?role=student`, { headers: { Cookie: cookie, Origin: origin } });
+  const messages = [];
+  let waiting = null;
+  socket.on('message', raw => { messages.push(JSON.parse(raw)); waiting?.(); });
+  const closed = new Promise(resolve => socket.on('close', (code, reason) => resolve([code, String(reason)])));
+  const reply = () => new Promise(resolve => { waiting = resolve; });
+  await reply();
+  // The student acts with a few seconds of the old 7-day session left, and again after its end.
+  const expiry = () => db.prepare('SELECT expires_at FROM class_guest_sessions').get().expires_at;
+  db.prepare('UPDATE class_guest_sessions SET expires_at = ?').run(Date.now() + 200);
+  for (const pause of [0, 300]) {
+    await new Promise(resolve => setTimeout(resolve, pause));
+    const answered = reply();
+    socket.send(JSON.stringify({ type: 'media-status' }));
+    await answered;
+    assert.equal(messages.at(-1).type, 'media-error');
+  }
+  assert.ok(expiry() > Date.now() + 89 * 24 * 3600 * 1000);
+  // A guest session that did end (the row is gone or outdated) still ends the lesson for this socket.
+  db.prepare('UPDATE class_guest_sessions SET expires_at = ?').run(Date.now() - 1);
+  socket.send(JSON.stringify({ type: 'media-status' }));
+  assert.deepEqual(await closed, [4004, 'Сессия истекла. Откройте ссылку заново.']);
+});
