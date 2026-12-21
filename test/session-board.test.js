@@ -1,0 +1,211 @@
+'use strict';
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { on, once } = require('node:events');
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { WebSocket } = require('ws');
+const { openDatabase } = require('../lib/db.js');
+const { createUser } = require('../lib/user-store.js');
+const { createSession } = require('../lib/session-store.js');
+const { createClassSession, updateClassSession, clearClassSessions } = require('../lib/class-store.js');
+const { readBoard, applyBoardEdit } = require('../lib/session-board-store.js');
+const { addLibraryLesson } = require('./helpers/library.js');
+const { syntheticLesson } = require('./helpers/synthetic-lessons.js');
+const { startServer } = require('./helpers/server.js');
+
+const blank = { revision: 0, pages: [{ id: 'first', objects: [] }] };
+const add = pageId => ({ kind: 'add-page', pageId });
+const put = (text, pageId = 'first', id = 'word') => ({ kind: 'put', pageId, object: { kind: 'text', id, x: 120, y: 80, text } });
+const edit = (expectedRevision, ...changes) => ({ type: 'board-edit', id: randomUUID(), expectedRevision, changes });
+
+function setup(db) {
+  const account = email => {
+    const { id } = createUser({ email, displayName: 'Teacher', role: 'teacher', passwordHash: 'unused' }, db);
+    return { id, cookie: `teach_session=${createSession(id, db).token}` };
+  };
+  const teacher = account('board@test.local');
+  addLibraryLesson(db, syntheticLesson());
+  const schedule = classId => createClassSession({ classId, level: 'A2', age: '12-14', className: 'Board', lessonId: 'superhero',
+    expectedRevision: 1, requestKey: randomUUID(), scheduledAt: '2099-01-01T10:00:00Z' }, teacher.id, db);
+  return { teacher, lesson: schedule(), schedule, account };
+}
+
+async function fixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'session-board-'));
+  const file = path.join(dir, 'app.sqlite');
+  const db = openDatabase(file);
+  const { teacher, lesson, schedule, account } = setup(db);
+  const base = await startServer(t, dir, file);
+  const sockets = [];
+  t.after(() => {
+    sockets.forEach(socket => socket.terminate());
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const api = (suffix, cookie, id = lesson.id) => fetch(`${base}/api/sessions/${id}/${suffix}`, { headers: { Cookie: cookie } });
+  async function board(id) {
+    const response = await api('board?role=teacher', teacher.cookie, id);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return response.json();
+  }
+  async function connect(role = 'teacher', cookie = teacher.cookie) {
+    const socket = new WebSocket(`${base.replace('http:', 'ws:')}/ws/sessions/${lesson.id}?role=${role}`,
+      { headers: { Origin: base, Cookie: cookie } });
+    sockets.push(socket);
+    const messages = on(socket, 'message', { close: ['close'] });
+    async function next() {
+      for (;;) {
+        const { value, done } = await messages.next();
+        assert.ok(!done, 'Unexpected socket close');
+        const message = JSON.parse(value[0]);
+        if (message.type !== 'presence') return message;
+      }
+    }
+    const snapshot = await next();
+    assert.equal(snapshot.type, 'snapshot');
+    assert.equal((await next()).type, 'pointer');
+    return { socket, snapshot, next, send(action) { socket.send(JSON.stringify(action)); } };
+  }
+  return { db, file, teacher, lesson, schedule, account, base, api, board, connect };
+}
+
+test('one committed revision per batch, scoped to the scheduled session and retained across connections', async t => {
+  const { db, file, teacher, lesson, schedule, board, connect } = await fixture(t);
+  const other = schedule(lesson.class_id);
+  assert.deepEqual(await board(), blank);
+  assert.equal(db.prepare('SELECT 1 FROM session_boards').get(), undefined);
+  const first = await connect();
+  const write = edit(0, add('second'), put('went', 'second'), put('go', 'second', 'infinitive'));
+  first.send(write);
+  assert.deepEqual(await first.next(), { type: 'board-saved', id: write.id, revision: 1 });
+  const closed = once(first.socket, 'close');
+  const replacement = await connect();
+  assert.equal((await closed)[0], 4001);
+  replacement.send(write);
+  const conflict = await replacement.next();
+  assert.deepEqual(conflict, { type: 'board-error', id: write.id, conflict: true, error: 'Доска изменилась.' });
+  const update = edit(1, put('saw', 'second'), put('see'));
+  replacement.send(update);
+  assert.deepEqual(await replacement.next(), { type: 'board-saved', id: update.id, revision: 2 });
+  const saved = { revision: 2, pages: [
+    { id: 'first', objects: [put('see').object] },
+    { id: 'second', objects: [put('saw').object, put('go', 'second', 'infinitive').object] },
+  ] };
+  assert.deepEqual(await board(), saved);
+  assert.deepEqual(await board(other.id), blank);
+  const reopened = openDatabase(file);
+  try { assert.deepEqual(readBoard(lesson.id, reopened), saved); } finally { reopened.close(); }
+  updateClassSession(lesson.id, { status: 'cancelled' }, teacher.id, db);
+  const cancelled = once(replacement.socket, 'close');
+  replacement.send(edit(2, add('third')));
+  assert.equal((await cancelled)[0], 4004);
+  assert.deepEqual(readBoard(lesson.id, db), saved);
+  clearClassSessions(teacher.id, db);
+  assert.equal(db.prepare('SELECT 1 FROM session_boards').get(), undefined);
+});
+
+test('only the owner can read or edit, and private changes never reach the lesson stream', async t => {
+  const { db, teacher, lesson, account, base, api, board, connect } = await fixture(t);
+  const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
+  const guest = invite.headers.get('set-cookie').split(';')[0];
+  const denied = async () => {
+    const response = await api('board?role=student', guest);
+    assert.equal(response.status, 403);
+    return response.json();
+  };
+  const before = await denied();
+  for (const suffix of ['board', 'board?role=unknown']) assert.equal((await api(suffix, teacher.cookie)).status, 400);
+  const owner = await connect();
+  const student = await connect('student', guest);
+  const answer = { type: 'choose-option', stageId: 'reading', componentId: 'reading-gist-quiz', itemId: 'main-idea',
+    value: 'The writer discovered that an exchange week was challenging but rewarding.' };
+  const secret = 'private-board-word';
+  owner.send(edit(0, put(secret)));
+  assert.equal((await owner.next()).type, 'board-saved');
+  // The next lesson message fences off all earlier sends on this connection.
+  student.send(answer);
+  const result = await student.next();
+  assert.equal(result.type, 'action');
+  assert.equal(result.own, true);
+  assert.equal((await owner.next()).type, 'action');
+  const late = await connect('student', guest);
+  const live = await api('live?role=student', guest);
+  assert.equal(live.status, 200);
+  for (const payload of [result, late.snapshot, await live.json()]) {
+    assert.equal(JSON.stringify(payload).includes(secret), false);
+    assert.equal(Object.hasOwn(payload, 'board'), false);
+  }
+  assert.deepEqual(await denied(), before);
+  for (const cookie of ['', guest, account('other@test.local').cookie]) {
+    assert.equal((await api('board?role=teacher', cookie)).status, 403);
+  }
+  for (const action of [edit(0, null), edit(1, put('overwrite'))]) {
+    late.send(action);
+    assert.deepEqual(await late.next(), { type: 'board-error', id: action.id, error: 'Доску редактирует преподаватель.' });
+  }
+  assert.deepEqual(await board(), { revision: 1, pages: [{ id: 'first', objects: [put(secret).object] }] });
+  updateClassSession(lesson.id, { status: 'cancelled' }, teacher.id, db);
+  assert.equal((await api('board?role=teacher', teacher.cookie)).status, 403);
+});
+
+test('a malformed change rejects the whole batch without resetting the lesson or closing the socket', async t => {
+  const { connect, board } = await fixture(t);
+  const teacher = await connect();
+  const text = put('hello');
+  const invalidObjects = [{ id: '' }, { kind: 'html' }, { x: -1 }, { y: 2000 }, { x: '10' }, { text: '  ' },
+    { text: 'я'.repeat(1500) }, { text: 10 }, { html: '<b>hello</b>' }];
+  const invalid = [null, add('first'), add('bad id'), add('a'.repeat(200)), put('lost', 'missing'), { ...add('new'), objects: [] },
+    { kind: 'delete', pageId: 'first' }, ...invalidObjects.map(fields => ({ ...text, object: { ...text.object, ...fields } }))];
+  for (const action of [edit(0), edit(-1, text), edit('0', text), { ...edit(0, text), role: 'teacher' },
+    ...invalid.map(change => edit(0, add('second'), change))]) {
+    teacher.send(action);
+    const error = await teacher.next();
+    assert.equal(error.type, 'board-error');
+    assert.equal(error.id, action.id);
+    assert.equal(error.conflict, undefined);
+  }
+  teacher.send({ ...edit(0, text), id: { invalid: true } });
+  const error = await teacher.next();
+  assert.equal(error.type, 'board-error');
+  assert.ok(!Object.hasOwn(error, 'id'));
+  assert.deepEqual(await board(), blank);
+  teacher.send(edit(0, text));
+  assert.equal((await teacher.next()).type, 'board-saved');
+  teacher.send({ type: 'select-stage', stageId: 'reading' });
+  assert.equal((await teacher.next()).state.activeStageId, 'reading');
+});
+
+test('limits reject growth but allow replacing content on a full page and shrinking a large board', t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  const { lesson } = setup(db);
+  const access = { role: 'teacher', sessionId: lesson.id };
+  let revision = 0;
+  function save(...changes) {
+    revision = applyBoardEdit(access, edit(revision, ...changes), db);
+  }
+  // Fill up to each limit without assuming a specific page or object count.
+  assert.throws(() => {
+    for (let i = 0; i < 100; i++) save(add('sheet-' + i));
+  }, /лимит листов/);
+  assert.throws(() => {
+    for (let i = 0; i < 1000; i++) save(put('hello', 'first', 'word-' + i));
+  }, /много объектов/);
+  save(put('replacement', 'first', 'word-0'));
+  // Unicode makes the scene exceed the byte budget well before its character count reaches it.
+  const large = i => put('字'.repeat(1000), 'first', 'word-' + i);
+  const words = readBoard(lesson.id, db).pages[0].objects;
+  assert.throws(() => {
+    for (let i = 0; i + 1 < words.length; i += 2) save(large(i), large(i + 1));
+  }, /размер доски/);
+  const full = readBoard(lesson.id, db);
+  assert.equal(full.revision, revision);
+  assert.throws(() => save(large(words.length - 2), large(words.length - 1)), /размер доски/);
+  assert.deepEqual(readBoard(lesson.id, db), full);
+  save(put('short', 'first', 'word-0'));
+  assert.equal(readBoard(lesson.id, db).pages[0].objects[0].text, 'short');
+});

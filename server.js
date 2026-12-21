@@ -27,6 +27,7 @@ const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLes
 const { listClasses, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
+const { readBoard } = require('./lib/session-board-store.js');
 const { hashPassword } = require('./lib/password.js');
 const { RESEND_SECONDS, createEmailCode, secondsUntilResend } = require('./lib/email-code.js');
 const { sendEmailCode, sendPasswordChanged } = require('./lib/mailer.js');
@@ -2233,7 +2234,7 @@ async function handleRequest(req, res) {
   const sessionPage = pathname.match(/^\/sessions\/([a-f0-9-]{36})\/?$/i);
   const sessionDetail = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})$/i);
   const studentPage = pathname.match(/^\/sessions\/([a-f0-9-]{36})\/student\/?$/i);
-  const liveDetail = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/live$/i);
+  const liveDetail = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/(live|board)$/i);
   const classInvite = pathname.match(CLASS_INVITE_PAGE);
   const classOverviewApi = pathname.match(CLASS_OVERVIEW_API);
   const classStudentApi = pathname.match(CLASS_STUDENT_API);
@@ -2261,9 +2262,11 @@ async function handleRequest(req, res) {
     const role = studentPage ? 'student' : new URL(req.url, 'http://localhost').searchParams.get('role');
     if (!['teacher', 'student'].includes(role)) { json(res, 400, { error: 'Укажите роль участника.' }); return; }
     const access = authorizeSession(req, (studentPage || liveDetail)[1], database, role);
-    if (!access) { json(res, 403, { error: 'Откройте действующую ссылку на класс.' }); return; }
+    const board = liveDetail?.[2].toLowerCase() === 'board';
+    if (!access || (board && access.role !== 'teacher')) { json(res, 403, { error: 'Откройте действующую ссылку на класс.' }); return; }
     try {
       if (studentPage) serveStatic('/lesson-editor.html', res);
+      else if (board) json(res, 200, readBoard(access.sessionId, database));
       else json(res, 200, sessionPayload(access, database));
     } catch (error) { json(res, error.statusCode || 500, { error: error.message }); }
     return;

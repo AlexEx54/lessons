@@ -110,6 +110,30 @@ test('a group session takes the teacher and eight students, each by name', { tim
   assert.equal((await mashaPhone.next('action', message => message.state.activeStageId === 'reading')).own, undefined);
 });
 
+test('group students cannot change or see the private board, including when joining late', async t => {
+  const { teacherCookie, student, connect } = await fixture(t, createClassLiveSignaling);
+  const teacher = connect('sessions', teacherCookie, 'teacher');
+  await teacher.next('snapshot');
+  const masha = connect('sessions', student('Маша'));
+  await masha.next('snapshot');
+  const edit = { type: 'board-edit', id: 'prepare', expectedRevision: 0, changes: [{ kind: 'add-page', pageId: 'private-page' }] };
+  teacher.send(JSON.stringify(edit));
+  assert.equal((await teacher.next('board-saved')).revision, 1);
+  const petya = connect('sessions', student('Петя'));
+  assert.ok(!JSON.stringify(await petya.next('snapshot')).includes('private-page'));
+  const next = { ...edit, expectedRevision: 1, changes: [{ kind: 'add-page', pageId: 'extra' }] };
+  masha.send(JSON.stringify({ ...next, id: 'student' }));
+  assert.deepEqual(await masha.next('board-error'), { type: 'board-error', id: 'student', error: 'Доску редактирует преподаватель.' });
+  teacher.send(JSON.stringify({ ...next, id: 'teacher' }));
+  assert.equal((await teacher.next('board-saved')).revision, 2);
+  teacher.send(JSON.stringify({ type: 'select-stage', stageId: 'reading' }));
+  for (const socket of [masha, petya]) {
+    const action = await socket.next('action');
+    assert.ok(!JSON.stringify([action, ...socket.messages]).includes('private-page'));
+    assert.ok(!socket.messages.some(message => message.type.startsWith('board-')));
+  }
+});
+
 test('group notes are written by the teacher and read by the students', { timeout: 15000 }, async t => {
   const { teacherCookie, student, connect } = await fixture(t, createNotesSignaling);
   const teacher = connect('notes', teacherCookie, 'teacher');
