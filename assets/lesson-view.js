@@ -322,13 +322,22 @@
       document.body.classList.toggle('lesson-plan-hidden', !visible);
     }
 
+    // While the board is open the plan gives it its place. It can be opened there too and later returns as it was.
+    let planBefore = null;
+    function setPlanAside(aside) {
+      if (aside === (planBefore !== null)) return;
+      const before = planBefore;
+      planBefore = aside ? !plan.hidden : null;
+      setPlanVisible(!aside && before && !drawerPlan.matches);
+    }
+
     byId('hide-plan').addEventListener('click', () => setPlanVisible(false));
     byId('close-plan').addEventListener('click', () => setPlanVisible(false));
     byId('show-plan').addEventListener('click', () => setPlanVisible(true));
     byId('previous-stage').addEventListener('click', () => selectStage(state.activeIndex - 1));
     byId('next-stage').addEventListener('click', () => selectStage(state.activeIndex + 1));
     if (drawerPlan.matches) setPlanVisible(false);
-    return { render, renderStageContent, selectStage, refreshNavigation, formatTime, mounted };
+    return { render, renderStageContent, selectStage, refreshNavigation, setPlanAside, formatTime, mounted };
   }
   window.LessonView = { create: createLessonView, renderComponent, createStageIcon };
 })();

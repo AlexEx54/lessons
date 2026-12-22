@@ -141,7 +141,9 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   overflow-wrap: anywhere;
 }
 .board-text a { color: var(--purple); text-decoration: underline; }
-.board-editing.board-text, .board-editing .board-text { visibility: hidden; }
+/* The field above shows the words, the card or the note under them stays visible. */
+.board-editing { -webkit-text-fill-color: transparent; }
+.board-editing a { visibility: hidden; }
 
 .board-label { width: fit-content; min-width: 24px; overflow: auto; color: var(--tone); padding-right: 4px; }
 .board-label[data-size="s"] { font-size: 28px; }

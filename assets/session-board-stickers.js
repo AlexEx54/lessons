@@ -30,8 +30,9 @@
     const found = badge(name);
     node.classList.add(found ? 'board-badge' : 'board-emoji');
     if (!found) { node.textContent = name; return; }
-    node.dataset.color = found.color;
     const face = document.createElement('span');
+    // The outer element gets the colour of its object from the sheet, and a sticker has none.
+    face.dataset.color = found.color;
     const icon = document.createElement('i');
     icon.textContent = found.emoji;
     face.append(icon, found.text);

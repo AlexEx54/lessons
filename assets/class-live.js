@@ -131,6 +131,7 @@
   }
   function showBoard(mode) {
     layout = mode;
+    view.setPlanAside(layout !== 'task');
     if (layout !== 'task') panel?.collapseStage();
     updateTools();
   }

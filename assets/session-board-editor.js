@@ -22,8 +22,9 @@
       Object.assign(field.style, { fontSize, color, fontWeight, textAlign, padding,
         left: node.offsetLeft + node.clientLeft + inner.left + 'px',
         top: node.offsetTop + node.clientTop + inner.top + 'px',
-        width: words.offsetWidth + 'px',
-        height: words.offsetHeight + 'px' });
+        // The real width may be a fraction larger. One unit more keeps the last word on its line.
+        width: words.clientWidth + 1 + 'px',
+        height: words.clientHeight + 'px' });
     }
 
     const show = () => desk.preview([{ kind: 'put', object: editing.object }]);

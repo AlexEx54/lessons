@@ -213,6 +213,14 @@ test('stickers are stamped until another tool is chosen, picking one closes the 
   const { object } = f.changes()[0];
   assert.deepEqual([object.sticker, object.x, object.y], ['well-done', 1260, 0]);
   assert.match(f.node(object.id).textContent, /Well done!/);
+  f.ack();
+  // A moved badge keeps the colour of its words.
+  f.pick('select');
+  f.drag([[1300, 20], [1200, 200]], f.node(object.id));
+  assert.equal(f.changes()[0].fields.x, 1160);
+  assert.equal(f.node(object.id).firstElementChild.dataset.color, 'purple');
+  f.pick('stick');
+  f.key('Escape');
   f.key('Escape');
   assert.equal(f.toolButton('select').getAttribute('aria-pressed'), 'true');
 });
@@ -232,6 +240,19 @@ test('keys leave typing, the exercise and other panels alone', async t => {
   // A letter is found by its place, so it works in the Russian layout as well.
   f.key('KeyP', { key: 'з' });
   assert.equal(f.toolButton('pen').getAttribute('aria-pressed'), 'true');
+});
+
+test('texts pasted one after another do not cover each other', async t => {
+  const f = await open(t);
+  function paste(text) {
+    const event = new f.window.Event('paste', { bubbles: true, cancelable: true });
+    event.clipboardData = { files: [], getData: type => type === 'text/plain' ? text : '' };
+    f.document.body.dispatchEvent(event);
+    f.ack();
+    const { object } = f.changes()[0];
+    return [object.text, object.x, object.y];
+  }
+  assert.deepEqual(['buy', 'see', 'eat'].map(paste), [['buy', 80, 80], ['see', 480, 80], ['eat', 880, 80]]);
 });
 
 test('a class sees a draft until its result arrives, a lost draft disappears by itself', async t => {

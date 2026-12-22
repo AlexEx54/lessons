@@ -77,6 +77,7 @@
           desk.remember(before);
           return true;
         },
+        freePlace,
         // A finished object from outside. Its sheet may be no longer the open one.
         place(object, pageId = page().id) {
           const target = sync.pages.find(item => item.id === pageId);
@@ -126,11 +127,11 @@
         images.add(event.dataTransfer.files, zoom.toSheet(event.clientX, event.clientY));
       });
 
-      // Objects added one after another from the keyboard should not cover each other.
+      // Objects added one after another without a pointer should not cover each other.
       function freePlace() {
         const taken = objects().map(view.bounds);
-        for (let y = 120; y < HEIGHT; y += 80) {
-          for (let x = 200; x < WIDTH; x += 400) {
+        for (let y = 80; y <= HEIGHT - 160; y += 80) {
+          for (let x = 80; x <= WIDTH - 320; x += 400) {
             if (!taken.some(box => box.x < x + 320 && box.x + box.w > x && box.y < y + 40 && box.y + box.h > y - 40)) return { x, y };
           }
         }

@@ -82,7 +82,7 @@
       event.preventDefault();
       if (objects) pasteObjects(objects);
       else if (files.length) images.add(files);
-      else desk.place({ id: newId(), kind: 'text', x: 80, y: 80, text: [...text].slice(0, 1000).join(''), color: 'ink' });
+      else desk.place({ id: newId(), kind: 'text', ...desk.freePlace(), text: [...text].slice(0, 1000).join(''), color: 'ink' });
     });
   }
 

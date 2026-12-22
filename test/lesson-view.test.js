@@ -74,6 +74,26 @@ test('wide screen keeps the plan open after picking a stage', () => {
   assert.equal(document.getElementById('lesson-plan').hidden, false);
 });
 
+test('the plan steps aside for the board, can be opened there and returns as it was', () => {
+  const { document, window, lesson } = fixture();
+  const view = window.LessonView.create();
+  view.render(lesson);
+  const plan = document.getElementById('lesson-plan');
+  view.setPlanAside(true);
+  assert.equal(plan.hidden, true);
+  document.getElementById('show-plan').click();
+  // Changing the layout of the open board keeps the plan the way the viewer left it.
+  view.setPlanAside(true);
+  assert.equal(plan.hidden, false);
+  view.setPlanAside(false);
+  assert.equal(plan.hidden, false);
+
+  document.getElementById('hide-plan').click();
+  view.setPlanAside(true);
+  view.setPlanAside(false);
+  assert.equal(plan.hidden, true);
+});
+
 test('shared view can restore a stage by id without changing default draft navigation', () => {
   const { document, window, lesson } = fixture();
   const view = window.LessonView.create({ initialStageId: () => 'lead-in' });
