@@ -172,6 +172,94 @@ test('only the owner can read or edit, and private changes never reach the lesso
   assert.equal((await api('board?role=teacher', teacher.cookie)).status, 403);
 });
 
+const show = pageId => ({ type: 'board-view', mode: 'board', pageId });
+const task = { type: 'board-view', mode: 'task' };
+
+test('only an explicit teacher open grants durable read access, even to a blank board with nobody present', async t => {
+  const { db, lesson, teacher, schedule, base, api, board, connect } = await fixture(t);
+  const other = schedule(lesson.class_id);
+  const owner = await connect();
+  assert.equal(owner.snapshot.board, undefined);
+  assert.deepEqual(await board(), blank);
+  for (const action of [show('missing'), { ...show('first'), restore: true }, { ...show('first'), extra: true },
+    { ...show('first'), mode: 'split' }, { ...task, pageId: 'first' }]) {
+    owner.send(action);
+    assert.equal((await owner.next()).type, 'board-error');
+  }
+  owner.send(task);
+  assert.deepEqual(await owner.next(), task);
+  const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
+  const guest = invite.headers.get('set-cookie').split(';')[0];
+  const read = () => api('board?role=student', guest);
+  assert.equal((await read()).status, 403);
+  owner.send(show('first'));
+  assert.deepEqual(await owner.next(), show('first'));
+  assert.deepEqual(await (await read()).json(), blank);
+  assert.equal((await api('board?role=student', guest, other.id)).status, 403);
+  assert.equal((await api('board?role=student', '')).status, 403);
+  const late = await connect('student', guest);
+  assert.deepEqual(late.snapshot.board, { shared: true, view: { mode: 'board', pageId: 'first' } });
+  for (const action of [show('first'), task, edit(0, add('bad'))]) {
+    late.send(action);
+    assert.equal((await late.next()).type, 'board-error');
+  }
+  // Reject any additional board writes on navigation.
+  db.exec("CREATE TRIGGER forbid_write BEFORE UPDATE ON session_boards BEGIN SELECT RAISE(ABORT, 'unexpected write'); END");
+  for (const action of [task, show('first')]) {
+    owner.send(action);
+    assert.deepEqual(await owner.next(), action);
+    assert.deepEqual(await late.next(), action);
+  }
+  const replaced = once(owner.socket, 'close');
+  const replacement = await connect();
+  assert.equal((await replaced)[0], 4001);
+  assert.deepEqual(replacement.snapshot.board, { shared: true, view: null });
+  replacement.send({ ...show('first'), restore: true });
+  assert.deepEqual(await replacement.next(), show('first'));
+  replacement.send({ type: 'select-stage', stageId: 'reading' });
+  assert.equal((await late.next()).type, 'action', 'silent restore does not move viewers');
+  const joined = await connect('student', guest);
+  assert.deepEqual(joined.snapshot.board, { shared: true, view: null });
+  replacement.send(show('first'));
+  assert.deepEqual(await joined.next(), show('first'));
+  const closed = once(replacement.socket, 'close');
+  replacement.socket.close();
+  await closed;
+  assert.deepEqual((await connect('student', guest)).snapshot.board, { shared: true, view: null });
+  assert.deepEqual(await (await read()).json(), blank);
+  updateClassSession(lesson.id, { status: 'cancelled' }, teacher.id, db);
+  assert.equal((await read()).status, 403);
+});
+
+test('opening prepared pages preserves revision, streams only committed changes and rechecks viewer access', async t => {
+  const { db, lesson, base, api, board, connect } = await fixture(t);
+  const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
+  const guest = invite.headers.get('set-cookie').split(';')[0];
+  const owner = await connect();
+  const viewer = await connect('student', guest);
+  owner.send(edit(0, add('second'), put('example', 'second')));
+  assert.equal((await owner.next()).revision, 1);
+  owner.send(show('second'));
+  assert.deepEqual(await owner.next(), show('second'));
+  assert.deepEqual(await viewer.next(), show('second'));
+  const prepared = await board();
+  assert.equal(prepared.revision, 1);
+  assert.equal(prepared.pages[1].objects[0].text, 'example');
+  assert.deepEqual(await (await api('board?role=student', guest)).json(), prepared);
+  owner.send(edit(1, put('lost'), add('second')));
+  assert.equal((await owner.next()).type, 'board-error');
+  const batch = edit(1, put('go'), { kind: 'remove', pageId: 'second', objectId: 'word' }, add('third'));
+  owner.send(batch);
+  assert.equal((await owner.next()).revision, 2);
+  assert.deepEqual(await viewer.next(), { type: 'board-changed', revision: 2, changes: batch.changes });
+  assert.deepEqual(await (await api('board?role=student', guest)).json(), await board());
+  db.exec('DELETE FROM class_guest_sessions');
+  const closed = once(viewer.socket, 'close');
+  owner.send(edit(2, put('restricted')));
+  assert.equal((await owner.next()).revision, 3);
+  assert.equal((await closed)[0], 4004);
+});
+
 test('a malformed change rejects the whole batch without resetting the lesson or closing the socket', async t => {
   const { connect, board } = await fixture(t);
   const teacher = await connect();

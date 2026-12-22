@@ -470,7 +470,7 @@ test('a revoked lesson stops its call and never retries the socket', async () =>
   assert.equal(f.document.getElementById('lesson-connection').textContent, reason);
 });
 
-test('only the teacher mounts the board, and board acknowledgements never advance the exercise queue', async () => {
+test('both roles mount the board, and board acknowledgements never advance the exercise queue', async () => {
   const events = [];
   let board;
   const SessionBoard = { create(options) {
@@ -483,9 +483,10 @@ test('only the teacher mounts the board, and board acknowledgements never advanc
     };
   } };
   await fixture('student', null, { SessionBoard });
-  assert.equal(board, undefined);
+  assert.equal(board.role, 'student');
   const teacher = await fixture('teacher', null, { SessionBoard }, { isGroup: true });
   const socket = teacher.sockets[0];
+  assert.equal(board.role, 'teacher');
   const reset = teacher.document.getElementById('reset-stage-progress');
   socket.receive({ type: 'snapshot', state: teacher.initial });
   board.onVisibilityChange(true);
@@ -502,4 +503,42 @@ test('only the teacher mounts the board, and board acknowledgements never advanc
   socket.close(4001);
   assert.equal(board.send({ type: 'board-edit' }), false);
   assert.deepEqual(events, ['connect', 'close', 'board-error', 'board-saved', 'disconnect']);
+});
+
+test('student board follows teacher stage changes and live pointers, but not answers or replay', async () => {
+  let open = false, snapshot;
+  const messages = [];
+  const f = await fixture('student', null, { SessionBoard: { create(options) {
+    function show(value) { open = value; options.onVisibilityChange(value); }
+    return {
+      connect(info) { snapshot = info; },
+      receive(message) { messages.push(message.type); if (message.type === 'board-view') show(true); },
+      close() { show(false); },
+    };
+  } } });
+  const socket = f.sockets[0];
+  const board = { shared: true, view: null };
+  socket.receive({ type: 'snapshot', state: f.initial, board });
+  assert.deepEqual(structuredClone(snapshot), board);
+  socket.receive({ type: 'presence', teacher: true, students: [null] });
+  f.document.getElementById('next-stage').click();
+  const follow = f.document.getElementById('lesson-follow');
+  assert.equal(follow.hidden, false);
+  const show = { type: 'board-view', mode: 'board', pageId: 'first' };
+  socket.receive(show);
+  socket.receive({ type: 'board-changed', revision: 1 });
+  assert.deepEqual(messages, ['board-view', 'board-changed']);
+  socket.receive({ type: 'action', own: false, state: f.initial });
+  const pointer = { type: 'pointer', target: { componentId: 'choice' }, stageId: f.initial.activeStageId };
+  socket.receive({ ...pointer, replay: true });
+  assert.ok(open && follow.hidden);
+  socket.receive(pointer);
+  assert.equal(open, false);
+  socket.receive(show);
+  socket.receive({ type: 'action', own: false, state: { ...f.initial, activeStageId: f.lesson.content.stages[1].id } });
+  assert.equal(open, false);
+  socket.receive(show);
+  f.document.getElementById('previous-stage').click();
+  assert.equal(open, false);
+  assert.deepEqual(socket.sent, []);
 });

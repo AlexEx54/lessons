@@ -134,6 +134,31 @@ test('group students cannot change or see the private board, including when join
   }
 });
 
+test('teacher navigation and edits reach the group, late arrivals get the current sheet only in the view', async t => {
+  const { teacherCookie, student, connect } = await fixture(t, createClassLiveSignaling);
+  const teacher = connect('sessions', teacherCookie, 'teacher');
+  await teacher.next('snapshot');
+  const viewers = ['Аня', 'Маша'].map(name => connect('sessions', student(name)));
+  for (const viewer of viewers) await viewer.next('snapshot');
+  const view = { type: 'board-view', mode: 'board', pageId: 'first' };
+  teacher.send(JSON.stringify(view));
+  const changes = [{ kind: 'add-page', pageId: 'second' }];
+  teacher.send(JSON.stringify({ type: 'board-edit', id: 'new', expectedRevision: 0, changes }));
+  teacher.send(JSON.stringify({ ...view, pageId: 'second' }));
+  for (const viewer of viewers) {
+    assert.deepEqual(await viewer.next('board-view'), view);
+    assert.deepEqual(await viewer.next('board-changed'), { type: 'board-changed', revision: 1, changes });
+    assert.deepEqual(await viewer.next('board-view'), { ...view, pageId: 'second' });
+  }
+  const late = connect('sessions', student('Петя'));
+  assert.deepEqual((await late.next('snapshot')).board, { shared: true, view: { mode: 'board', pageId: 'second' } });
+  const task = { type: 'board-view', mode: 'task' };
+  late.send(JSON.stringify(task));
+  await late.next('board-error');
+  teacher.send(JSON.stringify(task));
+  for (const viewer of [...viewers, late]) assert.deepEqual(await viewer.next('board-view'), task);
+});
+
 test('group notes are written by the teacher and read by the students', { timeout: 15000 }, async t => {
   const { teacherCookie, student, connect } = await fixture(t, createNotesSignaling);
   const teacher = connect('notes', teacherCookie, 'teacher');

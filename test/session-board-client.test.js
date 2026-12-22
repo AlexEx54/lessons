@@ -9,12 +9,12 @@ const blank = { revision: 0, pages: [{ id: 'first', objects: [] }] };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const snapshot = object => ({ revision: 1, pages: [{ id: 'first', objects: [object] }] });
 
-function fixture(t) {
+function fixture(t, role = 'teacher') {
   const { window } = new JSDOM(html, { runScripts: 'outside-only' });
   t.after(() => window.close());
   const { document } = window;
   const el = id => document.getElementById('board-' + id);
-  const sent = [], requests = [], notices = [];
+  const sent = [], views = [], requests = [], notices = [];
   let server = blank;
   Object.assign(window, {
     TextEncoder, setTimeout, clearTimeout,
@@ -27,8 +27,8 @@ function fixture(t) {
   });
   window.eval(fs.readFileSync('assets/call-chat-links.js', 'utf8'));
   window.eval(source);
-  const board = window.SessionBoard.create({ sessionId: 'session', notify: msg => notices.push(msg),
-    send(batch) { sent.push(structuredClone(batch)); return true; }, onVisibilityChange() {} });
+  const board = window.SessionBoard.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
+    send(batch) { (batch.type === 'board-view' ? views : sent).push(structuredClone(batch)); return true; }, onVisibilityChange() {} });
   board.connect();
   const click = id => el(id).click();
   function type(value, isComposing = false) {
@@ -43,7 +43,7 @@ function fixture(t) {
   function ack(batch = sent.at(-1)) {
     board.receive({ type: 'board-saved', id: batch.id, revision: batch.expectedRevision + 1 });
   }
-  return { window, document, el, board, requests, sent, notices, click, type, write, ack,
+  return { window, document, el, board, requests, sent, views, notices, click, type, write, ack,
     open() { click('toggle'); return tick(); },
     reply(data) { server = data; },
     label() { return el('sheet').querySelector('.board-label'); },
@@ -284,4 +284,124 @@ test('after reaching the sheet limit the teacher can navigate and edit existing 
   f.ack();
   assert.equal(f.label().textContent, 'still editable');
   assert.equal(f.mayLeave(), true);
+});
+
+const view = pageId => ({ type: 'board-view', mode: 'board', pageId });
+const task = { type: 'board-view', mode: 'task' };
+const word = text => ({ id: 'word', kind: 'text', text, x: 25, y: 80 });
+const twoSheets = { revision: 1, pages: [
+  { id: 'first', objects: [word('www.example.org')] },
+  { id: 'second', objects: [word('second')] },
+] };
+const change = (revision, text) => ({ type: 'board-changed', revision,
+  changes: [{ kind: 'put', pageId: 'second', object: word(text) }] });
+
+test('teacher presents on first click, waits for new sheets, and restores silently on reconnect', async t => {
+  const f = fixture(t);
+  assert.deepEqual(f.views, []);
+  await f.open();
+  assert.deepEqual(f.views, [view('first')]);
+  assert.ok(f.el('shared').hidden);
+  f.board.receive(view('first'));
+  assert.ok(!f.el('shared').hidden);
+  f.click('add');
+  const second = f.sent[0].changes[0].pageId;
+  assert.equal(f.views.length, 1);
+  f.ack();
+  assert.deepEqual(f.views.at(-1), view(second));
+  f.write('change');
+  f.ack();
+  assert.equal(f.views.length, 2);
+  f.board.disconnect();
+  f.reply({ revision: 2, pages: [...blank.pages, { id: second, objects: [f.sent[1].changes[0].object] }] });
+  f.board.connect({ shared: true, view: null });
+  await tick();
+  assert.deepEqual(f.views.at(-1), { ...view(second), restore: true });
+});
+
+test('closing or switching away from a new sheet before it is saved cancels its presentation', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.click('add');
+  f.click('prev');
+  f.ack();
+  f.click('add');
+  f.click('back');
+  f.ack();
+  assert.deepEqual(f.views, [view('first'), view('first'), task]);
+});
+
+test('student can follow links and browse independently until teacher navigation, without sending anything', async t => {
+  const f = fixture(t, 'student');
+  assert.ok(f.el('toggle').hidden);
+  assert.equal(f.requests.length, 0);
+  f.reply(twoSheets);
+  f.board.receive(view('second'));
+  await tick();
+  assert.deepEqual(f.requests, ['/api/sessions/session/board?role=student']);
+  assert.ok(!f.el('toggle').hidden && f.el('add').hidden && f.el('text').parentElement.hidden);
+  assert.equal(f.label().textContent, 'second');
+  f.click('prev');
+  const link = f.label().querySelector('a');
+  assert.equal(link.href, 'https://www.example.org/');
+  assert.equal(f.label().querySelector('button'), null);
+  f.label().click();
+  assert.ok(f.el('editor').hidden);
+  f.board.receive(change(2, 'new'));
+  assert.equal(f.label().querySelector('a'), link);
+  f.click('next');
+  assert.equal(f.label().textContent, 'new');
+  f.board.receive(change(2, 'stale'));
+  assert.equal(f.label().textContent, 'new');
+  f.click('back');
+  f.board.receive(change(3, 'latest'));
+  assert.equal(f.el('toggle').getAttribute('aria-expanded'), 'false');
+  await f.open();
+  assert.equal(f.label().textContent, 'latest');
+  f.board.receive(view('first'));
+  assert.equal(f.label().textContent, 'www.example.org');
+  f.board.receive(task);
+  assert.equal(f.el('toggle').getAttribute('aria-expanded'), 'false');
+  assert.ok(!f.el('toggle').hidden);
+  assert.deepEqual([f.sent, f.views], [[], []]);
+  assert.equal(f.requests.length, 1);
+});
+
+test('late join, concurrent edits and revision gaps recover the latest sheet without undoing a close', async t => {
+  const f = fixture(t, 'student');
+  const delayed = Promise.withResolvers();
+  f.reply(delayed.promise);
+  f.board.connect({ shared: true, view: { mode: 'board', pageId: 'first' } });
+  f.board.receive(change(2, 'latest'));
+  f.board.receive(view('second'));
+  const server = text => [twoSheets.pages[0], { id: 'second', objects: [word(text)] }];
+  delayed.resolve(twoSheets);
+  await tick();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.label().textContent, 'latest');
+  const recovery = Promise.withResolvers();
+  f.reply(recovery.promise);
+  f.board.receive(change(4, 'four'));
+  f.board.receive(task);
+  recovery.resolve({ revision: 4, pages: server('four') });
+  await tick();
+  assert.equal(f.el('toggle').getAttribute('aria-expanded'), 'false');
+  await f.open();
+  assert.equal(f.label().textContent, 'four');
+  assert.deepEqual(f.views, []);
+});
+
+test('a failed view retries independently of the pending edit', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.write('hello');
+  f.board.receive({ type: 'board-error', error: 'Ошибка показа' });
+  assert.equal(f.el('status').textContent, 'Ошибка показа');
+  f.click('retry');
+  assert.deepEqual(f.views, [view('first'), view('first')]);
+  f.board.receive(view('first'));
+  f.ack();
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.mayLeave(), true);
+  assert.equal(f.el('status').textContent, 'Сохранено');
 });

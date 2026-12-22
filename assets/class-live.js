@@ -109,8 +109,8 @@
     canSelect: index => connected && availableStageIds.includes(viewState.lesson?.stages[index]?.id),
     // The student browses locally; the teacher's choice becomes shared only after the server confirms it.
     beforeSelect: index => {
-      if (role !== 'teacher') return true;
       board?.close();
+      if (role !== 'teacher') return true;
       const stageId = viewState.lesson.stages[index].id;
       if (stageId !== confirmed.activeStageId) enqueue({ type: 'select-stage', stageId });
       return false;
@@ -125,6 +125,7 @@
   const lessonTimer = role === 'teacher' && window.LessonTimer.create({ formatTime: view.formatTime });
   function updateTools() {
     resetButton.disabled = boardOpen || !connected || pending.length > 0;
+    follow.hidden = boardOpen || role !== 'student' || !connected || !peerPresent || viewedStageId() === confirmed.activeStageId;
     pointer?.update({ connected: connected && !boardOpen, stageId: viewedStageId(), componentIds: pointerComponentIds });
   }
   function showBoard(open) {
@@ -146,8 +147,6 @@
     }
     view.refreshNavigation();
     updateTools();
-    // Without the teacher (e.g. homework) there is no one to return to.
-    follow.hidden = role !== 'student' || !connected || !peerPresent || viewedStageId() === confirmed.activeStageId;
     byId('lesson-follow-text').textContent = `Учитель на этапе «${viewState.lesson.stages[stageIndex(confirmed.activeStageId)].title}»`;
   }
   function receiveState(payload) {
@@ -162,6 +161,7 @@
     viewState.lesson = payload.lesson.content;
     // The student stays on the stage they opened until the teacher moves to another one.
     const followTeacher = role === 'teacher' || previousTeacherStageId !== confirmed.activeStageId;
+    if (role === 'student' && followTeacher) board?.close();
     const index = stageIndex(followTeacher ? confirmed.activeStageId : previousStage.id);
     const stage = viewState.lesson.stages[index];
     if (index < 0) throw new Error('Активная стадия не найдена.');
@@ -212,7 +212,10 @@
       if (message.type === 'media-error') { notify(message.error); return; }
       if (message.type === 'pointer') {
         // The teacher points only at their own stage, so a fresh pointer brings the student there first.
-        if (role === 'student' && message.target && !message.replay && message.stageId !== viewedStageId()) showTeacherStage();
+        if (role === 'student' && message.target && !message.replay) {
+          board?.close();
+          if (message.stageId !== viewedStageId()) showTeacherStage();
+        }
         pointer?.receive(message);
         return;
       }
@@ -220,7 +223,7 @@
       if (message.type === 'reaction') { reactions?.receive(message); return; }
       if (message.type === 'call-presence') { panel?.presence(message); return; }
       if (message.type === 'chat-message') { panel?.receiveChat(message.message); return; }
-      if (message.type === 'board-saved' || message.type === 'board-error') { board?.receive(message); return; }
+      if (['board-view', 'board-changed', 'board-saved', 'board-error'].includes(message.type)) { board?.receive(message); return; }
       if (message.type === 'presence') { receivePresence(message); return; }
       if (!['snapshot', 'action', 'action-error'].includes(message.type)) return;
       if (message.type === 'snapshot') {
@@ -231,7 +234,6 @@
         panel?.setWaiting(false);
         panel?.presence(message.callPresence);
         panel?.syncChat();
-        board?.connect();
       }
       if (inFlight && (message.own || message.type === 'action-error')) {
         pending.shift();
@@ -240,6 +242,7 @@
       // A conflict means another participant answered first; the fresh state below says it all.
       if (message.type === 'action-error') { pending = []; if (!message.conflict) notify(message.error); }
       receiveState(message);
+      if (message.type === 'snapshot') board?.connect(message.board);
       if (message.type === 'action' && message.resetStageId && role === 'teacher') notify('Прогресс на этой странице сброшен.');
       flush();
     });
@@ -303,7 +306,7 @@
       availableStageIds = payload.availableStageIds;
       isGroup = Boolean(payload.isGroup);
       panel = window.SessionPanel?.create({ sessionId, role, notify, group: isGroup });
-      if (role === 'teacher') board = window.SessionBoard?.create({ sessionId, send, notify, onVisibilityChange: showBoard });
+      board = window.SessionBoard?.create({ sessionId, role, send, notify, onVisibilityChange: showBoard });
       if (payload.classPath) showClassLinks(payload.classPath);
       view.render(payload.lesson.content);
       window.LessonNotes?.mount({ mode: 'class', id: sessionId, role });

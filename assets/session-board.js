@@ -23,7 +23,14 @@
     return result;
   }
 
-  function create({ sessionId, send, notify, onVisibilityChange }) {
+  function advance(snapshot, { revision, changes }) {
+    if (revision <= snapshot.revision) return snapshot;
+    if (revision !== snapshot.revision + 1) return null;
+    return { revision, pages: apply(snapshot.pages, changes) };
+  }
+
+  function create({ sessionId, role, send, notify, onVisibilityChange }) {
+    const teacher = role === 'teacher';
     const byId = id => document.getElementById('board-' + id);
     const board = document.getElementById('session-board');
     const lesson = document.getElementById('lesson-content');
@@ -33,10 +40,12 @@
     let connected = false, loading, readError, writeError, conflict = false;
     let saved, flight, pending = [], index = 0;
     let editing, timer, focus, scroll;
+    let presentedPage, requestedPage, viewError;
+    add.hidden = text.parentElement.hidden = !teacher;
     const base = () => flight?.pages ?? saved?.pages;
     const pages = () => apply(base() || [], pending);
     const dirty = () => Boolean(flight || pending.length || editing?.changed);
-    const editable = () => connected && saved && !loading && !readError && !conflict;
+    const editable = () => teacher && connected && saved && !loading && !readError && !conflict;
 
     function update() {
       const count = pages().length;
@@ -47,14 +56,14 @@
       add.disabled = !editable() || count >= 20;
       add.title = count >= 20 ? 'Достигнут лимит листов' : 'Добавить лист';
       text.disabled = !editable();
-      sheet.setAttribute('aria-disabled', String(!editable()));
-      const error = readError || (conflict ? 'Версии различаются. Скопируйте нужный текст перед загрузкой.' : writeError);
+      if (teacher) sheet.setAttribute('aria-disabled', String(!editable()));
+      const error = readError || viewError || (conflict ? 'Версии различаются. Скопируйте нужный текст перед загрузкой.' : writeError);
       status.toggleAttribute('data-error', Boolean(error || !connected));
       const unsaved = dirty();
       const message = !connected ? (unsaved ? 'Нет связи. Изменения не сохранены' : 'Нет связи')
-        : loading ? 'Синхронизация…' : error || (unsaved ? 'Сохраняем…' : 'Сохранено');
+        : loading ? 'Синхронизация…' : error || (unsaved ? 'Сохраняем…' : teacher ? 'Сохранено' : '');
       if (status.textContent !== message) status.textContent = message;
-      retry.hidden = !connected || loading || !(readError || (writeError && !conflict));
+      retry.hidden = !connected || loading || !(readError || viewError || (writeError && !conflict));
       reload.hidden = !connected || loading || !(conflict || writeError);
       toggle.toggleAttribute('data-unsaved', unsaved);
       toggle.title = unsaved ? 'Доска — ' + message : 'Доска';
@@ -102,10 +111,56 @@
       changes.forEach(queue);
     }
 
+    function present(reconnect = false) {
+      if (!teacher || !connected) return;
+      viewError = null;
+      if (board.hidden) {
+        presentedPage = null;
+        send({ type: 'board-view', mode: 'task' });
+        return;
+      }
+      // The first sheet exists even before the initial GET. New sheets wait for their ACK.
+      const pageId = saved ? saved.pages[index]?.id : 'first';
+      if (!pageId) return;
+      const message = { type: 'board-view', mode: 'board', pageId };
+      if (reconnect && pageId === presentedPage) message.restore = true;
+      if (send(message)) presentedPage = pageId;
+    }
+
     function receive(message) {
+      if (message.type === 'board-view') {
+        if (teacher) {
+          if (message.mode === 'board') byId('shared').hidden = false;
+        } else if (message.mode === 'task') close();
+        else {
+          toggle.hidden = false;
+          open(message.pageId);
+        }
+        return;
+      }
+      if (message.type === 'board-changed') {
+        if (loading) { loading.updates.push(message); return; }
+        if (!saved || readError) return;
+        const updated = advance(saved, message);
+        if (!updated) return load();
+        if (updated === saved) return;
+        const previous = saved.pages[index];
+        saved = updated;
+        if (saved.pages[index] !== previous) render();
+        else update();
+        return;
+      }
+      if (!message.id) {
+        viewError = message.error;
+        if (board.hidden) notify(viewError);
+        update();
+        return;
+      }
       if (!flight || flight.id !== message.id) return;
       if (message.type === 'board-saved') {
+        const added = !saved.pages[index] && Boolean(flight.pages[index]);
         saved = { revision: message.revision, pages: flight.pages };
+        if (added && !board.hidden) present();
         flight = null;
         flush();
       } else if (message.conflict) {
@@ -119,16 +174,21 @@
     }
 
     async function load(discard = false) {
-      const request = new AbortController();
+      const request = { controller: new AbortController(), updates: [] };
       loading = request;
       finish();
       readError = null;
       update();
       try {
-        const response = await fetch(`/api/sessions/${sessionId}/board?role=teacher`, { cache: 'no-store', signal: request.signal });
-        const snapshot = await response.json();
+        const response = await fetch(`/api/sessions/${sessionId}/board?role=${role}`, { cache: 'no-store', signal: request.controller.signal });
+        let snapshot = await response.json();
         if (request !== loading) return;
         if (!response.ok) throw new Error(snapshot.error);
+        // A commit can reach a viewer over WS before an older HTTP response arrives.
+        for (const message of request.updates) {
+          snapshot = advance(snapshot, message);
+          if (!snapshot) return load();
+        }
         // An ACK can be lost after COMMIT. Accept it only if the entire sent snapshot matches.
         if (discard || !dirty()) {
           pending = [];
@@ -146,7 +206,11 @@
         saved = snapshot;
         conflict = false;
         writeError = null;
-        index = Math.min(index, pages().length - 1);
+        if (requestedPage) {
+          index = snapshot.pages.findIndex(page => page.id === requestedPage);
+          requestedPage = null;
+        } else index = Math.min(index, pages().length - 1);
+        if (teacher && !board.hidden && saved.pages[index] && saved.pages[index].id !== presentedPage) present();
         render();
       } catch (error) {
         if (request !== loading) return;
@@ -179,6 +243,7 @@
       body.className = 'board-label';
       place(body, object);
       window.CallChatLinks.appendLinkedText(body, object.text);
+      if (!teacher) return body;
       if (body.querySelector('a')) {
         // A label can consist entirely of a link. Leave a separate way to edit it.
         const button = document.createElement('button');
@@ -244,7 +309,7 @@
     let finishing;
     sheet.addEventListener('pointerdown', () => { finishing = Boolean(editing); });
     sheet.addEventListener('click', event => {
-      if (finishing || event.target !== sheet) return;
+      if (!teacher || finishing || event.target !== sheet) return;
       const rect = sheet.getBoundingClientRect();
       const x = (event.clientX - rect.left) / rect.width * WIDTH;
       const y = (event.clientY - rect.top) / rect.height * HEIGHT;
@@ -291,7 +356,9 @@
 
     function select(pageIndex) {
       finish();
+      requestedPage = null;
       index = pageIndex;
+      present();
       render();
     }
     prev.addEventListener('click', () => select(index - 1));
@@ -305,6 +372,7 @@
     });
     retry.addEventListener('click', () => {
       if (readError) load();
+      else if (viewError) { present(); update(); }
       else { writeError = null; flush(); }
     });
     reload.addEventListener('click', () => {
@@ -315,25 +383,34 @@
     function close() {
       if (board.hidden) return;
       finish();
+      requestedPage = null;
       board.hidden = true;
+      present();
       lesson.hidden = false;
       toggle.setAttribute('aria-expanded', 'false');
       onVisibilityChange(false);
       (focus?.isConnected ? focus : toggle).focus({ preventScroll: true });
       window.scrollTo(0, scroll);
     }
-    toggle.hidden = false;
-    toggle.addEventListener('click', () => {
-      if (!board.hidden) return close();
-      scroll = window.scrollY;
-      lesson.hidden = true;
-      board.hidden = false;
-      toggle.setAttribute('aria-expanded', 'true');
-      onVisibilityChange(true);
-      window.scrollTo(0, 0);
-      if (connected && !saved && !loading) load();
+    function open(pageId) {
+      if (board.hidden) {
+        scroll = window.scrollY;
+        lesson.hidden = true;
+        board.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+        onVisibilityChange(true);
+        window.scrollTo(0, 0);
+      }
+      if (pageId) {
+        requestedPage = pageId;
+        const target = saved?.pages.findIndex(page => page.id === pageId);
+        if (target >= 0) select(target);
+      } else present();
+      if (connected && !loading && (!saved || requestedPage || readError)) load();
       else update();
-    });
+    }
+    toggle.hidden = !teacher;
+    toggle.addEventListener('click', () => board.hidden ? open() : close());
     byId('back').addEventListener('click', close);
     window.addEventListener('beforeunload', event => {
       if (!dirty()) return;
@@ -342,13 +419,17 @@
     });
     return {
       close, receive,
-      connect() {
+      connect(info) {
         connected = true;
+        toggle.hidden = !teacher && !info?.shared;
+        byId('shared').hidden = !teacher || !info?.shared;
+        if (teacher && !board.hidden) present(info?.shared);
         if (saved || !board.hidden) load();
+        if (!teacher && info?.view) open(info.view.pageId);
       },
       disconnect() {
         connected = false;
-        loading?.abort();
+        loading?.controller.abort();
         loading = null;
         finish();
         update();
