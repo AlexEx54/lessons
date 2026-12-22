@@ -9,6 +9,7 @@
     const root = document.getElementById('lesson-reactions');
     const toggle = document.getElementById('lesson-reactions-toggle');
     const picker = document.getElementById('lesson-reaction-picker');
+    const list = document.getElementById('lesson-reaction-list');
     const layer = document.getElementById('lesson-reaction-layer');
     const stage = document.getElementById('lesson-content');
     const src = kind => `/assets/images/reactions/${kind}.webp`;
@@ -17,6 +18,10 @@
     function open(value) {
       picker.hidden = !value;
       toggle.setAttribute('aria-expanded', String(value));
+    }
+    function close() {
+      open(false);
+      toggle.focus();
     }
     function fly(kind) {
       if (layer.children.length >= MAX_FLYING) layer.firstElementChild.remove();
@@ -60,16 +65,15 @@
         sentAt = Date.now();
         send({ type: 'reaction', kind });
       });
-      picker.append(button);
+      list.append(button);
     }
     toggle.addEventListener('click', () => open(picker.hidden));
     document.addEventListener('pointerdown', event => { if (!root.contains(event.target)) open(false); });
     document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || picker.hidden) return;
-      open(false);
-      toggle.focus();
+      if (event.key === 'Escape' && !picker.hidden) close();
     });
     return {
+      close,
       receive(message) { if (kinds.includes(message.kind)) fly(message.kind); },
     };
   } };

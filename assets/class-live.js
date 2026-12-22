@@ -29,7 +29,8 @@
   };
   const pointer = window.ClassPointer?.create({ role, notify, send: sendEphemeral });
   const reactions = window.ClassReactions?.create({ send: sendEphemeral });
-  const effects = window.ClassEffects?.create({ role, send: sendEphemeral });
+  // The effect buttons live in the reaction picker, which steps aside so the celebration is in full view.
+  const effects = window.ClassEffects?.create({ role, send: sendEphemeral, onCelebrate: () => reactions?.close() });
   let panel = null;
   const adapters = window.ClassComponentAdapters;
   const status = byId('teacher-screen');

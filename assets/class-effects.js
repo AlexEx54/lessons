@@ -6,7 +6,7 @@
   const MAX_PIXEL_RATIO = 1.5, MAX_FRAME_S = .05;
   // With reduced motion a celebration is one still picture that fades in and out, and the snow stays off this screen.
   const STILL = { kind: 'trophy', at: 2.6, duration: 2.8, fade: .5 };
-  window.ClassEffects = { create({ role, send }) {
+  window.ClassEffects = { create({ role, send, onCelebrate }) {
     const { kinds, createScene } = window.ClassCelebrations;
     const canvas = document.getElementById('lesson-effects-layer'), ctx = canvas.getContext('2d');
     const celebrateButton = document.getElementById('lesson-celebrate'), snowButton = document.getElementById('lesson-snow');
@@ -67,7 +67,7 @@
     function showSnow(on) {
       snowing = on;
       snowButton.setAttribute('aria-pressed', String(on));
-      snowButton.title = on ? 'Остановить снег' : 'Снег';
+      snowButton.title = on ? 'Остановить снег' : 'Включить снег';
       if (!on) { snowfall?.stop(); return; }
       if (stillOnly.matches) return;
       wake();
@@ -94,10 +94,11 @@
       snowButton.disabled = !connected;
     }
     if (role === 'teacher') {
-      celebrateButton.hidden = snowButton.hidden = false;
+      document.getElementById('lesson-effects').hidden = false;
       celebrateButton.addEventListener('click', () => {
         const kind = nextKind();
         send({ type: 'celebrate', kind });
+        onCelebrate?.();
         celebrating = true;
         updateButtons();
         window.setTimeout(() => { celebrating = false; updateButtons(); }, celebrate(kind) * 1000);

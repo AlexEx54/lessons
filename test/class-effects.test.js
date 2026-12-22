@@ -27,13 +27,13 @@ function strictContext() {
 }
 
 function fixture({ role = 'teacher', reducedMotion = false } = {}) {
-  const document = createDocument(), sent = [], timers = [], frames = [], listeners = {}, played = [], snowfalls = [];
+  const document = createDocument(), sent = [], celebrated = [], timers = [], frames = [], listeners = {}, played = [], snowfalls = [];
   const byId = id => document.getElementById(id);
   const canvas = byId('lesson-effects-layer');
   const { context } = strictContext();
   canvas.getContext = () => context;
   // Mirrors the initial markup in lesson-editor.html.
-  for (const id of ['lesson-effects-layer', 'lesson-celebrate', 'lesson-snow']) byId(id).hidden = true;
+  for (const id of ['lesson-effects-layer', 'lesson-effects']) byId(id).hidden = true;
   let now = 0;
   const window = {
     innerWidth: 1200, innerHeight: 800, devicePixelRatio: 3,
@@ -49,8 +49,8 @@ function fixture({ role = 'teacher', reducedMotion = false } = {}) {
     } },
   };
   vm.runInNewContext(fs.readFileSync('assets/class-effects.js', 'utf8'), { window, document, performance: { now: () => now } });
-  const effects = window.ClassEffects.create({ role, send: message => sent.push({ ...message }) });
-  return { effects, sent, timers, frames, listeners, played, snowfalls, canvas, celebrate: byId('lesson-celebrate'), snow: byId('lesson-snow'),
+  const effects = window.ClassEffects.create({ role, send: message => sent.push({ ...message }), onCelebrate: () => celebrated.push(true) });
+  return { effects, sent, celebrated, timers, frames, listeners, played, snowfalls, canvas, buttons: byId('lesson-effects'), celebrate: byId('lesson-celebrate'), snow: byId('lesson-snow'),
     frame(ms = 16) { now += ms; frames.splice(0).forEach(callback => callback(now)); } };
 }
 
@@ -87,11 +87,9 @@ test('snow falls, grows a drift, avoids the pointer and melts away after a stop'
 test('only the teacher gets the buttons, and only while connected', () => {
   const student = fixture({ role: 'student' });
   student.effects.setConnected(true);
-  assert.equal(student.celebrate.hidden, true);
-  assert.equal(student.snow.hidden, true);
+  assert.equal(student.buttons.hidden, true);
   const teacher = fixture();
-  assert.equal(teacher.celebrate.hidden, false);
-  assert.equal(teacher.snow.hidden, false);
+  assert.equal(teacher.buttons.hidden, false);
   assert.equal(teacher.celebrate.disabled, true);
   teacher.effects.setConnected(true);
   assert.equal(teacher.celebrate.disabled, false);
@@ -105,6 +103,7 @@ test('a celebration plays here, goes to the class and locks the button until it 
   f.effects.setConnected(true);
   f.celebrate.click();
   assert.deepEqual(f.sent, [{ type: 'celebrate', kind: f.played[0] }]);
+  assert.equal(f.celebrated.length, 1);
   assert.equal(f.canvas.hidden, false);
   // The canvas is capped below the screen's own density.
   assert.deepEqual([f.canvas.width, f.canvas.height], [1800, 1200]);
