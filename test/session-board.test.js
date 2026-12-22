@@ -297,6 +297,23 @@ test('every kind of object keeps its own fields, a partial change is checked aga
   assert.deepEqual((await board()).pages[0].objects[0], { ...text, x: 700, color: 'green' });
 });
 
+test('a sheet is removed with everything on it, the last one stays', t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  const { lesson } = setup(db);
+  const access = { role: 'teacher', sessionId: lesson.id };
+  const remove = pageId => ({ kind: 'remove-page', pageId });
+  const save = (revision, ...changes) => applyBoardEdit(access, edit(revision, ...changes), db);
+  save(0, add('second'), put('went', 'second'));
+  save(1, remove('first'));
+  assert.deepEqual(readBoard(lesson.id, db).pages.map(page => page.id), ['second']);
+  assert.throws(() => save(2, remove('second')), /хотя бы один лист/);
+  assert.throws(() => save(2, remove('first')), /не найден/);
+  assert.throws(() => save(2, { ...remove('second'), objectId: 'word' }), /Некорректное/);
+  save(2, remove('second'), add('third'));
+  assert.deepEqual(readBoard(lesson.id, db).pages, [{ id: 'third', objects: [] }]);
+});
+
 test('the changes between two states always lead from one to the other', () => {
   const object = (id, fields) => ({ id, kind: 'text', x: 1, y: 1, text: id, ...fields });
   const pages = (...objects) => [{ id: 'first', objects }];
@@ -307,6 +324,9 @@ test('the changes between two states always lead from one to the other', () => {
   assert.deepEqual(changes[2].fields, { x: 5 });
   assert.deepEqual(Scene.apply(from, changes), to);
   assert.deepEqual(Scene.diff(to, structuredClone(to)), []);
+  const other = [{ id: 'third', objects: [object('z')] }];
+  assert.deepEqual(Scene.diff(to, other).map(change => change.kind), ['remove-page', 'remove-page', 'add-page', 'put']);
+  assert.deepEqual(Scene.apply(to, Scene.diff(to, other)), other);
 });
 
 test('a draft reaches only the class of an open board and is never stored', async t => {

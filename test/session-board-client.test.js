@@ -510,6 +510,40 @@ test('closing or switching away from a new sheet before it is saved cancels its 
   assert.deepEqual(f.views, [view('first'), view('first'), task]);
 });
 
+test('a sheet with content is removed after a question and the class goes on to its neighbour', async t => {
+  const f = fixture(t);
+  f.reply(twoSheets);
+  await f.open();
+  f.click('next');
+  let answer = false;
+  f.window.confirm = () => answer;
+  f.click('remove-page');
+  assert.equal(f.sent.length, 0);
+  answer = true;
+  f.click('remove-page');
+  assert.deepEqual(f.sent[0].changes, [{ kind: 'remove-page', pageId: 'second' }]);
+  assert.deepEqual(f.views.at(-1), view('first'));
+  assert.equal(f.el('count').textContent, 'Лист 1 из 1');
+  f.ack();
+  // The only sheet is wiped, which can be undone.
+  f.click('remove-page');
+  assert.deepEqual(f.sent[1].changes.map(change => change.kind), ['remove']);
+  f.ack();
+  assert.ok(f.el('remove-page').disabled);
+  f.click('undo');
+  assert.equal(f.label().textContent, 'www.example.org');
+});
+
+test('a student stays on the open sheet when another one is removed', async t => {
+  const f = fixture(t, 'student');
+  f.reply(twoSheets);
+  f.board.receive(view('second'));
+  await tick();
+  assert.ok(f.el('remove-page').hidden);
+  f.board.receive({ type: 'board-changed', revision: 2, changes: [{ kind: 'remove-page', pageId: 'first' }] });
+  assert.deepEqual([f.label().textContent, f.el('count').textContent], ['second', 'Лист 1 из 1']);
+});
+
 test('student can follow links and browse independently until teacher navigation, without sending anything', async t => {
   const f = fixture(t, 'student');
   assert.ok(f.el('toggle').hidden);

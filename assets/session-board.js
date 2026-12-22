@@ -13,11 +13,13 @@
     const lesson = document.getElementById('lesson-content');
     const toggle = byId('toggle'), sheet = byId('sheet');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
-    const prev = byId('prev'), next = byId('next'), add = byId('add');
+    const prev = byId('prev'), next = byId('next'), add = byId('add'), remove = byId('remove-page');
     const modeButton = byId('mode'), zoomButton = byId('zoom');
     const paper = board.querySelector('.board-paper');
     const wide = window.matchMedia('(min-width: 981px)');
-    let index = 0, focus, scroll, focusTop;
+    // The open sheet by its ID and its current place among the others.
+    let openPage, index = 0;
+    let focus, scroll, focusTop;
     let mode = 'task', presentedView, requestedPage, shownPage, viewError;
 
     const sync = window.SessionBoardSync.create({ sessionId, role, send,
@@ -36,7 +38,7 @@
     });
     zoomButton.addEventListener('click', zoom.toggle);
     board.classList.toggle('board-teacher', teacher);
-    add.hidden = byId('tools').hidden = !teacher;
+    add.hidden = remove.hidden = byId('tools').hidden = !teacher;
     const tools = teacher ? createTools() : null;
 
     // Everything only the teacher can do with a sheet.
@@ -154,6 +156,7 @@
       }
       return { settle, refresh: refreshTools,
         leavePage() { settle(); selection.clear(); toolbar.closePopover(); },
+        clearPage: () => desk.commit(objects().map(({ id }) => ({ kind: 'remove', objectId: id }))),
         forget: history.clear };
     }
 
@@ -165,6 +168,10 @@
       next.disabled = index + 1 >= count;
       add.disabled = !sync.editable() || count >= MAX_PAGES;
       add.title = count >= MAX_PAGES ? 'Достигнут лимит листов' : 'Добавить лист';
+      // The board always has a sheet, so the only one is wiped instead.
+      remove.disabled = !sync.editable() || (count === 1 && !page().objects.length);
+      remove.title = count === 1 ? 'Очистить лист' : 'Удалить лист';
+      remove.setAttribute('aria-label', remove.title);
       const { connected, loading, conflict, readError, writeError } = sync;
       const error = readError || viewError || (conflict ? 'Версии различаются. Скопируйте нужный текст перед загрузкой.' : writeError);
       const unsaved = teacher && sync.unsaved();
@@ -181,6 +188,13 @@
       toggle.title = unsaved ? 'Доска — ' + (message || 'Сохраняем…') : 'Доска';
     }
 
+    // Sheets before the open one may be gone. When it is gone itself, its place is taken by the next one or the last.
+    function locate() {
+      const found = sync.pages.findIndex(item => item.id === openPage);
+      index = found < 0 ? Math.max(Math.min(index, sync.pages.length - 1), 0) : found;
+      openPage = sync.pages[index]?.id;
+    }
+
     function render() {
       const { id, objects } = page();
       view.render(objects);
@@ -191,11 +205,11 @@
 
     // Called after every change of the board: made here, received or saved.
     function refresh({ loaded = false } = {}) {
-      if (loaded && sync.ready) {
-        const requested = requestedPage ? sync.pages.findIndex(item => item.id === requestedPage) : index;
-        index = Math.min(Math.max(requested, 0), sync.pages.length - 1);
+      if (loaded && sync.ready && requestedPage) {
+        openPage = requestedPage;
         requestedPage = null;
       }
+      locate();
       if (page()) render();
       tools?.refresh();
       update();
@@ -237,6 +251,7 @@
       tools?.leavePage();
       requestedPage = null;
       index = pageIndex;
+      openPage = sync.pages[index].id;
       present();
       refresh();
     }
@@ -244,8 +259,15 @@
     next.addEventListener('click', () => select(index + 1));
     add.addEventListener('click', () => {
       tools.leavePage();
-      index = sync.pages.length;
-      sync.edit([{ kind: 'add-page', pageId: newId() }]);
+      openPage = newId();
+      sync.edit([{ kind: 'add-page', pageId: openPage }]);
+    });
+    remove.addEventListener('click', () => {
+      tools.leavePage();
+      if (sync.pages.length === 1) { tools.clearPage(); return; }
+      const { id, objects } = page();
+      if (objects.length && !window.confirm(`Удалить лист ${index + 1}? Он пропадёт и у учеников, вернуть его нельзя.`)) return;
+      sync.edit([{ kind: 'remove-page', pageId: id }]);
     });
     retry.addEventListener('click', () => {
       if (viewError && !sync.readError) { present(); update(); }

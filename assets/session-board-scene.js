@@ -81,6 +81,7 @@
     if (change.kind === 'add-page') return [...pages, { id: change.pageId, objects: [] }];
     const index = pages.findIndex(page => page.id === change.pageId);
     if (index < 0) return pages;
+    if (change.kind === 'remove-page') return pages.toSpliced(index, 1);
     const objects = applyToObjects(pages[index].objects, change);
     return objects === pages[index].objects ? pages : pages.with(index, { ...pages[index], objects });
   }
@@ -106,9 +107,10 @@
     return changed.length ? { kind: 'set', pageId, objectId: object.id, fields: Object.fromEntries(changed) } : null;
   }
 
-  // The changes that turn one state into the other. Pages are only ever added.
+  // The changes that turn one state into the other. New pages always come last.
   function diff(from, to) {
-    const changes = [];
+    const changes = from.filter(page => !to.some(item => item.id === page.id))
+      .map(page => ({ kind: 'remove-page', pageId: page.id }));
     for (const page of to) {
       const source = from.find(item => item.id === page.id);
       if (source === page) continue;

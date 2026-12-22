@@ -62,7 +62,7 @@
     function sendDraft() {
       draftTimer = null;
       if (!connected || !saved) return;
-      const changes = pendingDraft().filter(change => change.kind !== 'add-page' && isSaved(change.pageId));
+      const changes = pendingDraft().filter(change => !['add-page', 'remove-page'].includes(change.kind) && isSaved(change.pageId));
       if (!changes.length && !draftShown) return;
       const message = { type: 'board-draft', changes };
       draftSize = bytes(message);
