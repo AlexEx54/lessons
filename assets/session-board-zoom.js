@@ -5,6 +5,7 @@
   'use strict';
 
   const { WIDTH, HEIGHT } = window.SessionBoardScene;
+  const { overlap } = window.SessionBoardGeometry;
   const MAX_ZOOM = 4;
 
   // `canDrag` tells whether a mouse may move the sheet by this event, `onChange` hears about every new scale.
@@ -39,6 +40,21 @@
       remember();
     }
 
+    // The visible part of the sheet.
+    function area() {
+      const { left, top } = frame.getBoundingClientRect();
+      const start = toSheet(left, top), end = toSheet(left + frame.clientWidth, top + frame.clientHeight);
+      const x = Math.max(start.x, 0), y = Math.max(start.y, 0);
+      return { x, y, w: Math.min(end.x, WIDTH) - x, h: Math.min(end.y, HEIGHT) - y };
+    }
+
+    // Move an enlarged sheet to the box when nothing of it is in sight.
+    function reveal(box) {
+      if (zoom === 1 || overlap(area(), box)) return;
+      const { left, top } = frame.getBoundingClientRect();
+      show({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, left + frame.clientWidth / 2, top + frame.clientHeight / 2);
+    }
+
     // Keep the point under the fingers or the cursor.
     function zoomAt(value, point, x, y) {
       set(value);
@@ -63,7 +79,7 @@
     listenToPinch(frame, view);
     listenToMouse(frame, canvas, view, canDrag);
 
-    return { toSheet, set, toggle: () => set(zoom > 1 ? 1 : 2), get enlarged() { return zoom > 1; } };
+    return { toSheet, area, reveal, set, toggle: () => set(zoom > 1 ? 1 : 2), get enlarged() { return zoom > 1; } };
   }
 
   function listenToPinch(frame, view) {

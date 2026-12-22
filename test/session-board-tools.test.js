@@ -255,6 +255,67 @@ test('texts pasted one after another do not cover each other', async t => {
   assert.deepEqual(['buy', 'see', 'eat'].map(paste), [['buy', 80, 80], ['see', 480, 80], ['eat', 880, 80]]);
 });
 
+test('the pointer follows the mouse, is sent at intervals and leaves nothing on the board', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = await open(t, word);
+  const points = () => f.sent.filter(message => message.type === 'board-point');
+  f.press('pointermove', [100, 100], f.el('canvas'));
+  t.mock.timers.runAll();
+  assert.equal(points().length, 0);
+  f.key('KeyL');
+  f.press('pointermove', [100, 100], f.el('canvas'));
+  f.press('pointermove', [200, 150], f.el('canvas'));
+  assert.deepEqual([f.el('point').hidden, f.el('point').style.left, f.el('point').style.top], [false, '200px', '150px']);
+  t.mock.timers.runAll();
+  assert.deepEqual(points(), [{ type: 'board-point', pageId: 'first', x: 200, y: 150 }]);
+  f.key('KeyV');
+  t.mock.timers.runAll();
+  assert.ok(f.el('point').hidden);
+  assert.deepEqual(points().at(-1), { type: 'board-point' });
+  assert.equal(f.sent.length, 2);
+  // A finger is lifted after every touch, the class still has time to look.
+  f.key('KeyL');
+  f.tap([300, 300], undefined, { pointerType: 'touch' });
+  f.press('pointerleave', [300, 300], f.el('canvas'), { pointerType: 'touch' });
+  assert.ok(!f.el('point').hidden);
+  t.mock.timers.runAll();
+  assert.ok(f.el('point').hidden);
+});
+
+test('a highlighted word takes its highlighter along, a line over several words stays', async t => {
+  const mark = (id, x, length) => ({ id, kind: 'stroke', x, y: 210, points: [0, 0, length, 0], color: 'yellow', width: 40, marker: true, z: 9 });
+  const f = await open(t, note, mark('own', 620, 200), mark('long', 300, 900));
+  f.drag([[700, 300], [740, 310], [750, 320]], f.node('note'));
+  assert.deepEqual(f.changes().map(change => [change.objectId, change.fields]),
+    [['note', { x: 650, y: 220 }], ['own', { x: 670, y: 230 }]]);
+});
+
+test('every pasted copy is next to the earlier one, on a new sheet it keeps the place', async t => {
+  const f = await open(t, note);
+  const data = {};
+  const clipboard = type => f.document.body.dispatchEvent(Object.assign(new f.window.Event(type, { bubbles: true, cancelable: true }),
+    { clipboardData: { files: [], getData: key => data[key] ?? '', setData(key, value) { data[key] = value; } } }));
+  const pasted = () => { clipboard('paste'); const { x, y } = f.changes().at(-1).object; f.ack(); return [x, y]; };
+  f.tap([700, 300], f.node('note'));
+  clipboard('copy');
+  assert.deepEqual([pasted(), pasted()], [[624, 224], [648, 248]]);
+  f.click('add');
+  f.ack();
+  assert.deepEqual(pasted(), [600, 200]);
+});
+
+test('Enter finishes a card and only starts a new line elsewhere', async t => {
+  const f = await open(t);
+  const enter = init => f.el('editor').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', cancelable: true, ...init }));
+  f.tool('card');
+  f.type('went');
+  assert.ok(enter({ shiftKey: true }) && !f.el('editor').hidden);
+  assert.ok(!enter() && f.el('editor').hidden);
+  assert.equal(f.changes()[0].object.text, 'went');
+  f.tool('text');
+  assert.ok(enter() && !f.el('editor').hidden);
+});
+
 test('a class sees a draft until its result arrives, a lost draft disappears by itself', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = fixture(t, 'student');

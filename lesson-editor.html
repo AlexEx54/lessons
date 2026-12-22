@@ -184,6 +184,7 @@
               </svg>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
             </button>
+            <span id="board-teacher-page"></span>
             <span id="board-status" role="status"></span>
             <button id="board-retry" type="button" hidden>Повторить</button>
             <button id="board-reload" type="button" hidden>Загрузить сохранённую версию</button>
@@ -197,6 +198,7 @@
                 <i data-handle="top left"></i><i data-handle="top right"></i><i data-handle="bottom left"></i><i data-handle="bottom right"></i>
                 <i data-handle="side"></i>
               </div>
+              <div id="board-point" hidden></div>
               <div class="board-panel" id="board-selection" role="toolbar" aria-label="Выбранное" hidden>
                 <div class="board-colors" role="group" aria-label="Цвет"></div>
                 <div class="board-sizes" role="group" aria-label="Размер текста">
@@ -228,6 +230,9 @@
             <div class="board-group">
               <button type="button" data-tool="select" title="Выбор и перемещение (V)" aria-label="Выбор и перемещение" aria-pressed="true">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6.2 1.6L9.5 19z"/></svg>
+              </button>
+              <button type="button" data-tool="point" title="Указка (L)" aria-label="Указка" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
               </button>
               <button type="button" data-tool="pen" title="Ручка (P)" aria-label="Ручка" aria-pressed="false" aria-haspopup="true" aria-expanded="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="board-tint" d="M4 20l1.2-4.6L16 4.6a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L8.6 18.8z"/><path d="M14 6.5l3.5 3.5"/></svg>
@@ -488,6 +493,7 @@
   <script src="/assets/session-board-sync.js" defer></script>
   <script src="/assets/session-board-view.js" defer></script>
   <script src="/assets/session-board-zoom.js" defer></script>
+  <script src="/assets/session-board-pointer.js" defer></script>
   <script src="/assets/session-board-history.js" defer></script>
   <script src="/assets/session-board-editor.js" defer></script>
   <script src="/assets/session-board-selection.js" defer></script>

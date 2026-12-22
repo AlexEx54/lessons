@@ -52,7 +52,8 @@
     }
 
     // The picture goes to the sheet that was open when it was chosen.
-    async function add(files, point = { x: WIDTH / 2, y: HEIGHT / 2 }) {
+    // Without a point it takes a free place there.
+    async function add(files, point) {
       const pictures = [...files].filter(file => file.type.startsWith('image/'));
       if (!pictures.length) { desk.notify('Сюда можно добавить только картинки.'); return; }
       const pageId = desk.pageId();
@@ -62,9 +63,11 @@
           const { asset, width, height } = await upload(file);
           const scale = Math.min(ROOM.w / width, ROOM.h / height, 1);
           const w = Math.max(Math.round(width * scale), 40), h = Math.max(Math.round(height * scale), 40);
-          const x = Math.min(Math.max(point.x - w / 2 + index * 40, 0), WIDTH - w);
-          const y = Math.min(Math.max(point.y - h / 2 + index * 40, 0), HEIGHT - h);
-          desk.place({ id: newId(), kind: 'image', asset, x: Math.round(x), y: Math.round(y), w, h }, pageId);
+          const place = point ? {
+            x: Math.round(Math.min(Math.max(point.x - w / 2 + index * 40, 0), WIDTH - w)),
+            y: Math.round(Math.min(Math.max(point.y - h / 2 + index * 40, 0), HEIGHT - h)),
+          } : desk.freePlace({ w, h }, pageId);
+          desk.place({ id: newId(), kind: 'image', asset, ...place, w, h }, pageId);
         }
       } catch (error) {
         desk.notify(error.message);

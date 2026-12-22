@@ -3,7 +3,7 @@
   'use strict';
 
   const { newId, validObject, WIDTH, HEIGHT } = window.SessionBoardScene;
-  const TOOL_KEYS = { KeyV: 'select', KeyP: 'pen', KeyH: 'marker', KeyE: 'erase', KeyT: 'text', KeyC: 'card', KeyN: 'note', KeyF: 'frame', KeyS: 'stick' };
+  const TOOL_KEYS = { KeyV: 'select', KeyL: 'point', KeyP: 'pen', KeyH: 'marker', KeyE: 'erase', KeyT: 'text', KeyC: 'card', KeyN: 'note', KeyF: 'frame', KeyS: 'stick' };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   // Copied objects keep their form between sheets and tabs of the same lesson.
   const CLIPBOARD_TYPE = 'application/x-easyclass-board';
@@ -72,7 +72,12 @@
       const objects = copied.objects.filter(object => validObject(object) && (object.kind !== 'image' || copied.sessionId === sessionId));
       if (!objects.length) return;
       toolbar.select('select');
-      selection.add(objects.map(object => ({ ...object, x: Math.min(object.x + 24, WIDTH), y: Math.min(object.y + 24, HEIGHT) })));
+      // The same place on another sheet, a little aside from the original and from every earlier copy.
+      const [{ x, y }] = objects;
+      let shift = 0;
+      while (desk.objects().some(object => object.x === x + shift && object.y === y + shift)) shift += 24;
+      const within = (start, size = 80, max) => Math.max(Math.min(start + shift, max - size), 0);
+      selection.add(objects.map(object => ({ ...object, x: within(object.x, object.w, WIDTH), y: within(object.y, object.h, HEIGHT) })));
     }
     document.addEventListener('paste', event => {
       if (!mine(event)) return;

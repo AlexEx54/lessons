@@ -81,7 +81,11 @@
     field.addEventListener('blur', finish);
     field.addEventListener('keydown', event => {
       event.stopPropagation();
-      if (event.key === 'Escape' && !event.isComposing) finish();
+      if (event.isComposing) return;
+      // A card holds a word or two, so there Enter means that it is ready.
+      const ready = event.key === 'Enter' && !event.shiftKey && editing.object.kind === 'card';
+      if (ready) event.preventDefault();
+      if (ready || event.key === 'Escape') finish();
     });
 
     return { open, finish, place, get id() { return editing?.object.id; } };

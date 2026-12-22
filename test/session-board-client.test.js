@@ -534,6 +534,26 @@ test('a sheet with content is removed after a question and the class goes on to 
   assert.equal(f.label().textContent, 'www.example.org');
 });
 
+test('a student sees the pointer only on its sheet and reads where the teacher is', async t => {
+  const f = fixture(t, 'student');
+  f.reply(twoSheets);
+  f.board.receive(view('second'));
+  await tick();
+  const where = () => f.el('teacher-page').textContent;
+  f.board.receive({ type: 'board-point', pageId: 'second', x: 5, y: 6 });
+  assert.deepEqual([f.el('point').hidden, f.el('point').style.left, where()], [false, '5px', '']);
+  f.click('prev');
+  assert.deepEqual([f.el('point').hidden, where()], [true, 'Учитель на листе 2']);
+  f.click('next');
+  assert.ok(!f.el('point').hidden);
+  f.board.receive({ type: 'board-point' });
+  assert.ok(f.el('point').hidden);
+  f.click('prev');
+  f.board.teacherLeft();
+  assert.equal(where(), '');
+  assert.deepEqual(f.sent, []);
+});
+
 test('a student stays on the open sheet when another one is removed', async t => {
   const f = fixture(t, 'student');
   f.reply(twoSheets);

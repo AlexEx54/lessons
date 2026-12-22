@@ -39,7 +39,8 @@ html:has(#board-toggle:not([hidden])) { overflow-y: scroll; min-width: 0; }
 .board-row svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 #board-count { margin: 0 4px; font-variant-numeric: tabular-nums; }
 #board-status { color: #b45309; font-size: 12px; overflow-wrap: anywhere; }
-#board-status:empty { display: none; }
+#board-teacher-page { color: var(--muted); font-size: 12px; }
+:is(#board-status, #board-teacher-page):empty { display: none; }
 #board-mode { position: relative; margin-left: 4px; color: var(--purple); }
 .board-zoomed .board-zoom-in { display: none; }
 body:not(.lesson-board-split) #board-mode svg:last-child,
@@ -210,7 +211,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 
 /* The class sees the teacher's hand in steps. Smooth them out. */
 @media (prefers-reduced-motion: no-preference) {
-  #session-board:not(.board-teacher) #board-sheet > :not(svg) { transition: left 90ms linear, top 90ms linear; }
+  #session-board:not(.board-teacher) :is(#board-sheet > :not(svg), #board-point) { transition: left 90ms linear, top 90ms linear; }
 }
 
 /* The teacher's sheet: what the cursor and a finger do with each tool. */
@@ -221,6 +222,8 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-teacher[data-tool="select"] #board-sheet a { cursor: pointer; }
 .board-teacher:is([data-tool="pen"], [data-tool="marker"], [data-tool="note"], [data-tool="frame"]) .board-canvas { cursor: crosshair; }
 .board-teacher:is([data-tool="text"], [data-tool="card"]) .board-canvas { cursor: text; }
+/* The spot itself is the cursor, so the teacher sees what the class sees. */
+.board-teacher[data-tool="point"]:not(.board-locked) :is(.board-canvas, #board-sheet a) { cursor: none; }
 .board-teacher[data-tool="stick"] .board-canvas { cursor: var(--sticker-cursor, copy); }
 .board-teacher[data-tool="erase"] .board-canvas {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%23fff' fill-opacity='.75' stroke='%2312152f' stroke-width='1.5'/%3E%3C/svg%3E") 12 12, crosshair;
@@ -255,13 +258,21 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 #board-editor[data-kind="note"] { line-height: 1.22; }
 
 /* Lines and handles keep their size on the screen at any scale. */
-#board-outline, #board-marquee {
+#board-outline, #board-marquee, #board-point {
   --px: calc(1px / var(--board-scale));
   position: absolute;
   pointer-events: none;
 }
 #board-outline { outline: calc(2 * var(--px)) solid var(--purple); outline-offset: calc(4 * var(--px)); border-radius: calc(4 * var(--px)); }
 #board-marquee { border: var(--px) solid var(--purple); background: rgb(101 69 245 / .08); }
+#board-point {
+  width: calc(18 * var(--px));
+  height: calc(18 * var(--px));
+  margin: calc(-9 * var(--px));
+  border-radius: 50%;
+  background: #f0324a;
+  box-shadow: 0 0 0 calc(6 * var(--px)) rgb(240 50 74 / .25), 0 0 calc(18 * var(--px)) calc(4 * var(--px)) rgb(240 50 74 / .5);
+}
 [data-handle] {
   position: absolute;
   width: calc(13 * var(--px));
@@ -307,6 +318,8 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   transform: translateX(-50%) scale(calc(1 / var(--board-scale)));
   transform-origin: top center;
 }
+/* While something is dragged, the panel would hide where it goes. */
+.board-dragged .board-panel { visibility: hidden; }
 .board-panel button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: none; color: #3d4260; }
 .board-panel button:hover { background: var(--purple-soft); color: var(--purple); }
 .board-panel svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -403,16 +416,16 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   .board-tools { gap: 3px; }
   .board-group { gap: 0; }
   .board-group + .board-group { padding-left: 3px; }
-  .board-group button { width: calc((100cqw - 24px) / 12); max-width: 38px; }
+  .board-group button { width: calc((100cqw - 24px) / 13); max-width: 38px; }
   /* The panel over the selection may take two rows here. */
   .board-panel { row-gap: 0; }
   .board-panel > :not([hidden]) ~ * { padding-left: 0; border-left: 0; }
 }
 /* On a phone the tools take two rows, large enough for a finger. */
 @media (max-width: 520px) {
-  .board-tools { display: grid; grid-template-columns: repeat(6, 1fr); }
+  .board-tools { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
   .board-group { display: contents; }
-  .board-group button { width: 50px; max-width: none; height: 40px; }
+  .board-group button { width: 100%; max-width: none; height: 40px; }
   .board-paper { --height: max(320px, 100dvh - 260px - var(--image-generation-banner-height)); }
 }
 @media (max-width: 520px) {

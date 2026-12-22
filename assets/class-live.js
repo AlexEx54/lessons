@@ -181,6 +181,7 @@
   // The teacher of a group sees who is in; everyone else sees whether the other side is.
   function receivePresence({ teacher, students: present }) {
     peerPresent = role === 'teacher' ? present.length > 0 : teacher;
+    if (!teacher) board?.teacherLeft();
     paint();
     if (role === 'teacher' && isGroup) {
       // In the compact header the names hide with the label, so the button keeps their number.

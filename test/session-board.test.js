@@ -353,6 +353,30 @@ test('a draft reaches only the class of an open board and is never stored', asyn
   assert.deepEqual(await board(), blank);
 });
 
+test('the pointer reaches the class of an open board and only the teacher moves it', async t => {
+  const { lesson, base, board, connect } = await fixture(t);
+  const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
+  const guest = invite.headers.get('set-cookie').split(';')[0];
+  const owner = await connect();
+  const viewer = await connect('student', guest);
+  const point = { type: 'board-point', pageId: 'first', x: 10, y: 20 };
+  owner.send(point);
+  owner.send(show('first'));
+  await owner.next();
+  assert.deepEqual(await viewer.next(), show('first'), 'nothing before the board is open');
+  owner.send(point);
+  assert.deepEqual(await viewer.next(), point);
+  owner.send({ type: 'board-point' });
+  assert.deepEqual(await viewer.next(), { type: 'board-point' });
+  for (const invalid of [{ ...point, x: -1 }, { ...point, html: '<b>' }, { type: 'board-point', x: 1 }, { type: 'board-point', pageId: 'first' }]) {
+    owner.send(invalid);
+    assert.equal((await owner.next()).type, 'board-error');
+  }
+  viewer.send(point);
+  assert.equal((await viewer.next()).type, 'board-error');
+  assert.deepEqual(await board(), blank);
+});
+
 test('pictures belong to one board: only its teacher adds them, the class sees them after the board is open', async t => {
   const { lesson, teacher, account, schedule, base, board, connect } = await fixture(t);
   const other = schedule(lesson.class_id);

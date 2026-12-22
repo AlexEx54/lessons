@@ -3,10 +3,10 @@
   'use strict';
 
   const { WIDTH, HEIGHT, newId } = window.SessionBoardScene;
-  const { union, contains } = window.SessionBoardGeometry;
+  const { union, contains, inside } = window.SessionBoardGeometry;
   const Palettes = window.SessionBoardPalettes;
 
-  function create({ canvas, view, desk, edit }) {
+  function create({ canvas, zoom, view, desk, edit }) {
     const byId = id => document.getElementById('board-' + id);
     const outline = byId('outline'), panel = byId('selection');
     const colors = panel.querySelector('.board-colors'), sizes = panel.querySelector('.board-sizes');
@@ -20,11 +20,17 @@
       refresh();
     }
 
-    // A frame takes along everything that lies on it.
+    // The highlighter belongs to what it marks when it hardly goes beyond its edges.
+    function marks(stroke, area) {
+      const { width } = stroke;
+      return inside({ x: area.x - width, y: area.y - width, w: area.w + 2 * width, h: area.h + 2 * width }, view.bounds(stroke));
+    }
+
+    // A frame takes along everything that lies on it, other objects only what highlights them.
     function withContents() {
-      const all = desk.objects(), chosen = objects();
-      const areas = chosen.filter(object => object.kind === 'frame').map(view.bounds);
-      return all.filter(object => ids.has(object.id) || areas.some(area => contains(area, view.bounds(object))));
+      const chosen = objects().filter(object => object.kind !== 'stroke').map(object => ({ kind: object.kind, area: view.bounds(object) }));
+      return desk.objects().filter(object => ids.has(object.id) || chosen.some(({ kind, area }) =>
+        kind === 'frame' ? contains(area, view.bounds(object)) : object.marker && marks(object, area)));
     }
 
     // Every palette has its own shades: ink for lines and text, light ones for paper.
@@ -58,9 +64,8 @@
     // Over the selection, or under it when there is no room, always inside the visible part of the sheet.
     function placePanel(box) {
       const scale = canvas.getBoundingClientRect().width / WIDTH || 1;
-      const { scrollLeft, scrollTop, clientWidth, clientHeight } = canvas.parentElement;
-      const left = scrollLeft / scale, right = Math.min(left + clientWidth / scale, WIDTH);
-      const top = scrollTop / scale, bottom = Math.min(top + clientHeight / scale, HEIGHT);
+      const area = zoom.area();
+      const left = area.x, right = area.x + area.w, top = area.y, bottom = area.y + area.h;
       const height = panel.offsetHeight / scale, half = panel.offsetWidth / scale / 2, gap = 14 / scale;
       const above = box.y - gap - height, below = box.y + box.h + gap;
       const y = above >= top ? above : below + height <= bottom ? below : Math.max(box.y, top) + gap;
@@ -80,7 +85,9 @@
     function add(copies) {
       const top = desk.top();
       const added = copies.map((object, index) => ({ ...object, id: newId(), z: top + index }));
-      if (desk.commit(added.map(object => ({ kind: 'put', object })))) set(added.map(object => object.id));
+      if (!desk.commit(added.map(object => ({ kind: 'put', object })))) return;
+      set(added.map(object => object.id));
+      zoom.reveal(union(objects().map(view.bounds)));
     }
 
     function shifted(chosen, dx, dy) {

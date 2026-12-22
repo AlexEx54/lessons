@@ -208,6 +208,8 @@
     }
 
     const TOOLS = {
+      // The pointer only follows the hand, see session-board-pointer.js.
+      point: () => null,
       select, erase, stick, pen: draw, marker: draw,
       text: write('text', 'ink'),
       card: write('card', 'purple'),
@@ -219,6 +221,7 @@
     function stop(finish) {
       const { gesture, pointerId } = active;
       active = null;
+      canvas.classList.remove('board-dragged');
       if (canvas.hasPointerCapture?.(pointerId)) canvas.releasePointerCapture(pointerId);
       finish(gesture);
     }
@@ -248,6 +251,7 @@
       if (!dragged) {
         if (Math.hypot(event.clientX - active.x, event.clientY - active.y) < CLICK_PX) return;
         dragged = true;
+        canvas.classList.add('board-dragged');
         canvas.setPointerCapture(event.pointerId);
       }
       active.gesture.move(pointOf(event), event);

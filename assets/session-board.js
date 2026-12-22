@@ -1,10 +1,12 @@
 /* The board of a live lesson: opening it, its place next to the exercise, its sheets and what the class is shown.
-   The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -zoom,
+   The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -zoom, -pointer,
    and for the teacher -toolbar, -gestures, -selection, -editor, -images, -keyboard and -history. */
 (() => {
   'use strict';
 
   const { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, newId } = window.SessionBoardScene;
+  // Room for a few words.
+  const LABEL = { w: 320, h: 80 };
 
   function create({ sessionId, role, send, notify, onModeChange }) {
     const teacher = role === 'teacher';
@@ -20,6 +22,8 @@
     // The open sheet by its ID and its current place among the others.
     let openPage, index = 0;
     let focus, scroll, focusTop;
+    // What the viewer last heard from the teacher, for a student who looks at another sheet.
+    let teacherPage = null;
     let mode = 'task', presentedView, requestedPage, shownPage, viewError;
 
     const sync = window.SessionBoardSync.create({ sessionId, role, send,
@@ -37,6 +41,7 @@
       canDrag: event => !teacher || (board.dataset.tool === 'select' && !event.shiftKey),
     });
     zoomButton.addEventListener('click', zoom.toggle);
+    const pointer = window.SessionBoardPointer.create({ spot: byId('point'), send });
     board.classList.toggle('board-teacher', teacher);
     add.hidden = remove.hidden = byId('tools').hidden = !teacher;
     const tools = teacher ? createTools() : null;
@@ -100,13 +105,15 @@
       };
 
       const editor = window.SessionBoardEditor.create({ field: byId('editor'), view, desk });
-      const selection = window.SessionBoardSelection.create({ canvas, view, desk, edit: object => gestures.edit(object) });
+      const selection = window.SessionBoardSelection.create({ canvas, zoom, view, desk, edit: object => gestures.edit(object) });
       const toolbar = window.SessionBoardToolbar.create({ root: board, canvas,
         onSelect(name) {
           gestures?.cancel();
           editor.finish();
           if (name !== 'select') selection.clear();
+          pointer.hide();
         } });
+      pointer.follow(canvas, { active: () => toolbar.tool.name === 'point' && sync.editable(), toSheet: zoom.toSheet });
       const gestures = window.SessionBoardGestures.create({ canvas, zoom, view, desk, selection, editor, toolbar });
       const images = window.SessionBoardImages.create({ sessionId, button: byId('image'), input: byId('file'), desk });
       window.SessionBoardKeyboard.create({ sessionId, board, toggle, desk, selection, toolbar, gestures, images });
@@ -130,14 +137,12 @@
       });
 
       // Objects added one after another without a pointer should not cover each other.
-      function freePlace() {
-        const taken = objects().map(view.bounds);
-        for (let y = 80; y <= HEIGHT - 160; y += 80) {
-          for (let x = 80; x <= WIDTH - 320; x += 400) {
-            if (!taken.some(box => box.x < x + 320 && box.x + box.w > x && box.y < y + 40 && box.y + box.h > y - 40)) return { x, y };
-          }
-        }
-        return { x: WIDTH / 2, y: HEIGHT / 2 };
+      function freePlace(size = LABEL, pageId = page().id) {
+        const whole = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+        if (pageId === page().id) return window.SessionBoardGeometry.freePlace(objects().map(view.bounds), size, zoom.enlarged ? zoom.area() : whole);
+        // Labels of a sheet that is not open have no size yet.
+        const others = sync.pages.find(item => item.id === pageId)?.objects ?? [];
+        return window.SessionBoardGeometry.freePlace(others.map(object => ({ ...LABEL, ...object })), size, whole);
       }
 
       // Finish typing and drop an unfinished gesture before the sheet changes under them.
@@ -155,7 +160,7 @@
         selection.refresh();
       }
       return { settle, refresh: refreshTools,
-        leavePage() { settle(); selection.clear(); toolbar.closePopover(); },
+        leavePage() { settle(); selection.clear(); toolbar.closePopover(); pointer.hide(); },
         clearPage: () => desk.commit(objects().map(({ id }) => ({ kind: 'remove', objectId: id }))),
         forget: history.clear };
     }
@@ -172,6 +177,8 @@
       remove.disabled = !sync.editable() || (count === 1 && !page().objects.length);
       remove.title = count === 1 ? 'Очистить лист' : 'Удалить лист';
       remove.setAttribute('aria-label', remove.title);
+      const teacherIndex = sync.pages.findIndex(item => item.id === teacherPage);
+      byId('teacher-page').textContent = teacherIndex < 0 || teacherIndex === index ? '' : `Учитель на листе ${teacherIndex + 1}`;
       const { connected, loading, conflict, readError, writeError } = sync;
       const error = readError || viewError || (conflict ? 'Версии различаются. Скопируйте нужный текст перед загрузкой.' : writeError);
       const unsaved = teacher && sync.unsaved();
@@ -210,6 +217,7 @@
         requestedPage = null;
       }
       locate();
+      pointer.setPage(openPage);
       if (page()) render();
       tools?.refresh();
       update();
@@ -236,11 +244,15 @@
     function receive(message) {
       if (message.type === 'board-view') {
         if (teacher) return;
+        teacherPage = message.pageId ?? null;
+        pointer.clear();
         if (message.mode === 'task') close();
         else {
           toggle.hidden = false;
           open(message.mode, message.pageId);
         }
+      } else if (message.type === 'board-point') {
+        pointer.receive(message);
       } else if (message.type === 'board-error' && !message.id) {
         viewError = message.error;
         update();
@@ -347,7 +359,13 @@
 
     return {
       close, receive,
+      teacherLeft() {
+        teacherPage = null;
+        pointer.clear();
+        update();
+      },
       connect(info) {
+        teacherPage = info?.view?.pageId ?? null;
         sync.connect();
         toggle.hidden = !teacher && !info?.shared;
         if (teacher && (!board.hidden || presentedView)) present(info?.shared);
@@ -356,6 +374,7 @@
       },
       disconnect() {
         tools?.settle();
+        pointer.clear();
         sync.disconnect();
         refresh();
       },

@@ -23,6 +23,25 @@
   const inside = (area, box) => box.x >= area.x && box.y >= area.y &&
     box.x + box.w <= area.x + area.w && box.y + box.h <= area.y + area.h;
 
+  // A place for a new box in the area that covers nothing, in rows from the top left corner.
+  // Without a free one it goes to the middle, a little aside from what was put there before.
+  function freePlace(taken, { w, h }, area) {
+    const margin = 80, gap = 20;
+    const right = area.x + area.w, bottom = area.y + area.h;
+    for (let y = area.y + margin; y + h <= bottom; y += margin) {
+      for (let x = area.x + margin; x + w <= right; x += w + margin) {
+        const room = { x: x - gap, y: y - gap, w: w + 2 * gap, h: h + 2 * gap };
+        if (!taken.some(box => overlap(room, box))) return { x: Math.round(x), y: Math.round(y) };
+      }
+    }
+    let x = Math.round(Math.max(area.x + (area.w - w) / 2, 0)), y = Math.round(Math.max(area.y + (area.h - h) / 2, 0));
+    while (taken.some(box => box.x === x && box.y === y) && x + w + 40 <= WIDTH && y + h + 40 <= HEIGHT) {
+      x += 40;
+      y += 40;
+    }
+    return { x, y };
+  }
+
   // The box after dragging one of its corners. `corner` is like 'top left', the opposite corner stays.
   function dragCorner(box, corner, point, { min, keepRatio }) {
     const left = corner.includes('left'), top = corner.includes('top');
@@ -38,7 +57,7 @@
     return { x: left ? anchorX - w : anchorX, y: top ? anchorY - h : anchorY, w, h };
   }
 
-  const SessionBoardGeometry = { union, between, overlap, contains, inside, dragCorner };
+  const SessionBoardGeometry = { union, between, overlap, contains, inside, freePlace, dragCorner };
   if (typeof module !== 'undefined' && module.exports) module.exports = SessionBoardGeometry;
   else root.SessionBoardGeometry = SessionBoardGeometry;
 })(typeof window !== 'undefined' ? window : globalThis);
