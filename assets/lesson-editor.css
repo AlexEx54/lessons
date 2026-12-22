@@ -184,6 +184,18 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
 .hide-plan span { margin-right: 12px; font-size: 18px; }
 .show-plan { position: fixed; top: 108px; left: 0; z-index: 15; width: 40px; height: 44px; border: 1px solid var(--line); border-left: 0; border-radius: 0 9px 9px 0; background: #fff; color: var(--purple); box-shadow: 0 5px 18px rgba(40, 31, 92, .09); }
 .lesson-plan-hidden .lesson-layout { grid-template-columns: 1fr; }
+.lesson-board-split .lesson-layout { grid-template-columns: minmax(0, 1fr); }
+.lesson-board-split :is(.lesson-plan, .show-plan) { display: none; }
+.lesson-board-split .lesson-content {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: 16px;
+  align-items: start;
+}
+.lesson-board-split .lesson-connection { grid-area: 1 / 1; }
+.lesson-board-split .lesson-follow { grid-area: 2 / 1; }
+.lesson-board-split .lesson-content__inner { grid-area: 3 / 1; min-width: 0; width: 100%; padding: 14px 12px 60px; }
 
 .lesson-content { min-width: 0; padding: 38px clamp(28px, 5vw, 76px) 80px; background: linear-gradient(180deg, #fff 0%, #fefeff 100%); }
 .lesson-content__inner { width: min(100%, 980px); margin: 0 auto; transition: opacity 180ms ease; }

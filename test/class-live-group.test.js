@@ -144,14 +144,15 @@ test('teacher navigation and edits reach the group, late arrivals get the curren
   teacher.send(JSON.stringify(view));
   const changes = [{ kind: 'add-page', pageId: 'second' }];
   teacher.send(JSON.stringify({ type: 'board-edit', id: 'new', expectedRevision: 0, changes }));
-  teacher.send(JSON.stringify({ ...view, pageId: 'second' }));
+  const split = { mode: 'split', pageId: 'second' };
+  teacher.send(JSON.stringify({ ...view, ...split }));
   for (const viewer of viewers) {
     assert.deepEqual(await viewer.next('board-view'), view);
     assert.deepEqual(await viewer.next('board-changed'), { type: 'board-changed', revision: 1, changes });
-    assert.deepEqual(await viewer.next('board-view'), { ...view, pageId: 'second' });
+    assert.deepEqual(await viewer.next('board-view'), { ...view, ...split });
   }
   const late = connect('sessions', student('Петя'));
-  assert.deepEqual((await late.next('snapshot')).board, { shared: true, view: { mode: 'board', pageId: 'second' } });
+  assert.deepEqual((await late.next('snapshot')).board, { shared: true, view: split });
   const task = { type: 'board-view', mode: 'task' };
   late.send(JSON.stringify(task));
   await late.next('board-error');

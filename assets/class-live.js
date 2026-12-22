@@ -31,7 +31,7 @@
   }
   const pointer = window.ClassPointer?.create({ role, notify, send });
   const reactions = window.ClassReactions?.create({ send });
-  let panel = null, board = null, boardOpen = false;
+  let panel = null, board = null, layout = 'task';
   const adapters = window.ClassComponentAdapters;
   const status = byId('teacher-screen');
   status.disabled = true;
@@ -124,13 +124,14 @@
   }
   const lessonTimer = role === 'teacher' && window.LessonTimer.create({ formatTime: view.formatTime });
   function updateTools() {
-    resetButton.disabled = boardOpen || !connected || pending.length > 0;
-    follow.hidden = boardOpen || role !== 'student' || !connected || !peerPresent || viewedStageId() === confirmed.activeStageId;
-    pointer?.update({ connected: connected && !boardOpen, stageId: viewedStageId(), componentIds: pointerComponentIds });
+    const taskVisible = layout !== 'board';
+    resetButton.disabled = !taskVisible || !connected || pending.length > 0;
+    follow.hidden = !taskVisible || role !== 'student' || !connected || !peerPresent || viewedStageId() === confirmed.activeStageId;
+    pointer?.update({ connected: connected && taskVisible, stageId: viewedStageId(), componentIds: pointerComponentIds });
   }
-  function showBoard(open) {
-    boardOpen = open;
-    if (open) panel?.collapseStage();
+  function showBoard(mode) {
+    layout = mode;
+    if (layout !== 'task') panel?.collapseStage();
     updateTools();
   }
   function paint() {
@@ -213,7 +214,7 @@
       if (message.type === 'pointer') {
         // The teacher points only at their own stage, so a fresh pointer brings the student there first.
         if (role === 'student' && message.target && !message.replay) {
-          board?.close();
+          if (layout === 'board') board.close();
           if (message.stageId !== viewedStageId()) showTeacherStage();
         }
         pointer?.receive(message);
@@ -306,7 +307,7 @@
       availableStageIds = payload.availableStageIds;
       isGroup = Boolean(payload.isGroup);
       panel = window.SessionPanel?.create({ sessionId, role, notify, group: isGroup });
-      board = window.SessionBoard?.create({ sessionId, role, send, notify, onVisibilityChange: showBoard });
+      board = window.SessionBoard?.create({ sessionId, role, send, notify, onModeChange: showBoard });
       if (payload.classPath) showClassLinks(payload.classPath);
       view.render(payload.lesson.content);
       window.LessonNotes?.mount({ mode: 'class', id: sessionId, role });

@@ -19,7 +19,9 @@ function setup({ role = 'teacher', stored = {}, callInfo = { status: 200, body: 
   const storage = { ...stored };
   const snapshot = { microphone: true, camera: true, screen: false, screenShareBusy: false, screenAudioStatus: '',
     background: 'none', backgroundStatus: { text: '', state: '' }, effectProgress: null, error: '' };
+  const wide = { matches: true, addEventListener(name, fn) { this[name] = fn; } };
   const window = {
+    matchMedia: () => wide,
     location: { protocol: 'https:', host: 'class.test' },
     localStorage: { getItem: key => storage[key] ?? null, setItem: (key, value) => { storage[key] = value; } },
     addEventListener: (name, listener) => (windowListeners[name] ||= []).push(listener),
@@ -83,6 +85,7 @@ function setup({ role = 'teacher', stored = {}, callInfo = { status: 200, body: 
   const byId = id => document.getElementById(id);
   const press = key => document.listeners.keydown.forEach(listener => listener({ key }));
   return { panel, chat, document, byId, toasts, requests, bodies, calls, storage, windowListeners, snapshot, press,
+    resize(matches) { wide.matches = matches; wide.change(); },
     current: () => calls.at(-1), settle: () => new Promise(setImmediate),
     unload() { const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
       windowListeners.beforeunload.forEach(listener => listener(event)); return event.defaultPrevented; } };
@@ -152,6 +155,13 @@ test('the chat tab hides the running call, and unread messages show on the tab o
   assert.equal(s.byId('call-more-menu').hidden, true, 'a hidden call closes its menus');
   assert.deepEqual(s.current().connection.log, ['join'], 'the call keeps running behind the chat');
   assert.equal(s.document.body.classList.contains('lesson-chat-open'), true);
+  s.resize(false);
+  assert.ok(s.document.body.classList.contains('lesson-call-compact'));
+  s.resize(true);
+  assert.ok(!s.document.body.classList.contains('lesson-call-compact'));
+  assert.ok(s.chat.visible && !s.byId('call-panel').hidden);
+  assert.deepEqual(s.current().connection.log, ['join']);
+  assert.equal(s.storage['easyclass.sessionCallCollapsed'], '0');
   s.chat.options.onUnread(0);
   assert.equal(s.byId('chat-tab-badge').hidden, true);
 

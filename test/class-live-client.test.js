@@ -478,7 +478,7 @@ test('both roles mount the board, and board acknowledgements never advance the e
     return {
       connect() { events.push('connect'); },
       disconnect() { events.push('disconnect'); },
-      close() { events.push('close'); options.onVisibilityChange(false); },
+      close() { events.push('close'); options.onModeChange('task'); },
       receive(message) { events.push(message.type); },
     };
   } };
@@ -489,8 +489,10 @@ test('both roles mount the board, and board acknowledgements never advance the e
   assert.equal(board.role, 'teacher');
   const reset = teacher.document.getElementById('reset-stage-progress');
   socket.receive({ type: 'snapshot', state: teacher.initial });
-  board.onVisibilityChange(true);
+  board.onModeChange('board');
   assert.equal(reset.disabled, true);
+  board.onModeChange('split');
+  assert.equal(reset.disabled, false);
   assert.equal(board.send({ type: 'board-edit' }), true);
   const { onAction } = teacher.settings.componentOptions({ type: 'thisOrThat', id: 'choice' });
   onAction({ type: 'select-option', componentId: 'choice', itemId: 'pair', optionId: 'a' });
@@ -509,11 +511,11 @@ test('student board follows teacher stage changes and live pointers, but not ans
   let open = false, snapshot;
   const messages = [];
   const f = await fixture('student', null, { SessionBoard: { create(options) {
-    function show(value) { open = value; options.onVisibilityChange(value); }
+    function show(mode) { open = mode !== 'task'; options.onModeChange(mode); }
     return {
       connect(info) { snapshot = info; },
-      receive(message) { messages.push(message.type); if (message.type === 'board-view') show(true); },
-      close() { show(false); },
+      receive(message) { messages.push(message.type); if (message.type === 'board-view') show(message.mode); },
+      close() { show('task'); },
     };
   } } });
   const socket = f.sockets[0];
@@ -534,7 +536,10 @@ test('student board follows teacher stage changes and live pointers, but not ans
   assert.ok(open && follow.hidden);
   socket.receive(pointer);
   assert.equal(open, false);
-  socket.receive(show);
+  socket.receive({ ...show, mode: 'split' });
+  socket.receive(pointer);
+  socket.receive({ type: 'action', own: false, state: f.initial, resetStageId: f.initial.activeStageId });
+  assert.equal(open, true);
   socket.receive({ type: 'action', own: false, state: { ...f.initial, activeStageId: f.lesson.content.stages[1].id } });
   assert.equal(open, false);
   socket.receive(show);

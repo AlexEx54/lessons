@@ -5,8 +5,8 @@
 }
 #board-toggle[data-unsaved] { box-shadow: inset 0 -3px #d97706; }
 
-/* Keep the header in place when a long exercise gives way to a single sheet. */
-html:has(#board-toggle:not([hidden])) { overflow-y: scroll; }
+/* Keep the header in place and let the scrollbar fit even in a 320px window. */
+html:has(#board-toggle:not([hidden])) { overflow-y: scroll; min-width: 0; }
 
 .lesson-content:has(> #session-board:not([hidden])) { padding: 12px; }
 #session-board {
@@ -19,9 +19,8 @@ html:has(#board-toggle:not([hidden])) { overflow-y: scroll; }
     #session-board, body:has(#board-toggle:not([hidden])) #lesson-content { opacity: 0; }
   }
 }
-.lesson-plan-hidden .board-pages { padding-left: 34px; }
+.lesson-plan-hidden:not(.lesson-board-split) .board-pages { padding-left: 34px; }
 .board-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.board-toolbar { justify-content: space-between; }
 .board-row button {
   display: inline-flex;
   align-items: center;
@@ -39,10 +38,43 @@ html:has(#board-toggle:not([hidden])) { overflow-y: scroll; }
 .board-row button:disabled { opacity: .4; cursor: default; }
 .board-row svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 #board-count { margin: 0 4px; font-variant-numeric: tabular-nums; }
-.board-state { display: grid; min-width: 100px; text-align: right; color: var(--muted); font-size: 12px; }
-#board-status[data-error] { color: #b45309; }
+#board-status { color: #b45309; font-size: 12px; overflow-wrap: anywhere; }
+#board-status:empty { display: none; }
 .board-tools { justify-content: center; color: var(--muted); }
-#board-text, #board-back { padding-inline: 12px; }
+#board-text { padding-inline: 12px; }
+#board-mode { position: relative; margin-left: 4px; color: var(--purple); }
+body:not(.lesson-board-split) #board-mode svg:last-child,
+.lesson-board-split #board-mode svg:first-child { display: none; }
+#board-mode:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  right: 0;
+  padding: 6px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+  background: var(--ink);
+  color: white;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.lesson-board-split #session-board {
+  grid-area: 1 / 2 / -1;
+  position: sticky;
+  top: 100px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 112px - var(--image-generation-banner-height));
+  overflow: auto;
+}
+.lesson-board-split .board-paper { flex: 1; min-height: 120px; aspect-ratio: auto; max-height: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-board-split #session-board { animation: board-resize 160ms ease-out; }
+  body:not(.lesson-board-split) .board-paper { animation: board-resize 160ms ease-out; }
+  @keyframes board-resize { from { opacity: .55; } }
+}
 
 .board-paper {
   position: relative;
@@ -87,13 +119,12 @@ html:has(#board-toggle:not([hidden])) { overflow-y: scroll; }
 }
 @container (max-width: 600px) {
   .board-row { gap: 5px; }
-  .board-actions { width: 100%; justify-content: space-between; }
-  .board-state { text-align: left; }
 }
 @container (max-width: 350px) {
   .board-tools span { display: none; }
 }
 @media (max-width: 520px) {
+  .lesson-header:has(#board-toggle:not([hidden])) { padding-inline: min(16px, 4%); }
   .lesson-header__actions:has(#board-toggle:not([hidden])) { gap: 4px; }
   .lesson-header__actions:has(#board-toggle:not([hidden])) > :is(.teacher-screen, .reset-stage, .lesson-reactions, .end-lesson) {
     width: min(48px, (100% - 24px) / 7);

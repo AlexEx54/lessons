@@ -13,11 +13,15 @@ function fixture(t, role = 'teacher') {
   const { window } = new JSDOM(html, { runScripts: 'outside-only' });
   t.after(() => window.close());
   const { document } = window;
+  document.getElementById('lesson-content').hidden = false;
   const el = id => document.getElementById('board-' + id);
   const sent = [], views = [], requests = [], notices = [];
+  const wide = new window.EventTarget();
+  wide.matches = true;
   let server = blank;
   Object.assign(window, {
     TextEncoder, setTimeout, clearTimeout,
+    matchMedia: () => wide,
     scrollTo(_x, y) { window.scrollY = y; },
     fetch: async url => {
       requests.push(url);
@@ -28,7 +32,7 @@ function fixture(t, role = 'teacher') {
   window.eval(fs.readFileSync('assets/call-chat-links.js', 'utf8'));
   window.eval(source);
   const board = window.SessionBoard.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
-    send(batch) { (batch.type === 'board-view' ? views : sent).push(structuredClone(batch)); return true; }, onVisibilityChange() {} });
+    send(batch) { (batch.type === 'board-view' ? views : sent).push(structuredClone(batch)); return true; }, onModeChange() {} });
   board.connect();
   const click = id => el(id).click();
   function type(value, isComposing = false) {
@@ -44,6 +48,7 @@ function fixture(t, role = 'teacher') {
     board.receive({ type: 'board-saved', id: batch.id, revision: batch.expectedRevision + 1 });
   }
   return { window, document, el, board, requests, sent, views, notices, click, type, write, ack,
+    resize(matches) { wide.matches = matches; wide.dispatchEvent(new window.Event('change')); },
     open() { click('toggle'); return tick(); },
     reply(data) { server = data; },
     label() { return el('sheet').querySelector('.board-label'); },
@@ -54,7 +59,6 @@ function fixture(t, role = 'teacher') {
 test('loads on first open, restores the task, keeps the selected sheet only within the tab', async t => {
   const f = fixture(t);
   const lesson = f.document.getElementById('lesson-content');
-  lesson.hidden = false;
   const answer = f.document.createElement('input');
   lesson.append(answer);
   answer.value = 'went';
@@ -201,7 +205,7 @@ for (const committed of [false, true]) test('disconnect ' + (committed ? 'after 
   f.board.disconnect();
   assert.equal(f.el('text').disabled, true);
   assert.equal(f.mayLeave(), false);
-  f.click('back');
+  f.click('toggle');
   if (committed) f.reply(snapshot(first));
   f.board.connect();
   await tick();
@@ -252,7 +256,7 @@ test('read retry, stale responses, write retry and correction preserve unsaved c
   f.click('retry');
   await tick();
   f.write('draft');
-  f.click('back');
+  f.click('toggle');
   const reject = () => f.board.receive({ type: 'board-error', id: f.sent.at(-1).id, error: 'Ошибка записи' });
   reject();
   assert.deepEqual(f.notices, ['Ошибка записи']);
@@ -296,14 +300,115 @@ const twoSheets = { revision: 1, pages: [
 const change = (revision, text) => ({ type: 'board-changed', revision,
   changes: [{ kind: 'put', pageId: 'second', object: word(text) }] });
 
+const split = pageId => ({ ...view(pageId), mode: 'split' });
+
+test('switching layout keeps the exercise and only presents a new page in its final mode after save', async t => {
+  const f = fixture(t);
+  const lesson = f.document.getElementById('lesson-content');
+  const answer = f.document.createElement('input');
+  lesson.append(answer);
+  f.window.scrollY = 220;
+  await f.open();
+  f.click('mode');
+  assert.ok(!lesson.hidden && !f.el('sheet').closest('[hidden]'));
+  assert.equal(f.window.scrollY, 220);
+  assert.equal(f.el('mode').getAttribute('aria-label'), 'Развернуть доску');
+  answer.value = 'went';
+  answer.focus();
+  answer.setSelectionRange(1, 3);
+  f.window.scrollY = 550;
+  f.click('add');
+  const page = f.sent[0].changes[0].pageId;
+  f.click('mode');
+  assert.ok(lesson.hidden);
+  f.click('mode');
+  assert.deepEqual(f.views, [view('first'), split('first')]);
+  f.ack();
+  f.click('toggle');
+  assert.deepEqual(f.views.slice(-2), [split(page), task]);
+  assert.equal(f.document.activeElement, answer);
+  assert.deepEqual([answer.value, answer.selectionStart, answer.selectionEnd, f.window.scrollY], ['went', 1, 3, 550]);
+  await f.open();
+  assert.deepEqual(f.views.at(-1), view(page));
+  assert.equal(f.requests.length, 1);
+});
+
+test('resizing never navigates the class and reconnect restores only an unchanged mode silently', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.click('mode');
+  f.resize(false);
+  assert.ok(f.el('mode').hidden && f.document.getElementById('lesson-content').hidden);
+  assert.deepEqual(f.views, [view('first'), split('first')]);
+  f.board.disconnect();
+  f.board.connect({ shared: true, view: null });
+  await tick();
+  assert.deepEqual(f.views[2], { ...split('first'), restore: true });
+  f.resize(true);
+  assert.ok(!f.el('mode').hidden && !f.document.getElementById('lesson-content').hidden);
+  f.board.disconnect();
+  f.click('mode');
+  f.board.connect({ shared: true, view: null });
+  await tick();
+  assert.deepEqual(f.views.slice(3), [view('first')]);
+  f.board.disconnect();
+  f.click('toggle');
+  f.board.connect({ shared: true, view: null });
+  await tick();
+  assert.deepEqual(f.views.slice(4), [task]);
+});
+
+test('late student fits the same sheet to the screen and controls the layout locally until the next navigation', async t => {
+  const f = fixture(t, 'student');
+  const lesson = f.document.getElementById('lesson-content');
+  f.resize(false);
+  f.reply(twoSheets);
+  f.board.connect({ shared: true, view: split('second') });
+  await tick();
+  assert.ok(lesson.hidden && f.el('mode').hidden);
+  assert.equal(f.label().textContent, 'second');
+  f.resize(true);
+  assert.ok(!lesson.hidden && !f.el('mode').hidden);
+  f.click('mode');
+  f.board.receive(change(2, 'new'));
+  assert.ok(lesson.hidden);
+  assert.equal(f.label().textContent, 'new');
+  f.board.receive(split('first'));
+  assert.ok(!lesson.hidden && f.label().querySelector('a'));
+  f.click('toggle');
+  f.resize(false);
+  f.resize(true);
+  assert.ok(!lesson.hidden && f.el('sheet').closest('[hidden]'));
+  assert.deepEqual([f.sent, f.views], [[], []]);
+  assert.equal(f.requests.length, 1);
+});
+
+test('returning to split restores the answer without stealing focus from chat', async t => {
+  const f = fixture(t, 'student');
+  const answer = f.document.createElement('input');
+  f.document.getElementById('lesson-content').append(answer);
+  answer.focus();
+  f.board.receive(view('first'));
+  answer.blur();
+  await tick();
+  f.board.receive(split('first'));
+  assert.equal(f.document.activeElement, answer);
+  const chat = f.document.createElement('textarea');
+  f.document.getElementById('chat-section').append(chat);
+  chat.focus();
+  f.board.receive(view('first'));
+  f.board.receive(split('first'));
+  f.board.receive(task);
+  assert.equal(f.document.activeElement, chat);
+});
+
 test('teacher presents on first click, waits for new sheets, and restores silently on reconnect', async t => {
   const f = fixture(t);
   assert.deepEqual(f.views, []);
   await f.open();
   assert.deepEqual(f.views, [view('first')]);
-  assert.ok(f.el('shared').hidden);
   f.board.receive(view('first'));
-  assert.ok(!f.el('shared').hidden);
+  assert.equal(f.el('status').textContent, '');
   f.click('add');
   const second = f.sent[0].changes[0].pageId;
   assert.equal(f.views.length, 1);
@@ -326,7 +431,7 @@ test('closing or switching away from a new sheet before it is saved cancels its 
   f.click('prev');
   f.ack();
   f.click('add');
-  f.click('back');
+  f.click('toggle');
   f.ack();
   assert.deepEqual(f.views, [view('first'), view('first'), task]);
 });
@@ -353,7 +458,7 @@ test('student can follow links and browse independently until teacher navigation
   assert.equal(f.label().textContent, 'new');
   f.board.receive(change(2, 'stale'));
   assert.equal(f.label().textContent, 'new');
-  f.click('back');
+  f.click('toggle');
   f.board.receive(change(3, 'latest'));
   assert.equal(f.el('toggle').getAttribute('aria-expanded'), 'false');
   await f.open();
@@ -395,6 +500,8 @@ test('a failed view retries independently of the pending edit', async t => {
   const f = fixture(t);
   await f.open();
   f.write('hello');
+  assert.equal(f.el('status').textContent, '');
+  assert.ok(f.el('toggle').hasAttribute('data-unsaved'));
   f.board.receive({ type: 'board-error', error: 'Ошибка показа' });
   assert.equal(f.el('status').textContent, 'Ошибка показа');
   f.click('retry');
@@ -403,5 +510,6 @@ test('a failed view retries independently of the pending edit', async t => {
   f.ack();
   assert.equal(f.sent.length, 1);
   assert.equal(f.mayLeave(), true);
-  assert.equal(f.el('status').textContent, 'Сохранено');
+  assert.ok(!f.el('toggle').hasAttribute('data-unsaved'));
+  assert.equal(f.el('status').textContent, '');
 });

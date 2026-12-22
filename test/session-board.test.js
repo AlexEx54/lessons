@@ -182,7 +182,7 @@ test('only an explicit teacher open grants durable read access, even to a blank 
   assert.equal(owner.snapshot.board, undefined);
   assert.deepEqual(await board(), blank);
   for (const action of [show('missing'), { ...show('first'), restore: true }, { ...show('first'), extra: true },
-    { ...show('first'), mode: 'split' }, { ...task, pageId: 'first' }]) {
+    { ...show('first'), mode: 'unknown' }, { type: 'board-view', mode: 'split' }, { ...task, pageId: 'first' }]) {
     owner.send(action);
     assert.equal((await owner.next()).type, 'board-error');
   }
@@ -199,13 +199,14 @@ test('only an explicit teacher open grants durable read access, even to a blank 
   assert.equal((await api('board?role=student', '')).status, 403);
   const late = await connect('student', guest);
   assert.deepEqual(late.snapshot.board, { shared: true, view: { mode: 'board', pageId: 'first' } });
-  for (const action of [show('first'), task, edit(0, add('bad'))]) {
+  const split = { ...show('first'), mode: 'split' };
+  for (const action of [show('first'), split, task, edit(0, add('bad'))]) {
     late.send(action);
     assert.equal((await late.next()).type, 'board-error');
   }
   // Reject any additional board writes on navigation.
   db.exec("CREATE TRIGGER forbid_write BEFORE UPDATE ON session_boards BEGIN SELECT RAISE(ABORT, 'unexpected write'); END");
-  for (const action of [task, show('first')]) {
+  for (const action of [split, task, show('first')]) {
     owner.send(action);
     assert.deepEqual(await owner.next(), action);
     assert.deepEqual(await late.next(), action);
@@ -214,8 +215,8 @@ test('only an explicit teacher open grants durable read access, even to a blank 
   const replacement = await connect();
   assert.equal((await replaced)[0], 4001);
   assert.deepEqual(replacement.snapshot.board, { shared: true, view: null });
-  replacement.send({ ...show('first'), restore: true });
-  assert.deepEqual(await replacement.next(), show('first'));
+  replacement.send({ ...split, restore: true });
+  assert.deepEqual(await replacement.next(), split);
   replacement.send({ type: 'select-stage', stageId: 'reading' });
   assert.equal((await late.next()).type, 'action', 'silent restore does not move viewers');
   const joined = await connect('student', guest);

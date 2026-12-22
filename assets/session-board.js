@@ -29,7 +29,7 @@
     return { revision, pages: apply(snapshot.pages, changes) };
   }
 
-  function create({ sessionId, role, send, notify, onVisibilityChange }) {
+  function create({ sessionId, role, send, notify, onModeChange }) {
     const teacher = role === 'teacher';
     const byId = id => document.getElementById('board-' + id);
     const board = document.getElementById('session-board');
@@ -37,10 +37,12 @@
     const toggle = byId('toggle'), sheet = byId('sheet'), editor = byId('editor');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
     const prev = byId('prev'), next = byId('next'), add = byId('add'), text = byId('text');
+    const modeButton = byId('mode');
+    const wide = window.matchMedia('(min-width: 981px)');
     let connected = false, loading, readError, writeError, conflict = false;
     let saved, flight, pending = [], index = 0;
-    let editing, timer, focus, scroll;
-    let presentedPage, requestedPage, viewError;
+    let editing, timer, focus, scroll, focusTop;
+    let mode = 'task', presentedView, requestedPage, viewError;
     add.hidden = text.parentElement.hidden = !teacher;
     const base = () => flight?.pages ?? saved?.pages;
     const pages = () => apply(base() || [], pending);
@@ -49,7 +51,7 @@
 
     function update() {
       const count = pages().length;
-      const title = count ? `Лист ${index + 1} из ${count}` : 'Доска';
+      const title = count ? `Лист ${index + 1} из ${count}` : loading ? 'Загрузка…' : 'Доска';
       if (byId('count').textContent !== title) byId('count').textContent = title;
       prev.disabled = !index;
       next.disabled = index + 1 >= count;
@@ -58,15 +60,14 @@
       text.disabled = !editable();
       if (teacher) sheet.setAttribute('aria-disabled', String(!editable()));
       const error = readError || viewError || (conflict ? 'Версии различаются. Скопируйте нужный текст перед загрузкой.' : writeError);
-      status.toggleAttribute('data-error', Boolean(error || !connected));
       const unsaved = dirty();
       const message = !connected ? (unsaved ? 'Нет связи. Изменения не сохранены' : 'Нет связи')
-        : loading ? 'Синхронизация…' : error || (unsaved ? 'Сохраняем…' : teacher ? 'Сохранено' : '');
+        : loading ? '' : error || '';
       if (status.textContent !== message) status.textContent = message;
       retry.hidden = !connected || loading || !(readError || viewError || (writeError && !conflict));
       reload.hidden = !connected || loading || !(conflict || writeError);
       toggle.toggleAttribute('data-unsaved', unsaved);
-      toggle.title = unsaved ? 'Доска — ' + message : 'Доска';
+      toggle.title = unsaved ? 'Доска — ' + (message || 'Сохраняем…') : 'Доска';
     }
 
     function flush() {
@@ -114,27 +115,26 @@
     function present(reconnect = false) {
       if (!teacher || !connected) return;
       viewError = null;
-      if (board.hidden) {
-        presentedPage = null;
+      if (mode === 'task') {
+        presentedView = null;
         send({ type: 'board-view', mode: 'task' });
         return;
       }
       // The first sheet exists even before the initial GET. New sheets wait for their ACK.
       const pageId = saved ? saved.pages[index]?.id : 'first';
       if (!pageId) return;
-      const message = { type: 'board-view', mode: 'board', pageId };
-      if (reconnect && pageId === presentedPage) message.restore = true;
-      if (send(message)) presentedPage = pageId;
+      const message = { type: 'board-view', mode, pageId };
+      if (reconnect && pageId === presentedView?.pageId && mode === presentedView.mode) message.restore = true;
+      if (send(message)) presentedView = { mode, pageId };
     }
 
     function receive(message) {
       if (message.type === 'board-view') {
-        if (teacher) {
-          if (message.mode === 'board') byId('shared').hidden = false;
-        } else if (message.mode === 'task') close();
+        if (teacher) return;
+        if (message.mode === 'task') close();
         else {
           toggle.hidden = false;
-          open(message.pageId);
+          open(message.mode, message.pageId);
         }
         return;
       }
@@ -210,7 +210,7 @@
           index = snapshot.pages.findIndex(page => page.id === requestedPage);
           requestedPage = null;
         } else index = Math.min(index, pages().length - 1);
-        if (teacher && !board.hidden && saved.pages[index] && saved.pages[index].id !== presentedPage) present();
+        if (teacher && !board.hidden && saved.pages[index] && saved.pages[index].id !== presentedView?.pageId) present();
         render();
       } catch (error) {
         if (request !== loading) return;
@@ -380,26 +380,48 @@
     });
 
     lesson.addEventListener('focusin', event => { focus = event.target; });
+    // Keep the requested view across resizes. Only explicit navigation goes to the class.
+    function applyLayout() {
+      const layout = mode === 'split' && !wide.matches ? 'board' : mode;
+      if (!lesson.hidden) {
+        scroll = window.scrollY;
+        // The same answer can be many lines higher after the column changes width.
+        const top = focus?.getBoundingClientRect().top;
+        focusTop = scroll && top > 0 && top < window.innerHeight ? top : null;
+      }
+      document.body.classList.toggle('lesson-board-split', layout === 'split');
+      board.hidden = layout === 'task';
+      lesson.hidden = layout === 'board';
+      toggle.setAttribute('aria-expanded', String(!board.hidden));
+      modeButton.setAttribute('aria-label', layout === 'split' ? 'Развернуть доску' : 'Показать рядом с заданием');
+      onModeChange(layout);
+      if (lesson.hidden) return window.scrollTo(0, 0);
+      const active = document.activeElement;
+      if (active === document.body || (board.hidden && (board.contains(active) || active === toggle))) {
+        const target = focus?.isConnected ? focus : board.hidden ? toggle : null;
+        target?.focus({ preventScroll: true });
+      }
+      window.scrollTo(0, focusTop !== null && focus?.isConnected
+        ? window.scrollY + focus.getBoundingClientRect().top - focusTop : scroll);
+    }
+    modeButton.hidden = !wide.matches;
+    wide.addEventListener('change', () => {
+      modeButton.hidden = !wide.matches;
+      if (mode === 'split') applyLayout();
+    });
+    modeButton.addEventListener('click', () => open(mode === 'split' ? 'board' : 'split'));
     function close() {
       if (board.hidden) return;
       finish();
       requestedPage = null;
-      board.hidden = true;
+      mode = 'task';
+      applyLayout();
       present();
-      lesson.hidden = false;
-      toggle.setAttribute('aria-expanded', 'false');
-      onVisibilityChange(false);
-      (focus?.isConnected ? focus : toggle).focus({ preventScroll: true });
-      window.scrollTo(0, scroll);
     }
-    function open(pageId) {
-      if (board.hidden) {
-        scroll = window.scrollY;
-        lesson.hidden = true;
-        board.hidden = false;
-        toggle.setAttribute('aria-expanded', 'true');
-        onVisibilityChange(true);
-        window.scrollTo(0, 0);
+    function open(nextMode = 'board', pageId) {
+      if (mode !== nextMode) {
+        mode = nextMode;
+        applyLayout();
       }
       if (pageId) {
         requestedPage = pageId;
@@ -411,7 +433,6 @@
     }
     toggle.hidden = !teacher;
     toggle.addEventListener('click', () => board.hidden ? open() : close());
-    byId('back').addEventListener('click', close);
     window.addEventListener('beforeunload', event => {
       if (!dirty()) return;
       event.preventDefault();
@@ -422,10 +443,9 @@
       connect(info) {
         connected = true;
         toggle.hidden = !teacher && !info?.shared;
-        byId('shared').hidden = !teacher || !info?.shared;
-        if (teacher && !board.hidden) present(info?.shared);
+        if (teacher && (!board.hidden || presentedView)) present(info?.shared);
         if (saved || !board.hidden) load();
-        if (!teacher && info?.view) open(info.view.pageId);
+        if (!teacher && info?.view) open(info.view.mode, info.view.pageId);
       },
       disconnect() {
         connected = false;

@@ -148,28 +148,27 @@
           <button id="lesson-follow-return" type="button">Вернуться</button>
         </div>
         <section id="session-board" aria-label="Доска" hidden>
-          <div class="board-row board-toolbar">
-            <div class="board-row board-pages">
-              <button type="button" id="board-prev" aria-label="Предыдущий лист">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-              </button>
-              <strong id="board-count" aria-live="polite"></strong>
-              <button type="button" id="board-next" aria-label="Следующий лист">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-              </button>
-              <button type="button" id="board-add" aria-label="Добавить лист" title="Добавить лист">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
-              </button>
-            </div>
-            <div class="board-row board-actions">
-              <div class="board-state">
-                <span id="board-shared" hidden>Видна ученикам</span>
-                <span id="board-status" role="status"></span>
-              </div>
-              <button id="board-retry" type="button" hidden>Повторить</button>
-              <button id="board-reload" type="button" hidden>Загрузить сохранённую версию</button>
-              <button id="board-back" type="button">← К заданию</button>
-            </div>
+          <div class="board-row board-pages">
+            <button type="button" id="board-prev" aria-label="Предыдущий лист">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <strong id="board-count" aria-live="polite"></strong>
+            <button type="button" id="board-next" aria-label="Следующий лист">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <button type="button" id="board-add" aria-label="Добавить лист" title="Добавить лист">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+            </button>
+            <button type="button" id="board-mode" aria-label="Показать рядом с заданием">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="3"/>
+                <path d="M14 4v16"/><path d="M14 4h5q3 0 3 3v10q0 3-3 3h-5Z" fill="currentColor" opacity=".3"/>
+              </svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+            </button>
+            <span id="board-status" role="status"></span>
+            <button id="board-retry" type="button" hidden>Повторить</button>
+            <button id="board-reload" type="button" hidden>Загрузить сохранённую версию</button>
           </div>
           <div class="board-paper">
             <div id="board-sheet" role="group" aria-label="Лист доски"></div>

@@ -7,6 +7,14 @@
   const COLLAPSED_KEY = 'easyclass.sessionCallCollapsed';
   const TABS = ['call', 'chat'];
 
+  // The library preview also uses the mini panel, without creating a live call.
+  const wide = window.matchMedia('(min-width: 981px)');
+  function sizePanel() {
+    document.body.classList.toggle('lesson-call-compact', !wide.matches);
+  }
+  wide.addEventListener('change', sizePanel);
+  sizePanel();
+
   function readCollapsed() {
     try {
       return window.localStorage.getItem(COLLAPSED_KEY) === '1';
