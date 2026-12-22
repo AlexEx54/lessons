@@ -27,7 +27,7 @@ const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLes
 const { listClasses, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
-const { readBoard, isBoardShared } = require('./lib/session-board-store.js');
+const { readBoard, isBoardShared, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('./lib/session-board-store.js');
 const { hashPassword } = require('./lib/password.js');
 const { RESEND_SECONDS, createEmailCode, secondsUntilResend } = require('./lib/email-code.js');
 const { sendEmailCode, sendPasswordChanged } = require('./lib/mailer.js');
@@ -149,7 +149,7 @@ const { stopInterruptedLessonImageGenerations } = require('./lib/lesson-image-ge
 const { LessonImageGenerator } = require('./lib/lesson-image-generator.js');
 const { toWebp } = require('./lib/webp.js');
 const { LEVELS, isAgeGroup } = require('./lib/learner-profile.js');
-const { mediaPath, sweepUnusedMedia } = require('./lib/media-store.js');
+const { mediaPath, saveMedia, sweepUnusedMedia } = require('./lib/media-store.js');
 const { LESSON_MODEL_OPTIONS, OPENROUTER_BASE_URL } = require('./lib/ai-lesson-generator.js');
 
 const PORT = process.env.PORT || 8787;
@@ -161,6 +161,7 @@ const MEDIA_DIR = path.join(path.dirname(path.resolve(process.env.APP_DB_PATH ||
 // A media file name is the hash of its content, so browsers may keep it for good.
 const IMMUTABLE_MEDIA = 'private, max-age=31536000, immutable';
 const database = getDatabase();
+forgetUnusedBoardImages(database);
 const sweptMedia = sweepUnusedMedia(MEDIA_DIR, database);
 if (sweptMedia > 0) console.log(`Removed ${sweptMedia} unused media file(s).`);
 const lessonImageGenerator = new LessonImageGenerator({
@@ -2272,6 +2273,29 @@ async function handleRequest(req, res) {
       else if (board) json(res, 200, readBoard(access.sessionId, database));
       else json(res, 200, sessionPayload(access, database));
     } catch (error) { json(res, error.statusCode || 500, { error: error.message }); }
+    return;
+  }
+  const boardImages = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/board\/images$/i);
+  if (req.method === 'POST' && boardImages) {
+    const access = authorizeSession(req, boardImages[1], database, 'teacher');
+    if (!access) { json(res, 403, { error: 'Доску редактирует преподаватель.' }); return; }
+    try {
+      const name = await saveMedia(MEDIA_DIR, await toWebp((await readImageBody(req)).buffer), 'webp');
+      addBoardImage(access.sessionId, name, database);
+      json(res, 201, { asset: name });
+    } catch (error) { json(res, error.statusCode || 500, { error: error.statusCode ? error.message : 'Не удалось сохранить картинку.' }); }
+    return;
+  }
+  const boardImage = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/board\/images\/([a-f0-9]{64}\.webp)$/);
+  if (['GET', 'HEAD'].includes(req.method) && boardImage) {
+    const role = new URL(req.url, 'http://localhost').searchParams.get('role');
+    const access = ['teacher', 'student'].includes(role) && authorizeSession(req, boardImage[1], database, role);
+    if (!access || (role === 'student' && !isBoardShared(access.sessionId, database))) {
+      json(res, 403, { error: 'Откройте действующую ссылку на класс.' });
+      return;
+    }
+    if (!hasBoardImage(access.sessionId, boardImage[2], database)) { json(res, 404, { error: 'Файл недоступен.' }); return; }
+    sendFile(req, res, mediaPath(MEDIA_DIR, boardImage[2]), IMMUTABLE_MEDIA);
     return;
   }
   // The student enters the session's call with the class cookie, as they enter the lesson itself.

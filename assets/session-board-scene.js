@@ -1,0 +1,133 @@
+/* The content of a board: what its objects look like, what a change does to them and how two states differ.
+   The browser and the server use the same rules, so both sides always come to the same result.
+   States are never modified in place, therefore an unchanged page or object keeps its identity. */
+(function (root) {
+  'use strict';
+
+  // The sheet's own units, the same as in session-board.css.
+  const WIDTH = 1600, HEIGHT = 960;
+  const MAX_PAGES = 20, MAX_OBJECTS = 1000, MAX_TEXT = 1000;
+  const COLORS = ['ink', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
+
+  const between = (min, max) => value => Number.isFinite(value) && value >= min && value <= max;
+  const oneOf = list => value => list.includes(value);
+  const matches = pattern => value => typeof value === 'string' && pattern.test(value);
+  const validId = matches(/^[a-zA-Z0-9_-]{1,64}$/);
+
+  const FIELDS = {
+    x: between(0, WIDTH),
+    y: between(0, HEIGHT),
+    w: between(1, WIDTH),
+    h: between(1, HEIGHT),
+    // Objects with a larger number lie above the others.
+    z: between(-1e6, 1e6),
+    text: value => typeof value === 'string' && [...value].length <= MAX_TEXT,
+    color: oneOf(COLORS),
+    size: oneOf(['s', 'm', 'l']),
+    // The line as x0, y0, x1, y1… from the corner of the stroke.
+    points: value => Array.isArray(value) && value.length >= 2 && value.length % 2 === 0 && value.every(between(0, WIDTH)),
+    width: between(1, 100),
+    marker: value => value === true,
+    // An emoji or the name of a sticker from session-board-stickers.js.
+    sticker: matches(/^\S{1,32}$/u),
+    asset: matches(/^[a-f0-9]{64}\.webp$/),
+  };
+  const KINDS = {
+    text: { required: ['text'], optional: ['color', 'size', 'w'] },
+    card: { required: ['text', 'color'], optional: ['size', 'w'] },
+    note: { required: ['text', 'color', 'w', 'h'], optional: [] },
+    frame: { required: ['text', 'color', 'w', 'h'], optional: [] },
+    stroke: { required: ['points', 'color', 'width'], optional: ['marker'] },
+    sticker: { required: ['sticker', 'w'], optional: [] },
+    image: { required: ['asset', 'w', 'h'], optional: [] },
+  };
+  // A note or a frame is there even without words, a label is not.
+  const mayBeBlank = kind => kind === 'note' || kind === 'frame';
+
+  function validFields(fields) {
+    return Object.keys(fields).length > 0 &&
+      Object.entries(fields).every(([key, value]) => Object.hasOwn(FIELDS, key) && FIELDS[key](value));
+  }
+
+  function validObject(object) {
+    if (!object || !validId(object.id) || !Object.hasOwn(KINDS, object.kind)) return false;
+    const { id, kind, ...fields } = object;
+    const required = ['x', 'y', ...KINDS[kind].required], optional = ['z', ...KINDS[kind].optional];
+    return required.every(key => key in fields) &&
+      Object.keys(fields).every(key => required.includes(key) || optional.includes(key)) &&
+      validFields(fields) && (!('text' in fields) || mayBeBlank(kind) || Boolean(fields.text.trim()));
+  }
+
+  // Frames lie under everything else, whatever was drawn first.
+  const inOrder = objects => objects.toSorted((a, b) =>
+    (a.kind !== 'frame') - (b.kind !== 'frame') || (a.z ?? 0) - (b.z ?? 0));
+
+  function newId() {
+    const values = root.crypto.getRandomValues(new Uint8Array(10));
+    return Array.from(values, value => (value % 36).toString(36)).join('');
+  }
+
+  function applyToObjects(objects, change) {
+    const id = change.objectId ?? change.object.id;
+    const index = objects.findIndex(item => item.id === id);
+    if (change.kind === 'remove') return index < 0 ? objects : objects.toSpliced(index, 1);
+    if (change.kind === 'set') {
+      return index < 0 ? objects : objects.with(index, { ...objects[index], ...change.fields });
+    }
+    return index < 0 ? [...objects, change.object] : objects.with(index, change.object);
+  }
+
+  function applyChange(pages, change) {
+    if (change.kind === 'add-page') return [...pages, { id: change.pageId, objects: [] }];
+    const index = pages.findIndex(page => page.id === change.pageId);
+    if (index < 0) return pages;
+    const objects = applyToObjects(pages[index].objects, change);
+    return objects === pages[index].objects ? pages : pages.with(index, { ...pages[index], objects });
+  }
+
+  const apply = (pages, changes) => changes.reduce(applyChange, pages);
+
+  // The next saved state, the same one for an already known revision, or null after a missed one.
+  function advance(snapshot, { revision, changes }) {
+    if (revision <= snapshot.revision) return snapshot;
+    if (revision !== snapshot.revision + 1) return null;
+    return { revision, pages: apply(snapshot.pages, changes) };
+  }
+
+  const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+  function diffObject(pageId, before, object) {
+    if (before === object) return null;
+    // `set` cannot take a field away, so such an object is written again as a whole.
+    if (!before || before.kind !== object.kind || Object.keys(before).some(key => !(key in object))) {
+      return { kind: 'put', pageId, object };
+    }
+    const changed = Object.entries(object).filter(([key, value]) => !same(before[key], value));
+    return changed.length ? { kind: 'set', pageId, objectId: object.id, fields: Object.fromEntries(changed) } : null;
+  }
+
+  // The changes that turn one state into the other. Pages are only ever added.
+  function diff(from, to) {
+    const changes = [];
+    for (const page of to) {
+      const source = from.find(item => item.id === page.id);
+      if (source === page) continue;
+      if (!source) changes.push({ kind: 'add-page', pageId: page.id });
+      const before = new Map(source?.objects.map(object => [object.id, object]));
+      const after = new Set(page.objects.map(object => object.id));
+      for (const id of before.keys()) {
+        if (!after.has(id)) changes.push({ kind: 'remove', pageId: page.id, objectId: id });
+      }
+      for (const object of page.objects) {
+        const change = diffObject(page.id, before.get(object.id), object);
+        if (change) changes.push(change);
+      }
+    }
+    return changes;
+  }
+
+  const SessionBoardScene = { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, MAX_TEXT, COLORS,
+    validId, validFields, validObject, mayBeBlank, inOrder, newId, apply, advance, diff };
+  if (typeof module !== 'undefined' && module.exports) module.exports = SessionBoardScene;
+  else root.SessionBoardScene = SessionBoardScene;
+})(typeof window !== 'undefined' ? window : globalThis);

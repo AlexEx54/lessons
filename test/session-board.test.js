@@ -11,7 +11,9 @@ const { openDatabase } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
 const { createSession } = require('../lib/session-store.js');
 const { createClassSession, updateClassSession, clearClassSessions } = require('../lib/class-store.js');
-const { readBoard, applyBoardEdit } = require('../lib/session-board-store.js');
+const sharp = require('sharp');
+const { readBoard, applyBoardEdit, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('../lib/session-board-store.js');
+const Scene = require('../assets/session-board-scene.js');
 const { addLibraryLesson } = require('./helpers/library.js');
 const { syntheticLesson } = require('./helpers/synthetic-lessons.js');
 const { startServer } = require('./helpers/server.js');
@@ -261,6 +263,121 @@ test('opening prepared pages preserves revision, streams only committed changes 
   assert.equal((await closed)[0], 4004);
 });
 
+test('every kind of object keeps its own fields, a partial change is checked against the whole object', async t => {
+  const { connect, board } = await fixture(t);
+  const teacher = await connect();
+  const place = { x: 10, y: 20, z: 1 };
+  const objects = [
+    { id: 'text', kind: 'text', ...place, text: 'went', color: 'red', size: 'l', w: 300 },
+    { id: 'card', kind: 'card', ...place, text: 'saw', color: 'purple' },
+    { id: 'note', kind: 'note', ...place, w: 240, h: 240, text: '', color: 'yellow' },
+    { id: 'frame', kind: 'frame', ...place, w: 600, h: 400, text: '', color: 'blue' },
+    { id: 'stroke', kind: 'stroke', ...place, points: [0, 0, 10.5, 20], color: 'yellow', width: 40, marker: true },
+    { id: 'sticker', kind: 'sticker', ...place, w: 110, sticker: '🗣️' },
+  ];
+  const write = object => ({ kind: 'put', pageId: 'first', object });
+  const change = (objectId, fields) => ({ kind: 'set', pageId: 'first', objectId, fields });
+  teacher.send(edit(0, ...objects.map(write)));
+  assert.equal((await teacher.next()).type, 'board-saved');
+  const [text, , note, , stroke, sticker] = objects;
+  for (const invalid of [
+    write({ ...text, points: [0, 0] }), write({ ...note, w: undefined }), write({ ...note, color: '#ff0000' }),
+    write({ ...stroke, points: [0, 0, 1] }), write({ ...stroke, points: [0, NaN] }), write({ ...stroke, marker: false }),
+    write({ ...sticker, sticker: 'two words' }), write({ ...sticker, kind: 'constructor' }),
+    change('missing', { x: 1 }), change('text', {}), change('text', { x: -1 }), change('text', { id: 'other' }), change('text', { text: ' ' }),
+    change('note', { points: [0, 0] }), change('text', { __proto__: null, toString: 1 }), change('text', ['x']),
+  ]) {
+    teacher.send(edit(1, change('card', { x: 500 }), invalid));
+    assert.equal((await teacher.next()).type, 'board-error', JSON.stringify(invalid));
+  }
+  assert.deepEqual((await board()).pages[0].objects, objects);
+  teacher.send(edit(1, change('text', { x: 700, color: 'green' })));
+  assert.equal((await teacher.next()).revision, 2);
+  assert.deepEqual((await board()).pages[0].objects[0], { ...text, x: 700, color: 'green' });
+});
+
+test('the changes between two states always lead from one to the other', () => {
+  const object = (id, fields) => ({ id, kind: 'text', x: 1, y: 1, text: id, ...fields });
+  const pages = (...objects) => [{ id: 'first', objects }];
+  const from = pages(object('a', { size: 'l' }), object('b'), object('c'));
+  const to = [...pages(object('a'), object('c', { x: 5 }), object('d')), { id: 'second', objects: [object('a')] }];
+  const changes = Scene.diff(from, to);
+  assert.deepEqual(changes.map(change => change.kind), ['remove', 'put', 'set', 'put', 'add-page', 'put']);
+  assert.deepEqual(changes[2].fields, { x: 5 });
+  assert.deepEqual(Scene.apply(from, changes), to);
+  assert.deepEqual(Scene.diff(to, structuredClone(to)), []);
+});
+
+test('a draft reaches only the class of an open board and is never stored', async t => {
+  const { lesson, base, board, connect } = await fixture(t);
+  const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
+  const guest = invite.headers.get('set-cookie').split(';')[0];
+  const owner = await connect();
+  const viewer = await connect('student', guest);
+  const draft = { type: 'board-draft', changes: [put('typing…')] };
+  owner.send(draft);
+  owner.send(show('first'));
+  assert.deepEqual(await owner.next(), show('first'));
+  assert.deepEqual(await viewer.next(), show('first'), 'nothing before the board is open');
+  owner.send(draft);
+  assert.deepEqual(await viewer.next(), draft);
+  owner.send({ ...draft, changes: [] });
+  assert.deepEqual(await viewer.next(), { ...draft, changes: [] });
+  for (const invalid of [{ ...draft, changes: [{ ...put('bad'), html: '<b>' }] }, { type: 'board-draft' }, { ...draft, extra: 1 }]) {
+    owner.send(invalid);
+    assert.equal((await owner.next()).type, 'board-error');
+  }
+  viewer.send(draft);
+  assert.equal((await viewer.next()).type, 'board-error');
+  assert.deepEqual(await board(), blank);
+});
+
+test('pictures belong to one board: only its teacher adds them, the class sees them after the board is open', async t => {
+  const { lesson, teacher, account, schedule, base, board, connect } = await fixture(t);
+  const other = schedule(lesson.class_id);
+  const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
+  const guest = invite.headers.get('set-cookie').split(';')[0];
+  const picture = await sharp({ create: { width: 60, height: 30, channels: 3, background: '#6545f5' } }).png().toBuffer();
+  const upload = (cookie, body = picture, id = lesson.id) => fetch(`${base}/api/sessions/${id}/board/images`,
+    { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'image/png' }, body });
+  for (const cookie of ['', guest, account('stranger@test.local').cookie]) assert.equal((await upload(cookie)).status, 403);
+  assert.equal((await upload(teacher.cookie, Buffer.from('not a picture'))).status, 415);
+  const response = await upload(teacher.cookie);
+  assert.equal(response.status, 201);
+  const { asset } = await response.json();
+  assert.match(asset, /^[a-f0-9]{64}\.webp$/);
+  const read = (role, cookie, id = lesson.id) => fetch(`${base}/api/sessions/${id}/board/images/${asset}?role=${role}`, { headers: { Cookie: cookie } });
+  assert.equal((await read('teacher', teacher.cookie)).headers.get('content-type'), 'image/webp');
+  assert.equal((await read('student', guest)).status, 403);
+  assert.equal((await read('teacher', teacher.cookie, other.id)).status, 404);
+
+  const owner = await connect();
+  const image = name => ({ kind: 'put', pageId: 'first', object: { id: 'image', kind: 'image', x: 0, y: 0, w: 60, h: 30, asset: name } });
+  owner.send(edit(0, image('f'.repeat(64) + '.webp')));
+  assert.equal((await owner.next()).type, 'board-error');
+  owner.send(edit(0, image(asset)));
+  assert.equal((await owner.next()).type, 'board-saved');
+  owner.send(show('first'));
+  await owner.next();
+  assert.equal((await read('student', guest)).status, 200);
+  assert.equal((await board()).pages[0].objects[0].asset, asset);
+});
+
+test('a picture is forgotten a day after it left the board', t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  const { lesson } = setup(db);
+  const access = { role: 'teacher', sessionId: lesson.id };
+  const [kept, removed] = ['a', 'b'].map(letter => letter.repeat(64) + '.webp');
+  for (const name of [kept, removed]) addBoardImage(lesson.id, name, db);
+  const object = { id: 'image', kind: 'image', x: 0, y: 0, w: 60, h: 30, asset: kept };
+  applyBoardEdit(access, edit(0, { kind: 'put', pageId: 'first', object }), db);
+  forgetUnusedBoardImages(db);
+  assert.ok(hasBoardImage(lesson.id, removed, db));
+  forgetUnusedBoardImages(db, Date.now() + 25 * 60 * 60 * 1000);
+  assert.deepEqual([kept, removed].map(name => hasBoardImage(lesson.id, name, db)), [true, false]);
+});
+
 test('a malformed change rejects the whole batch without resetting the lesson or closing the socket', async t => {
   const { connect, board } = await fixture(t);
   const teacher = await connect();
@@ -302,7 +419,9 @@ test('limits reject growth but allow replacing content on a full page and shrink
     for (let i = 0; i < 100; i++) save(add('sheet-' + i));
   }, /лимит листов/);
   assert.throws(() => {
-    for (let i = 0; i < 1000; i++) save(put('hello', 'first', 'word-' + i));
+    for (let batch = 0; batch < 100; batch++) {
+      save(...Array.from({ length: 50 }, (_, i) => put('hello', 'first', 'word-' + (batch * 50 + i))));
+    }
   }, /много объектов/);
   save(put('replacement', 'first', 'word-0'));
   // Unicode makes the scene exceed the byte budget well before its character count reaches it.

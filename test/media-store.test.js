@@ -11,6 +11,7 @@ const { createUser } = require('../lib/user-store.js');
 const { createLessonDraft, completeLessonDraft } = require('../lib/lesson-draft-store.js');
 const { publishLesson } = require('../lib/library-store.js');
 const { createClassSession } = require('../lib/class-store.js');
+const { addBoardImage } = require('../lib/session-board-store.js');
 const { mediaPath, saveMedia, storeMedia, sweepUnusedMedia } = require('../lib/media-store.js');
 
 function temporaryDirectory(t, prefix) {
@@ -86,7 +87,10 @@ test('published lessons and their sessions share one file; the sweep removes onl
   assert.equal(sweepUnusedMedia(media, db), 0);
   db.prepare('DELETE FROM class_sessions WHERE id <> ?').run(first.id);
   assert.equal(sweepUnusedMedia(media, db), 0);
+  // So does a picture from the board of a lesson.
+  addBoardImage(first.id, await saveMedia(media, Buffer.from('board'), 'webp'), db);
+  assert.equal(sweepUnusedMedia(media, db), 0);
   db.prepare('DELETE FROM class_sessions').run();
-  assert.equal(sweepUnusedMedia(media, db), 2);
+  assert.equal(sweepUnusedMedia(media, db), 3);
   assert.equal(sweepUnusedMedia(path.join(media, 'missing'), db), 0);
 });
