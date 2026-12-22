@@ -266,12 +266,14 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 #board-outline { outline: calc(2 * var(--px)) solid var(--purple); outline-offset: calc(4 * var(--px)); border-radius: calc(4 * var(--px)); }
 #board-marquee { border: var(--px) solid var(--purple); background: rgb(101 69 245 / .08); }
 #board-point {
-  width: calc(18 * var(--px));
-  height: calc(18 * var(--px));
-  margin: calc(-9 * var(--px));
+  /* On a phone it is smaller, so as not to cover a whole word. */
+  --dot: min(18 * var(--px), 40px);
+  width: var(--dot);
+  height: var(--dot);
+  margin: calc(var(--dot) / -2);
   border-radius: 50%;
   background: #f0324a;
-  box-shadow: 0 0 0 calc(6 * var(--px)) rgb(240 50 74 / .25), 0 0 calc(18 * var(--px)) calc(4 * var(--px)) rgb(240 50 74 / .5);
+  box-shadow: 0 0 0 calc(var(--dot) / 3) rgb(240 50 74 / .25), 0 0 var(--dot) calc(var(--dot) / 4) rgb(240 50 74 / .5);
 }
 [data-handle] {
   position: absolute;

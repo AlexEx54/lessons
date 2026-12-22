@@ -304,6 +304,15 @@ test('every pasted copy is next to the earlier one, on a new sheet it keeps the 
   assert.deepEqual(pasted(), [600, 200]);
 });
 
+test('the late mouse press after a tap does not end typing', async t => {
+  const f = await open(t);
+  const press = () => f.el('canvas').dispatchEvent(new f.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  assert.ok(press());
+  f.pick('card');
+  f.tap([300, 300], undefined, { pointerType: 'touch' });
+  assert.ok(!f.el('editor').hidden && !press());
+});
+
 test('Enter finishes a card and only starts a new line elsewhere', async t => {
   const f = await open(t);
   const enter = init => f.el('editor').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', cancelable: true, ...init }));

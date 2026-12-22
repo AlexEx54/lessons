@@ -260,6 +260,10 @@
       if (mine(event)) stop(gesture => gesture.end(pointOf(event), dragged));
     });
     canvas.addEventListener('pointercancel', event => { if (mine(event)) cancel(); });
+    // After a tap the browser also sends a mouse press. It must not take the focus from the words opened by the tap.
+    canvas.addEventListener('mousedown', event => {
+      if (editor.id && !event.target.closest('textarea')) event.preventDefault();
+    });
     // A drag that began on a link does not follow it, and other tools never do.
     canvas.addEventListener('click', event => {
       if (event.target.closest('a') && (dragged || toolbar.tool.name !== 'select')) event.preventDefault();
