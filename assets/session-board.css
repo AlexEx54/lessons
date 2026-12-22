@@ -9,6 +9,9 @@
 html:has(#board-toggle:not([hidden])) { overflow-y: scroll; min-width: 0; }
 
 .lesson-content:has(> #session-board:not([hidden])) { padding: 12px; }
+/* The board itself says that the connection is lost. The banner takes its place even before it is seen
+   and would push the whole sheet down. Next to the exercise it moves only the exercise. */
+body:not(.lesson-board-split) .lesson-content:has(> #session-board:not([hidden])) > .lesson-connection[data-state="lost"] { display: none; }
 #session-board {
   container-type: inline-size;
   font-size: 13px;

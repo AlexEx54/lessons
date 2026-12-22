@@ -25,6 +25,8 @@
     // What the viewer last heard from the teacher, for a student who looks at another sheet.
     let teacherPage = null;
     let mode = 'task', presentedView, requestedPage, shownPage, viewError;
+    // A page that has been connected knows its own view better than the server.
+    let connectedBefore = false;
 
     const sync = window.SessionBoardSync.create({ sessionId, role, send,
       beforeLoad: () => tools?.settle(), onChange: refresh });
@@ -365,12 +367,18 @@
         update();
       },
       connect(info) {
-        teacherPage = info?.view?.pageId ?? null;
+        const view = info?.view;
+        if (!teacher) teacherPage = view?.pageId ?? null;
         sync.connect();
         toggle.hidden = !teacher && !info?.shared;
         if (teacher && (!board.hidden || presentedView)) present(info?.shared);
         if (sync.ready || !board.hidden) sync.load();
-        if (!teacher && info?.view) open(info.view.mode, info.view.pageId);
+        if (view && !(teacher && connectedBefore)) {
+          // The class already looks at it, there is nothing to present.
+          presentedView = view;
+          open(view.mode, view.pageId);
+        }
+        connectedBefore = true;
       },
       disconnect() {
         tools?.settle();

@@ -57,15 +57,18 @@
       };
     }
 
-    // Removes whatever the pointer touches, except frames: they lie under everything else.
+    // The first touched object decides what a pass removes: lines or everything else, so wiping a highlight
+    // keeps the words under it. Frames always stay, they lie under everything.
     function erase(_start, event) {
       const removed = new Set();
-      let last = event;
+      const kindOf = id => view.node(id).dataset.kind;
+      let last = event, lines = null;
       function touch(x, y) {
-        for (const node of document.elementsFromPoint(x, y)) {
-          const id = view.idAt(node);
-          if (id && view.node(id).dataset.kind !== 'frame') { removed.add(id); return; }
-        }
+        const id = document.elementsFromPoint(x, y).map(view.idAt).find(item =>
+          item && kindOf(item) !== 'frame' && (lines === null || (kindOf(item) === 'stroke') === lines));
+        if (!id) return;
+        lines ??= kindOf(id) === 'stroke';
+        removed.add(id);
       }
       const changes = () => [...removed].map(objectId => ({ kind: 'remove', objectId }));
       function sweep(next) {

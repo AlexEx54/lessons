@@ -5,6 +5,8 @@
   const { WIDTH, HEIGHT, newId } = window.SessionBoardScene;
   const { union, contains, inside } = window.SessionBoardGeometry;
   const Palettes = window.SessionBoardPalettes;
+  // An underline lies a little below its words, a circle goes a little around them.
+  const LINE_REACH = 32;
 
   function create({ canvas, zoom, view, desk, edit }) {
     const byId = id => document.getElementById('board-' + id);
@@ -20,17 +22,17 @@
       refresh();
     }
 
-    // The highlighter belongs to what it marks when it hardly goes beyond its edges.
+    // A line belongs to what it marks when it hardly goes beyond its edges.
     function marks(stroke, area) {
-      const { width } = stroke;
-      return inside({ x: area.x - width, y: area.y - width, w: area.w + 2 * width, h: area.h + 2 * width }, view.bounds(stroke));
+      const reach = Math.max(stroke.width, LINE_REACH);
+      return inside({ x: area.x - reach, y: area.y - reach, w: area.w + 2 * reach, h: area.h + 2 * reach }, view.bounds(stroke));
     }
 
-    // A frame takes along everything that lies on it, other objects only what highlights them.
+    // A frame takes along everything that lies on it, other objects only the lines that mark them.
     function withContents() {
       const chosen = objects().filter(object => object.kind !== 'stroke').map(object => ({ kind: object.kind, area: view.bounds(object) }));
       return desk.objects().filter(object => ids.has(object.id) || chosen.some(({ kind, area }) =>
-        kind === 'frame' ? contains(area, view.bounds(object)) : object.marker && marks(object, area)));
+        kind === 'frame' ? contains(area, view.bounds(object)) : object.kind === 'stroke' && marks(object, area)));
     }
 
     // Every palette has its own shades: ink for lines and text, light ones for paper.

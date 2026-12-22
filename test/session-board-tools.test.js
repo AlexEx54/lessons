@@ -111,6 +111,24 @@ test('the eraser removes everything it passes in one step to undo and leaves fra
   assert.equal(f.sent.length, 3);
 });
 
+test('a pass of the eraser removes either lines or everything else, whichever it touched first', async t => {
+  const line = { id: 'line', kind: 'stroke', x: 100, y: 110, points: [0, 0, 80, 0], color: 'yellow', width: 40, marker: true, z: 9 };
+  const f = await open(t, word, note, line);
+  // The highlighter lies over the word, both are under the pointer.
+  f.document.elementsFromPoint = x => (x < 300 ? ['line', 'word'] : ['note']).map(f.node).filter(Boolean);
+  const erased = points => {
+    f.pick('erase');
+    f.drag(points);
+    const ids = f.changes().map(change => change.objectId);
+    f.ack();
+    f.click('undo');
+    f.ack();
+    return ids;
+  };
+  assert.deepEqual(erased([[120, 120], [180, 120], [800, 320]]), ['line']);
+  assert.deepEqual(erased([[800, 320], [180, 120]]), ['word', 'note']);
+});
+
 test('a frame carries what lies on it, everything stays on the sheet', async t => {
   const f = await open(t, word, note, frame);
   f.drag([[560, 500], [600, 520], [660, 480]], f.node('frame'));
@@ -282,12 +300,13 @@ test('the pointer follows the mouse, is sent at intervals and leaves nothing on 
   assert.ok(f.el('point').hidden);
 });
 
-test('a highlighted word takes its highlighter along, a line over several words stays', async t => {
+test('words take their highlighter and underline along, a line over several words stays', async t => {
   const mark = (id, x, length) => ({ id, kind: 'stroke', x, y: 210, points: [0, 0, length, 0], color: 'yellow', width: 40, marker: true, z: 9 });
-  const f = await open(t, note, mark('own', 620, 200), mark('long', 300, 900));
+  const pen = (id, y) => ({ id, kind: 'stroke', x: 620, y, points: [0, 0, 200, 0], color: 'ink', width: 8, z: 9 });
+  const f = await open(t, note, mark('own', 620, 200), mark('long', 300, 900), pen('underline', 460), pen('far', 500));
   f.drag([[700, 300], [740, 310], [750, 320]], f.node('note'));
   assert.deepEqual(f.changes().map(change => [change.objectId, change.fields]),
-    [['note', { x: 650, y: 220 }], ['own', { x: 670, y: 230 }]]);
+    [['note', { x: 650, y: 220 }], ['own', { x: 670, y: 230 }], ['underline', { x: 670, y: 480 }]]);
 });
 
 test('every pasted copy is next to the earlier one, on a new sheet it keeps the place', async t => {

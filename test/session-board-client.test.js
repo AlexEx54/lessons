@@ -498,6 +498,23 @@ test('teacher presents on first click, waits for new sheets, and restores silent
   assert.deepEqual(f.views.at(-1), { ...view(second), restore: true });
 });
 
+test('a reloaded teacher page returns to the view of the class without moving anybody, a reconnected one keeps its own', async t => {
+  const joined = { shared: true, view: split('second') };
+  const f = fixture(t, 'teacher', { joined, saved: twoSheets });
+  await tick();
+  assert.ok(!f.document.getElementById('lesson-content').hidden && !f.el('sheet').closest('[hidden]'));
+  assert.equal(f.label().textContent, 'second');
+  assert.deepEqual(f.views, []);
+  f.click('prev');
+  assert.equal(f.el('teacher-page').textContent, '', 'the hint is for students');
+  f.click('toggle');
+  assert.deepEqual(f.views, [split('first'), task]);
+  f.board.disconnect();
+  f.board.connect(joined);
+  await tick();
+  assert.ok(f.el('sheet').closest('[hidden]'));
+});
+
 test('closing or switching away from a new sheet before it is saved cancels its presentation', async t => {
   const f = fixture(t);
   await f.open();

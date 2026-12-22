@@ -9,7 +9,8 @@ const words = batch => batch.changes.map(change => change.object?.text ?? change
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const snapshot = object => ({ revision: 1, pages: [{ id: 'first', objects: [object] }] });
 
-function fixture(t, role = 'teacher') {
+// `joined` is what the server says about the board when the page connects, `saved` is the board itself.
+function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
   const { window } = new JSDOM(html, { runScripts: 'outside-only' });
   t.after(() => window.close());
   const { document } = window;
@@ -18,7 +19,7 @@ function fixture(t, role = 'teacher') {
   const sent = [], views = [], drafts = [], requests = [], notices = [];
   const wide = new window.EventTarget();
   wide.matches = true;
-  let server = blank, resizeFrame;
+  let server = saved, resizeFrame;
   Object.assign(window, {
     ResizeObserver: class { constructor(callback) { resizeFrame = callback; } observe() {} },
     TextEncoder, setTimeout, clearTimeout,
@@ -41,7 +42,7 @@ function fixture(t, role = 'teacher') {
   paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
   const board = window.SessionBoard.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
     send(batch) { ({ 'board-view': views, 'board-draft': drafts }[batch.type] ?? sent).push(structuredClone(batch)); return true; }, onModeChange() {} });
-  board.connect();
+  board.connect(joined);
   const click = id => el(id).click();
   // Like Enter on a focused button: there is no pointer.
   const tool = name => document.querySelector(`button[data-tool="${name}"]`).click();

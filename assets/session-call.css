@@ -124,40 +124,36 @@
 .call-stage__close { position: absolute; top: 16px; right: 16px; display: flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 9px; color: #fff; background: rgba(255, 255, 255, .14); font-size: 13px; font-weight: 600; }
 .call-stage__close:hover { background: rgba(255, 255, 255, .24); }
 
-:where(body:not(.lesson-call-compact, .lesson-board-split)) {
-  &.lesson-call-open .call-stage { right: var(--call-panel-width); }
-  &.lesson-call-open .lesson-layout { grid-template-columns: var(--lesson-plan-width) minmax(0, 1fr) var(--call-panel-width); }
-  &.lesson-call-open.lesson-plan-hidden .lesson-layout { grid-template-columns: minmax(0, 1fr) var(--call-panel-width); }
-}
+:where(body:not(.lesson-call-compact, .lesson-board-split)).lesson-call-open .call-stage { right: var(--call-panel-width); }
+:where(body:not(.lesson-call-compact, .lesson-board-split)).lesson-call-open .lesson-layout { grid-template-columns: var(--lesson-plan-width) minmax(0, 1fr) var(--call-panel-width); }
+:where(body:not(.lesson-call-compact, .lesson-board-split)).lesson-call-open.lesson-plan-hidden .lesson-layout { grid-template-columns: minmax(0, 1fr) var(--call-panel-width); }
 
 /* The same mini window on narrow screens and next to the exercise. */
-:where(.lesson-call-compact, .lesson-board-split) {
-  .call-panel { position: fixed; top: auto; right: 12px; bottom: 12px; z-index: 32; width: min(232px, calc(100vw - 24px)); height: auto; max-height: calc(100vh - 24px); padding: 10px; gap: 8px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 16px 40px rgba(20, 20, 45, .22); overflow: visible; }
-  .call-section { gap: 8px; }
-  .call-panel__heading { margin-bottom: 0; }
-  .call-panel .panel-tabs [role='tab'] { min-height: 34px; padding: 7px 8px; font-size: 12px; }
-  .call-lobby__hint { display: none; }
-  .call-panel__note { display: -webkit-box; overflow: hidden; max-height: calc(2.8em + 14px); padding: 7px 9px; font-size: 11px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .call-tiles { position: relative; display: block; }
-  .call-tile--local { position: absolute; right: 6px; top: 6px; z-index: 1; width: 34%; border: 2px solid #fff; border-radius: 8px; }
-  .call-tile--local .call-tile__placeholder { font-size: 9px; padding: 4px; }
-  .call-tile--local .call-tile__label { display: none; }
-  /* A group keeps every tile in the grid, the own one too. */
-  .call-tiles--group { display: grid; gap: 6px; }
-  .call-tiles--group .call-tile--local { position: relative; top: auto; right: auto; width: auto; border: 0; border-radius: 10px; }
-  .call-tiles--group .call-tile--local .call-tile__label { display: flex; }
-  .call-controls { gap: 4px; }
-  .call-control { width: 38px; height: 38px; }
-  .call-control svg { width: 18px; height: 18px; }
-  .call-control[aria-pressed='false']::after { width: 21px; }
-  /* The chat needs room to read and type: the mini window becomes a full-height sheet. */
-  &.lesson-chat-open .call-panel { top: 12px; width: min(380px, calc(100vw - 24px)); height: auto; max-height: none; padding-bottom: 0; overflow: hidden; }
-  .session-chat { margin: 0 -10px; }
-  .session-chat .chat-form { padding-bottom: 12px; }
-  /* The whole screen, under the mini window. */
-  .call-stage { top: 0; left: 0; z-index: 31; padding: 12px; }
-  .call-stage__close { top: 12px; right: 12px; }
-}
+:where(.lesson-call-compact, .lesson-board-split) .call-panel { position: fixed; top: auto; right: 12px; bottom: 12px; z-index: 32; width: min(232px, calc(100vw - 24px)); height: auto; max-height: calc(100vh - 24px); padding: 10px; gap: 8px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 16px 40px rgba(20, 20, 45, .22); overflow: visible; }
+:where(.lesson-call-compact, .lesson-board-split) .call-section { gap: 8px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-panel__heading { margin-bottom: 0; }
+:where(.lesson-call-compact, .lesson-board-split) .call-panel .panel-tabs [role='tab'] { min-height: 34px; padding: 7px 8px; font-size: 12px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-lobby__hint { display: none; }
+:where(.lesson-call-compact, .lesson-board-split) .call-panel__note { display: -webkit-box; overflow: hidden; max-height: calc(2.8em + 14px); padding: 7px 9px; font-size: 11px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:where(.lesson-call-compact, .lesson-board-split) .call-tiles { position: relative; display: block; }
+:where(.lesson-call-compact, .lesson-board-split) .call-tile--local { position: absolute; right: 6px; top: 6px; z-index: 1; width: 34%; border: 2px solid #fff; border-radius: 8px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-tile--local .call-tile__placeholder { font-size: 9px; padding: 4px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-tile--local .call-tile__label { display: none; }
+/* A group keeps every tile in the grid, the own one too. */
+:where(.lesson-call-compact, .lesson-board-split) .call-tiles--group { display: grid; gap: 6px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-tiles--group .call-tile--local { position: relative; top: auto; right: auto; width: auto; border: 0; border-radius: 10px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-tiles--group .call-tile--local .call-tile__label { display: flex; }
+:where(.lesson-call-compact, .lesson-board-split) .call-controls { gap: 4px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-control { width: 38px; height: 38px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-control svg { width: 18px; height: 18px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-control[aria-pressed='false']::after { width: 21px; }
+/* The chat needs room to read and type: the mini window becomes a full-height sheet. */
+:where(.lesson-call-compact, .lesson-board-split).lesson-chat-open .call-panel { top: 12px; width: min(380px, calc(100vw - 24px)); height: auto; max-height: none; padding-bottom: 0; overflow: hidden; }
+:where(.lesson-call-compact, .lesson-board-split) .session-chat { margin: 0 -10px; }
+:where(.lesson-call-compact, .lesson-board-split) .session-chat .chat-form { padding-bottom: 12px; }
+/* The whole screen, under the mini window. */
+:where(.lesson-call-compact, .lesson-board-split) .call-stage { top: 0; left: 0; z-index: 31; padding: 12px; }
+:where(.lesson-call-compact, .lesson-board-split) .call-stage__close { top: 12px; right: 12px; }
 /* Float inside the sheet, above the teacher's tools when present. */
 .lesson-board-split .call-panel { right: 22px; bottom: calc(32px + var(--image-generation-banner-height)); max-height: 40dvh; overflow: auto; }
 .lesson-board-split:has(.board-tools:not([hidden])) .call-panel { bottom: calc(72px + var(--image-generation-banner-height)); }

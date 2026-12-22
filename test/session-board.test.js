@@ -217,7 +217,7 @@ test('only an explicit teacher open grants durable read access, even to a blank 
   const replaced = once(owner.socket, 'close');
   const replacement = await connect();
   assert.equal((await replaced)[0], 4001);
-  assert.deepEqual(replacement.snapshot.board, { shared: true, view: null });
+  assert.deepEqual(replacement.snapshot.board, { shared: true, view: { mode: 'board', pageId: 'first' } }, 'a reloaded page returns to the class');
   replacement.send({ ...split, restore: true });
   assert.deepEqual(await replacement.next(), split);
   replacement.send({ type: 'select-stage', stageId: 'reading' });
@@ -229,7 +229,8 @@ test('only an explicit teacher open grants durable read access, even to a blank 
   const closed = once(replacement.socket, 'close');
   replacement.socket.close();
   await closed;
-  assert.deepEqual((await connect('student', guest)).snapshot.board, { shared: true, view: null });
+  assert.deepEqual((await connect('student', guest)).snapshot.board, { shared: true, view: null }, 'nobody shows the board without the teacher');
+  assert.deepEqual((await connect()).snapshot.board, { shared: true, view: { mode: 'board', pageId: 'first' } });
   assert.deepEqual(await (await read()).json(), blank);
   updateClassSession(lesson.id, { status: 'cancelled' }, teacher.id, db);
   assert.equal((await read()).status, 403);
