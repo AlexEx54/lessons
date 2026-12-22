@@ -30,9 +30,13 @@
     // A hidden board has no sizes. It is fitted when it opens.
     if (!node.clientHeight) return;
     const room = node.clientHeight - 2 * NOTE_PADDING;
-    for (const size of NOTE_FONTS) {
-      text.style.fontSize = size + 'px';
-      if (text.offsetHeight <= room && text.scrollWidth <= text.clientWidth) return;
+    // Rather a smaller font than a broken word. Only a word too long for any font, like a link, is broken.
+    for (const wrap of ['normal', '']) {
+      text.style.overflowWrap = wrap;
+      for (const size of NOTE_FONTS) {
+        text.style.fontSize = size + 'px';
+        if (text.offsetHeight <= room && text.scrollWidth <= text.clientWidth) return;
+      }
     }
   }
 
