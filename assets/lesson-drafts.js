@@ -2,16 +2,30 @@
   'use strict';
 
   const POLL_INTERVAL_MS = 5000;
-  const statusLabels = {
+  const stateLabels = {
     generating: 'Генерируется',
     review: 'На проверке',
     failed: 'Ошибка',
-    published: 'Опубликован',
+    unpublished: 'Снят с публикации',
+    library: 'В библиотеке',
   };
-  const state = { drafts: [], filter: 'all', loading: true, error: '' };
+  const filters = {
+    attention: draft => cardState(draft) !== 'library',
+    library: draft => cardState(draft) === 'library',
+    all: () => true,
+  };
+  const emptyTexts = {
+    none: ['Здесь пока нет черновиков', 'Создайте новый урок — запись сразу появится в этом разделе.'],
+    attention: ['Всё разобрано', 'Все ваши уроки уже в библиотеке.'],
+    library: ['В библиотеке пока нет ваших уроков', 'Опубликуйте готовый черновик — он появится здесь.'],
+  };
+  const state = { drafts: [], filter: 'attention', loading: true, error: '' };
+  const filterButtons = [...document.querySelectorAll('.draft-filter')];
   const grid = document.getElementById('draft-grid');
   const loading = document.getElementById('draft-loading');
   const empty = document.getElementById('draft-empty');
+  const emptyTitle = document.getElementById('draft-empty-title');
+  const emptyText = document.getElementById('draft-empty-text');
   const errorState = document.getElementById('draft-error');
   const errorMessage = document.getElementById('draft-error-message');
   const generationLog = document.getElementById('generation-log');
@@ -24,6 +38,12 @@
   let progressTimer = null;
   let generationSource = null;
   let generationLogReturnFocus = null;
+
+  // A published draft keeps the status "review" so it stays editable; the card shows where the lesson is now.
+  function cardState(draft) {
+    if (!draft.publication) return draft.status;
+    return draft.publication.is_published ? 'library' : 'unpublished';
+  }
 
   function formatDate(value) {
     if (!value) return 'Дата неизвестна';
@@ -309,13 +329,14 @@
   }
 
   function draftCard(draft) {
+    const current = cardState(draft);
     const card = document.createElement('article');
     card.className = 'draft-card';
 
     const top = document.createElement('div');
     top.className = 'draft-card__top';
     addText(top, 'h3', '', draft.topic);
-    addText(top, 'span', `draft-status draft-status--${draft.status}`, statusLabels[draft.status] || draft.status);
+    addText(top, 'span', `draft-status draft-status--${current}`, stateLabels[current]);
     card.append(top);
 
     const meta = document.createElement('div');
@@ -324,11 +345,9 @@
     addText(meta, 'span', '', `Обновлён ${formatDate(draft.updatedAt)}`);
     addText(meta, 'span', 'draft-card__cost', formatCost(draft));
     card.append(meta);
-    if (draft.publication) {
-      const link = document.createElement(draft.publication.is_published ? 'a' : 'span');
-      link.textContent = draft.publication.is_published ? 'В библиотеке ↗' : 'Снят с публикации';
-      if (draft.publication.is_published) link.href = `/library/${encodeURIComponent(draft.publication.id)}`;
-      meta.append(link);
+    if (current === 'library') {
+      const link = addText(meta, 'a', '', 'Открыть в библиотеке ↗');
+      link.href = `/library/${encodeURIComponent(draft.publication.id)}`;
     }
 
     if (draft.status === 'generating') {
@@ -352,14 +371,15 @@
       addText(card, 'p', 'draft-card__error', draft.errorMessage || 'Во время генерации произошла ошибка.');
     }
 
-    if (draft.status === 'review') {
+    if (current === 'review') {
       addText(card, 'p', 'draft-card__hint', 'Контент сгенерирован и готов к проверке и редактированию.');
-      const imagePanel = imageGenerationPanel(draft);
-      if (imagePanel) card.append(imagePanel);
     }
 
-    if (draft.status === 'published') {
-      addText(card, 'p', 'draft-card__hint', `Урок опубликован${draft.publishedAt ? ` ${formatDate(draft.publishedAt)}` : ''}.`);
+    // Finished pictures of a published lesson are no news; a running or failed generation still is.
+    const imagesDone = draft.imageGeneration?.status === 'completed';
+    if (draft.status === 'review' && !(current === 'library' && imagesDone)) {
+      const imagePanel = imageGenerationPanel(draft);
+      if (imagePanel) card.append(imagePanel);
     }
 
     const actions = document.createElement('div');
@@ -393,9 +413,14 @@
     loading.hidden = !state.loading;
     errorState.hidden = !state.error;
     errorMessage.textContent = state.error;
-    const visible = state.filter === 'all'
-      ? state.drafts
-      : state.drafts.filter(draft => state.filter === 'published' ? draft.publication?.is_published : draft.status === state.filter);
+    const visible = state.drafts.filter(filters[state.filter]);
+    filterButtons.forEach(button => {
+      const count = state.drafts.filter(filters[button.dataset.filter]).length;
+      button.querySelector('[data-count]').textContent = state.loading ? '' : count;
+    });
+    if (visible.length === 0) {
+      [emptyTitle.textContent, emptyText.textContent] = emptyTexts[state.drafts.length ? state.filter : 'none'];
+    }
     empty.hidden = state.loading || Boolean(state.error) || visible.length > 0;
     grid.hidden = state.loading || Boolean(state.error) || visible.length === 0;
     grid.replaceChildren(...visible.map(draftCard));
@@ -421,10 +446,10 @@
   }
 
   document.getElementById('draft-filters').addEventListener('click', event => {
-    const button = event.target.closest('[data-status]');
+    const button = event.target.closest('[data-filter]');
     if (!button) return;
-    state.filter = button.dataset.status;
-    document.querySelectorAll('.draft-filter').forEach(filter => {
+    state.filter = button.dataset.filter;
+    filterButtons.forEach(filter => {
       const active = filter === button;
       filter.classList.toggle('draft-filter--active', active);
       filter.setAttribute('aria-pressed', String(active));
