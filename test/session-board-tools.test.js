@@ -1,0 +1,262 @@
+'use strict';
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { fixture, tick } = require('./helpers/session-board.js');
+
+const word = { id: 'word', kind: 'text', x: 100, y: 100, text: 'went', z: 1 };
+const note = { id: 'note', kind: 'note', x: 600, y: 200, w: 240, h: 240, text: 'see', color: 'yellow', z: 2 };
+const frame = { id: 'frame', kind: 'frame', x: 550, y: 150, w: 400, h: 400, text: 'Past', color: 'blue', z: 3 };
+const star = { id: 'star', kind: 'sticker', x: 1200, y: 600, w: 100, sticker: '⭐', z: 4 };
+const board = (...objects) => ({ revision: 1, pages: [{ id: 'first', objects }] });
+
+// The sheet is shown one to one, so the screen is the sheet shifted by 30 and 100.
+async function open(t, ...objects) {
+  const f = fixture(t);
+  f.reply(board(...objects));
+  await f.open();
+  f.frame(1600, 960);
+  f.paper.scrollLeft = f.paper.scrollTop = 0;
+  // Nobody has a size in jsdom, so labels are points and the eraser is told what it touches.
+  f.document.elementsFromPoint = (x, y) => {
+    const hit = objects.findLast(object => object.kind !== 'frame' && x - 30 >= object.x && x - 30 <= object.x + (object.w ?? 80) &&
+      y - 100 >= object.y && y - 100 <= object.y + (object.h ?? object.w ?? 50));
+    const node = hit && f.node(hit.id);
+    return node ? [node, f.el('sheet')] : [f.el('sheet')];
+  };
+  f.node = id => f.el('sheet').querySelector(`[data-id="${id}"]`);
+  f.pick = name => f.toolButton(name).dispatchEvent(new f.window.MouseEvent('click', { bubbles: true, detail: 1 }));
+  // jsdom knows no pointer events.
+  f.press = (type, [x, y], target = f.el('sheet'), { pointerId = 1, pointerType = 'mouse', ...init } = {}) => {
+    const event = new f.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x + 30, clientY: y + 100, ...init });
+    target.dispatchEvent(Object.assign(event, { pointerId, pointerType }));
+  };
+  f.drag = (points, target, init) => {
+    f.press('pointerdown', points[0], target, init);
+    for (const point of points.slice(1)) f.press('pointermove', point, f.el('canvas'), init);
+    f.press('pointerup', points.at(-1), f.el('canvas'), init);
+  };
+  f.tap = (point, target, init) => f.drag([point], target, init);
+  f.key = (code, init = {}) => f.document.body.dispatchEvent(new f.window.KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true, ...init }));
+  f.changes = () => f.sent.at(-1).changes;
+  f.shown = () => [...f.el('sheet').children].map(node => node.dataset.id);
+  return f;
+}
+
+test('the pen shows the line while it is drawn and saves it once, a long line fits into one message', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = await open(t);
+  f.pick('pen');
+  f.press('pointerdown', [100, 100]);
+  for (let step = 1; step <= 40; step++) f.press('pointermove', [100 + step * 10, 100 + step % 2 * 30], f.el('canvas'));
+  t.mock.timers.runAll();
+  assert.equal(f.sent.length, 0);
+  assert.equal(f.drafts.at(-1).changes[0].object.kind, 'stroke');
+  f.press('pointerup', [500, 100], f.el('canvas'));
+  assert.equal(f.sent.length, 1);
+  const { object } = f.changes()[0];
+  assert.deepEqual([object.x, object.width, object.color, object.marker], [100, 8, 'ink', undefined]);
+  assert.equal(object.points.at(-2), 400);
+  f.ack();
+
+  f.pick('marker');
+  f.press('pointerdown', [0, 0]);
+  for (let step = 1; step < 1500; step++) f.press('pointermove', [800 + 790 * Math.sin(step / 7), 480 + 470 * Math.cos(step / 11)], f.el('canvas'));
+  f.press('pointerup', [900, 900], f.el('canvas'));
+  assert.ok(Buffer.byteLength(JSON.stringify(f.sent.at(-1))) <= 8192);
+  assert.equal(f.changes()[0].object.marker, true);
+  // A tap leaves a dot.
+  f.ack();
+  f.pick('pen');
+  f.tap([700, 700]);
+  assert.deepEqual(f.changes()[0].object.points, [0, 0]);
+});
+
+test('an interrupted line leaves nothing: neither here nor for the class', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = await open(t);
+  f.pick('pen');
+  for (const interrupt of [
+    () => f.press('pointerdown', [300, 300], f.el('sheet'), { pointerId: 2, pointerType: 'touch' }),
+    () => f.press('pointercancel', [300, 300], f.el('canvas')),
+    () => f.key('Escape'),
+    () => f.pick('marker'),
+  ]) {
+    f.press('pointerdown', [100, 100]);
+    f.press('pointermove', [200, 200], f.el('canvas'));
+    t.mock.timers.runAll();
+    assert.equal(f.shown().length, 1);
+    interrupt();
+    t.mock.timers.runAll();
+    f.press('pointerup', [300, 300], f.el('canvas'));
+    assert.deepEqual([f.shown(), f.drafts.at(-1).changes, f.sent], [[], [], []]);
+  }
+});
+
+test('the eraser removes everything it passes in one step to undo and leaves frames alone', async t => {
+  const f = await open(t, word, note, frame, star);
+  f.pick('erase');
+  // Fast: the browser reports only the ends.
+  f.drag([[90, 120], [800, 320]]);
+  assert.deepEqual(f.changes().map(change => [change.kind, change.objectId]), [['remove', 'word'], ['remove', 'note']]);
+  f.ack();
+  f.click('undo');
+  assert.deepEqual(f.changes().map(change => change.object), [word, note]);
+  // The order on the sheet is back as well: frames below, then by depth.
+  assert.deepEqual(f.shown(), ['frame', 'word', 'note', 'star']);
+  f.ack();
+  f.click('redo');
+  assert.deepEqual(f.changes().map(change => change.objectId), ['word', 'note']);
+  f.ack();
+  f.drag([[1000, 100], [1100, 120]]);
+  assert.equal(f.sent.length, 3);
+});
+
+test('a frame carries what lies on it, everything stays on the sheet', async t => {
+  const f = await open(t, word, note, frame);
+  f.drag([[560, 500], [600, 520], [660, 480]], f.node('frame'));
+  assert.deepEqual(f.changes(), [
+    { kind: 'set', pageId: 'first', objectId: 'note', fields: { x: 700, y: 180 } },
+    { kind: 'set', pageId: 'first', objectId: 'frame', fields: { x: 650, y: 130 } },
+  ]);
+  f.ack();
+  f.drag([[660, 500], [5000, 5000]], f.node('frame'));
+  const moved = Object.fromEntries(f.changes().map(change => [change.objectId, change.fields]));
+  assert.deepEqual(moved, { note: { x: 1250, y: 610 }, frame: { x: 1200, y: 560 } });
+  f.ack();
+  f.click('undo');
+  f.ack();
+  f.click('undo');
+  assert.deepEqual(f.changes().map(change => change.fields), [{ x: 600, y: 200 }, { x: 550, y: 150 }]);
+});
+
+test('several objects are chosen by an area or with Shift and changed together', async t => {
+  const f = await open(t, note, { ...note, id: 'second', x: 1000, color: 'pink' }, star);
+  f.drag([[580, 180], [900, 300], [1100, 400]]);
+  assert.ok(!f.el('selection').hidden && f.el('edit').hidden);
+  f.el('selection').querySelector('[data-color="green"]').click();
+  assert.deepEqual(f.changes().map(change => [change.objectId, change.fields]), [['note', { color: 'green' }], ['second', { color: 'green' }]]);
+  f.ack();
+  f.tap([1250, 650], f.node('star'), { shiftKey: true });
+  // Notes and emoji have no colours in common.
+  assert.ok(f.el('selection').querySelector('.board-colors').hidden);
+  f.key('ArrowRight', { key: 'ArrowRight' });
+  assert.equal(f.changes().length, 3);
+  f.ack();
+  f.key('KeyD', { ctrlKey: true });
+  const copies = f.changes().map(change => change.object);
+  assert.deepEqual(copies.map(object => object.kind), ['note', 'note', 'sticker']);
+  assert.equal(new Set([...copies.map(object => object.id), 'note', 'second', 'star']).size, 6);
+  f.ack();
+  f.key('Delete', { key: 'Delete' });
+  assert.deepEqual(f.changes().map(change => change.objectId), copies.map(object => object.id));
+  f.ack();
+  f.tap([100, 800]);
+  assert.ok(f.el('selection').hidden);
+});
+
+test('corners resize: a sticker keeps its shape, a note does not, a stroke scales its line', async t => {
+  const stroke = { id: 'stroke', kind: 'stroke', x: 100, y: 600, points: [0, 0, 90, 40], color: 'red', width: 10, z: 5 };
+  const f = await open(t, note, star, stroke);
+  const corner = name => f.document.querySelector(`[data-handle="${name}"]`);
+  f.tap([1250, 650], f.node('star'));
+  f.drag([[1300, 700], [1350, 720], [1400, 740]], corner('bottom right'));
+  assert.deepEqual(f.changes()[0].fields, { w: 200 });
+  f.ack();
+  f.tap([700, 300], f.node('note'));
+  f.drag([[600, 200], [580, 190], [500, 100]], corner('top left'));
+  assert.deepEqual(f.changes()[0].fields, { x: 500, y: 100, w: 340, h: 340 });
+  f.ack();
+  f.drag([[500, 100], [700, 300], [900, 500]], corner('top left'));
+  assert.deepEqual([f.changes()[0].fields.w, f.changes()[0].fields.h], [100, 100]);
+  f.ack();
+  f.tap([120, 620], f.node('stroke'));
+  f.drag([[195, 645], [250, 680], [295, 695]], corner('bottom right'));
+  assert.deepEqual(f.changes()[0].fields, { points: [0, 0, 180, 80] });
+});
+
+test('new notes, frames and cards open for typing, one undo takes back the whole visit', async t => {
+  const f = await open(t);
+  f.pick('note');
+  f.tap([400, 400]);
+  assert.equal(f.toolButton('select').getAttribute('aria-pressed'), 'true');
+  f.type('irregular');
+  f.el('editor').blur();
+  const { object } = f.changes()[0];
+  assert.deepEqual([object.kind, object.x, object.y, object.w, object.text], ['note', 280, 280, 240, 'irregular']);
+  f.ack();
+  f.click('undo');
+  assert.deepEqual(f.changes(), [{ kind: 'remove', pageId: 'first', objectId: object.id }]);
+  f.ack();
+  // A blank frame is useful as it is, a blank card is not.
+  f.pick('frame');
+  f.drag([[100, 100], [300, 300], [600, 500]]);
+  f.el('editor').blur();
+  assert.deepEqual([f.changes()[0].object.w, f.changes()[0].object.h, f.changes()[0].object.text], [500, 400, '']);
+  f.ack();
+  const count = f.sent.length;
+  f.pick('card');
+  f.tap([900, 300]);
+  f.el('editor').blur();
+  assert.equal(f.sent.length, count);
+  assert.equal(f.shown().length, 1);
+});
+
+test('stickers are stamped until another tool is chosen, picking one closes the list', async t => {
+  const f = await open(t);
+  f.pick('stick');
+  assert.equal(f.el('popover').hidden, false);
+  f.document.querySelector('.board-stickers button[value="well-done"]').click();
+  assert.equal(f.el('popover').hidden, true);
+  f.tap([500, 500]);
+  f.ack();
+  f.tap([1590, 10]);
+  const { object } = f.changes()[0];
+  assert.deepEqual([object.sticker, object.x, object.y], ['well-done', 1260, 0]);
+  assert.match(f.node(object.id).textContent, /Well done!/);
+  f.key('Escape');
+  assert.equal(f.toolButton('select').getAttribute('aria-pressed'), 'true');
+});
+
+test('keys leave typing, the exercise and other panels alone', async t => {
+  const f = await open(t, word);
+  const answer = f.document.createElement('input');
+  f.document.getElementById('lesson-content').append(answer);
+  f.tap([110, 110], f.node('word'));
+  for (const target of [answer, f.el('editor'), f.document.getElementById('call-toggle')]) {
+    for (const key of ['Delete', 'KeyP', 'KeyZ']) {
+      target.dispatchEvent(new f.window.KeyboardEvent('keydown', { key, code: key, bubbles: true, ctrlKey: key === 'KeyZ' }));
+    }
+  }
+  assert.deepEqual([f.shown(), f.sent.length], [['word'], 0]);
+  assert.equal(f.toolButton('pen').getAttribute('aria-pressed'), 'false');
+  // A letter is found by its place, so it works in the Russian layout as well.
+  f.key('KeyP', { key: 'з' });
+  assert.equal(f.toolButton('pen').getAttribute('aria-pressed'), 'true');
+});
+
+test('a class sees a draft until its result arrives, a lost draft disappears by itself', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture(t, 'student');
+  f.reply(board(word));
+  f.board.connect({ shared: true, view: { mode: 'board', pageId: 'first' } });
+  await tick();
+  const at = () => f.label()?.style.left;
+  const set = x => ({ kind: 'set', pageId: 'first', objectId: 'word', fields: { x } });
+  const draft = (...changes) => f.board.receive({ type: 'board-draft', changes });
+  const label = f.label();
+  draft(set(300), { kind: 'put', pageId: 'first', object: { ...star, id: 'next' } }, { ...set(1), objectId: 'gone' });
+  assert.equal(at(), '300px');
+  f.board.receive({ type: 'board-changed', revision: 2, changes: [set(320)] });
+  assert.equal(at(), '320px');
+  assert.equal(f.label(), label);
+  // Another object is still in the teacher's hand.
+  assert.equal(f.el('sheet').children.length, 2);
+  draft(set(500));
+  assert.equal(at(), '500px');
+  t.mock.timers.runAll();
+  assert.equal(at(), '320px');
+  draft(set(500));
+  draft();
+  assert.equal(at(), '320px');
+  assert.deepEqual([f.sent, f.drafts], [[], []]);
+});

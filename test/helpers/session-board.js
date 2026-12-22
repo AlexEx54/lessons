@@ -1,0 +1,78 @@
+'use strict';
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const html = fs.readFileSync('lesson-editor.html', 'utf8');
+// The scripts of the board exactly as the page loads them.
+const scripts = ['/assets/call-chat-links.js', ...html.match(/\/assets\/session-board[a-z-]*\.js/g)];
+const blank = { revision: 0, pages: [{ id: 'first', objects: [] }] };
+const words = batch => batch.changes.map(change => change.object?.text ?? change.fields?.text);
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const snapshot = object => ({ revision: 1, pages: [{ id: 'first', objects: [object] }] });
+
+function fixture(t, role = 'teacher') {
+  const { window } = new JSDOM(html, { runScripts: 'outside-only' });
+  t.after(() => window.close());
+  const { document } = window;
+  document.getElementById('lesson-content').hidden = false;
+  const el = id => document.getElementById('board-' + id);
+  const sent = [], views = [], drafts = [], requests = [], notices = [];
+  const wide = new window.EventTarget();
+  wide.matches = true;
+  let server = blank, resizeFrame;
+  Object.assign(window, {
+    ResizeObserver: class { constructor(callback) { resizeFrame = callback; } observe() {} },
+    TextEncoder, setTimeout, clearTimeout,
+    matchMedia: () => wide,
+    scrollTo(_x, y) { window.scrollY = y; },
+    fetch: async url => {
+      requests.push(url);
+      const data = await server;
+      return { ok: !data.error, json: async () => data };
+    },
+  });
+  for (const script of scripts) window.eval(fs.readFileSync(script.slice(1), 'utf8'));
+  const paper = document.querySelector('.board-paper');
+  // jsdom has no layout. Place the canvas the way the browser does with these styles.
+  paper.firstElementChild.getBoundingClientRect = () => {
+    const scale = paper.style.getPropertyValue('--board-fit') * (paper.style.getPropertyValue('--board-zoom') || 1);
+    return { left: 30 - paper.scrollLeft, top: 100 - paper.scrollTop, width: 1600 * scale, height: 960 * scale };
+  };
+  paper.setPointerCapture = el('canvas').setPointerCapture = () => {};
+  paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
+  const board = window.SessionBoard.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
+    send(batch) { ({ 'board-view': views, 'board-draft': drafts }[batch.type] ?? sent).push(structuredClone(batch)); return true; }, onModeChange() {} });
+  board.connect();
+  const click = id => el(id).click();
+  // Like Enter on a focused button: there is no pointer.
+  const tool = name => document.querySelector(`button[data-tool="${name}"]`).click();
+  function type(value, isComposing = false) {
+    el('editor').value = value;
+    el('editor').dispatchEvent(new window.InputEvent('input', { isComposing }));
+  }
+  function write(value) {
+    tool('text');
+    type(value);
+    el('editor').blur();
+  }
+  function ack(batch = sent.at(-1)) {
+    board.receive({ type: 'board-saved', id: batch.id, revision: batch.expectedRevision + 1 });
+  }
+  return { window, document, el, paper, board, requests, sent, views, drafts, notices, click, tool, type, write, ack,
+    frame(width, height) { resizeFrame([{ borderBoxSize: [{ inlineSize: width, blockSize: height }] }]); },
+    resize(matches) { wide.matches = matches; wide.dispatchEvent(new window.Event('change')); },
+    open() { click('toggle'); return tick(); },
+    reply(data) { server = data; },
+    label() { return el('sheet').querySelector('.board-label'); },
+    toolButton(name) { return document.querySelector(`button[data-tool="${name}"]`); },
+    select(node = this.label()) {
+      for (const type of ['pointerdown', 'pointerup']) {
+        node.dispatchEvent(Object.assign(new window.MouseEvent(type, { bubbles: true }), { pointerId: 1 }));
+      }
+    },
+    // Open the words of the first label for typing.
+    edit() { this.label().dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true })); },
+    mayLeave() { return window.dispatchEvent(new window.Event('beforeunload', { cancelable: true })); },
+  };
+}
+
+module.exports = { fixture, blank, tick, words, snapshot };

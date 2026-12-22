@@ -4,11 +4,11 @@
 (() => {
   'use strict';
 
-  // The sheet's own units, the same as in session-board.css.
-  const WIDTH = 1600, HEIGHT = 960;
+  const { WIDTH, HEIGHT } = window.SessionBoardScene;
   const MAX_ZOOM = 4;
 
-  function create(frame, onChange) {
+  // `canDrag` tells whether a mouse may move the sheet by this event, `onChange` hears about every new scale.
+  function create(frame, { onChange, canDrag }) {
     const canvas = frame.querySelector('.board-canvas');
     let fit = 1, zoom = 1;
     // The last seen view: the sheet point in the corner of the frame and the frame width it belongs to.
@@ -53,6 +53,7 @@
       frame.style.setProperty('--board-fit', fit);
       const { left, top } = frame.getBoundingClientRect();
       show(corner, left, top);
+      onChange(zoom > 1);
     }).observe(frame, { box: 'border-box' });
 
     // In a resized frame the browser may scroll the old scale before the observer runs. That is not a new view.
@@ -60,9 +61,9 @@
 
     const view = { get zoom() { return zoom; }, toSheet, show, zoomAt };
     listenToPinch(frame, view);
-    listenToMouse(frame, canvas, view);
+    listenToMouse(frame, canvas, view, canDrag);
 
-    return { toSheet, set, toggle: () => set(zoom > 1 ? 1 : 2) };
+    return { toSheet, set, toggle: () => set(zoom > 1 ? 1 : 2), get enlarged() { return zoom > 1; } };
   }
 
   function listenToPinch(frame, view) {
@@ -114,13 +115,13 @@
 
   // A mouse drags an enlarged sheet by its empty space or the spare room below it.
   // Fingers and trackpads scroll it by themselves.
-  function listenToMouse(frame, canvas, view) {
+  function listenToMouse(frame, canvas, view, canDrag) {
     const empty = [canvas, canvas.querySelector('#board-sheet')];
     let drag, dragged = false;
 
     frame.addEventListener('pointerdown', event => {
       dragged = false;
-      if (view.zoom === 1 || event.pointerType !== 'mouse' || event.button || !empty.includes(event.target)) return;
+      if (view.zoom === 1 || event.pointerType !== 'mouse' || event.button || !empty.includes(event.target) || !canDrag(event)) return;
       const { clientX: x, clientY: y } = event;
       drag = { x, y, point: view.toSheet(x, y) };
       // The browser would scroll the frame after an existing selection.
@@ -151,5 +152,5 @@
     frame.addEventListener('click', event => { if (dragged && event.detail) event.stopPropagation(); }, true);
   }
 
-  window.SessionBoardZoom = { WIDTH, HEIGHT, create };
+  window.SessionBoardZoom = { create };
 })();

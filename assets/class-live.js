@@ -224,7 +224,7 @@
       if (message.type === 'reaction') { reactions?.receive(message); return; }
       if (message.type === 'call-presence') { panel?.presence(message); return; }
       if (message.type === 'chat-message') { panel?.receiveChat(message.message); return; }
-      if (['board-view', 'board-changed', 'board-saved', 'board-error'].includes(message.type)) { board?.receive(message); return; }
+      if (message.type?.startsWith('board-')) { board?.receive(message); return; }
       if (message.type === 'presence') { receivePresence(message); return; }
       if (!['snapshot', 'action', 'action-error'].includes(message.type)) return;
       if (message.type === 'snapshot') {

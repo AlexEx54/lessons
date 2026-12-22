@@ -1,0 +1,135 @@
+/* The selected objects: the frame around them, its handles and the panel with what can be done to them. */
+(() => {
+  'use strict';
+
+  const { WIDTH, HEIGHT, newId } = window.SessionBoardScene;
+  const { union, contains } = window.SessionBoardGeometry;
+  const Palettes = window.SessionBoardPalettes;
+
+  function create({ canvas, view, desk, edit }) {
+    const byId = id => document.getElementById('board-' + id);
+    const outline = byId('outline'), panel = byId('selection');
+    const colors = panel.querySelector('.board-colors'), sizes = panel.querySelector('.board-sizes');
+    let ids = new Set();
+
+    const objects = () => desk.objects().filter(object => ids.has(object.id));
+    const single = () => ids.size === 1 ? objects()[0] : null;
+
+    function set(next) {
+      ids = new Set(next);
+      refresh();
+    }
+
+    // A frame takes along everything that lies on it.
+    function withContents() {
+      const all = desk.objects(), chosen = objects();
+      const areas = chosen.filter(object => object.kind === 'frame').map(view.bounds);
+      return all.filter(object => ids.has(object.id) || areas.some(area => contains(area, view.bounds(object))));
+    }
+
+    // Every palette has its own shades: ink for lines and text, light ones for paper.
+    function paletteOf(chosen) {
+      const names = new Set(chosen.map(object => Palettes.of(object)));
+      return names.size === 1 ? [...names][0] : null;
+    }
+
+    function refresh() {
+      const known = new Set(desk.objects().map(object => object.id));
+      ids = new Set([...ids].filter(id => known.has(id)));
+      const chosen = objects();
+      outline.hidden = panel.hidden = !chosen.length || !desk.editable();
+      if (outline.hidden) return;
+
+      const box = union(chosen.map(view.bounds));
+      const one = single();
+      outline.dataset.handles = !one ? 'none' : one.kind === 'text' || one.kind === 'card' ? 'side' : 'corners';
+      Object.assign(outline.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' });
+
+      const palette = paletteOf(chosen);
+      Palettes.fill(colors, palette, chosen[0].color ?? 'ink');
+      sizes.hidden = !chosen.every(object => ['text', 'card'].includes(object.kind));
+      for (const button of sizes.children) {
+        button.setAttribute('aria-pressed', String(chosen.every(object => (object.size ?? 'm') === button.value)));
+      }
+      byId('edit').hidden = !one || !('text' in one);
+      placePanel(box);
+    }
+
+    // Over the selection, or under it when there is no room, always inside the visible part of the sheet.
+    function placePanel(box) {
+      const scale = canvas.getBoundingClientRect().width / WIDTH || 1;
+      const { scrollLeft, scrollTop, clientWidth, clientHeight } = canvas.parentElement;
+      const left = scrollLeft / scale, right = Math.min(left + clientWidth / scale, WIDTH);
+      const top = scrollTop / scale, bottom = Math.min(top + clientHeight / scale, HEIGHT);
+      const height = panel.offsetHeight / scale, half = panel.offsetWidth / scale / 2, gap = 14 / scale;
+      const above = box.y - gap - height, below = box.y + box.h + gap;
+      const y = above >= top ? above : below + height <= bottom ? below : Math.max(box.y, top) + gap;
+      const x = Math.max(Math.min(box.x + box.w / 2, right - half), left + half);
+      Object.assign(panel.style, { left: x + 'px', top: y + 'px' });
+    }
+
+    const change = fields => desk.commit(objects().map(({ id }) => ({ kind: 'set', objectId: id, fields })));
+
+    function remove() {
+      const removed = [...ids];
+      set([]);
+      desk.commit(removed.map(objectId => ({ kind: 'remove', objectId })));
+    }
+
+    // Put copies on top of the sheet and select them.
+    function add(copies) {
+      const top = desk.top();
+      const added = copies.map((object, index) => ({ ...object, id: newId(), z: top + index }));
+      if (desk.commit(added.map(object => ({ kind: 'put', object })))) set(added.map(object => object.id));
+    }
+
+    function shifted(chosen, dx, dy) {
+      const box = union(chosen.map(view.bounds));
+      const x = Math.min(Math.max(dx, -box.x), WIDTH - box.x - box.w);
+      const y = Math.min(Math.max(dy, -box.y), HEIGHT - box.y - box.h);
+      return chosen.map(object => ({ ...object,
+        x: Math.round(Math.min(Math.max(object.x + x, 0), WIDTH) * 10) / 10,
+        y: Math.round(Math.min(Math.max(object.y + y, 0), HEIGHT) * 10) / 10 }));
+    }
+
+    const duplicate = () => add(shifted(withContents(), 24, 24));
+
+    function nudge(dx, dy) {
+      desk.commit(shifted(withContents(), dx, dy).map(object => ({ kind: 'put', object })));
+    }
+
+    function reorder(toFront) {
+      const edge = toFront ? desk.top() : desk.bottom() - ids.size;
+      desk.commit(objects().map(({ id }, index) => ({ kind: 'set', objectId: id, fields: { z: edge + index } })));
+    }
+
+    // Keep the focus where it was, so that a click does not end typing before the button works.
+    panel.addEventListener('pointerdown', event => event.preventDefault());
+    panel.addEventListener('mousedown', event => event.preventDefault());
+    panel.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      desk.finishTyping();
+      if (!ids.size) return;
+      if (button.dataset.color) change({ color: button.dataset.color });
+      else if (button.parentElement === sizes) change({ size: button.value });
+      else ({
+        'board-edit': () => edit(single()),
+        'board-duplicate': duplicate,
+        'board-front': () => reorder(true),
+        'board-back': () => reorder(false),
+        'board-remove': remove,
+      })[button.id]?.();
+    });
+
+    return {
+      set, refresh, objects, withContents, shifted, remove, add, duplicate, nudge, single,
+      has: id => ids.has(id),
+      clear: () => { if (ids.size) set([]); },
+      toggle(id) { set(ids.has(id) ? [...ids].filter(item => item !== id) : [...ids, id]); },
+      get size() { return ids.size; },
+    };
+  }
+
+  window.SessionBoardSelection = { create };
+})();

@@ -160,7 +160,7 @@
 }
 /* Float inside the sheet, above the teacher's tools when present. */
 .lesson-board-split .call-panel { right: 22px; bottom: calc(32px + var(--image-generation-banner-height)); max-height: 40dvh; overflow: auto; }
-.lesson-board-split:has(.board-tools:not([hidden])) .call-panel { bottom: calc(68px + var(--image-generation-banner-height)); }
+.lesson-board-split:has(.board-tools:not([hidden])) .call-panel { bottom: calc(72px + var(--image-generation-banner-height)); }
 .lesson-board-split .call-tiles--group { grid-auto-rows: max-content; max-height: max(100px, 40dvh - 140px); overflow-y: auto; }
 .lesson-board-split .call-popover { max-height: calc(40dvh - 70px); overflow-y: auto; }
 .lesson-board-split.lesson-chat-open .call-panel { top: auto; width: min(380px, 40% - 36px); height: 40dvh; overflow: auto; }

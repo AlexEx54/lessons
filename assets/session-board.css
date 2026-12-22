@@ -1,4 +1,4 @@
-#board-toggle[aria-expanded="true"], #session-board #board-text {
+#board-toggle[aria-expanded="true"] {
   color: var(--purple);
   border-color: #c8bdff;
   background: var(--purple-soft);
@@ -40,8 +40,6 @@ html:has(#board-toggle:not([hidden])) { overflow-y: scroll; min-width: 0; }
 #board-count { margin: 0 4px; font-variant-numeric: tabular-nums; }
 #board-status { color: #b45309; font-size: 12px; overflow-wrap: anywhere; }
 #board-status:empty { display: none; }
-.board-tools { justify-content: center; color: var(--muted); }
-#board-text { padding-inline: 12px; }
 #board-mode { position: relative; margin-left: 4px; color: var(--purple); }
 .board-zoomed .board-zoom-in { display: none; }
 body:not(.lesson-board-split) #board-mode svg:last-child,
@@ -91,7 +89,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   --board-scale: calc(var(--board-fit) * var(--board-zoom));
   --width: calc(100cqw - 2px);
   /* Allow for the header, two rows of controls and their spacing. */
-  --height: max(320px, 100dvh - 204px - var(--image-generation-banner-height));
+  --height: max(320px, 100dvh - 208px - var(--image-generation-banner-height));
   position: relative;
   /* Exactly 5:3 around the whole sheet. Around an enlarged one it takes the free space of the window. */
   width: min(var(--width), var(--height) * 5 / 3 * var(--board-zoom));
@@ -119,44 +117,301 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   background: white radial-gradient(#d5d6e8 2px, transparent 2.4px) center / 40px 40px;
 }
 #board-sheet { position: absolute; inset: 0; }
+.board-canvas:focus { outline: none; }
 .board-zoomed .board-canvas { cursor: grab; }
-#board-sheet[aria-disabled="false"] { cursor: text; }
 .board-dragging { cursor: grabbing; }
-/* The labels under the moving cursor must not change it. */
+/* The objects under the moving cursor must not change it. */
 .board-dragging .board-canvas { pointer-events: none; }
-.board-label, #board-editor {
-  position: absolute;
+
+/* Shades of the board colours: --tone for ink, --paper and --edge for notes, cards and frames, --glow for the highlighter. */
+#session-board [data-color] { --tone: #12152f; --paper: #fff; --edge: #c9cbdd; }
+#session-board [data-color="red"] { --tone: #e0364c; --paper: #ffdfe3; --edge: #f7a5b0; }
+#session-board [data-color="orange"] { --tone: #ee7411; --paper: #ffe2c6; --edge: #fbbb7f; }
+#session-board [data-color="yellow"] { --tone: #c79400; --paper: #fff0a3; --edge: #f2d14a; --glow: #ffe11a; }
+#session-board [data-color="green"] { --tone: #17975a; --paper: #d2f5dc; --edge: #8bd9a6; --glow: #74ec7d; }
+#session-board [data-color="blue"] { --tone: #2470e6; --paper: #d6e8ff; --edge: #93c0fa; --glow: #62cdff; }
+#session-board [data-color="purple"] { --tone: #6545f5; --paper: #e7e1ff; --edge: #b8a9ff; }
+#session-board [data-color="pink"] { --tone: #db3b93; --paper: #ffdcee; --edge: #f9a0cf; --glow: #ff86c8; }
+
+/* Objects of the sheet, in its own units. */
+#board-sheet > * { position: absolute; }
+.board-text {
   font: 500 40px/1.3 Inter, sans-serif;
-}
-.board-label {
-  width: fit-content;
-  overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  cursor: text;
 }
-.board-label a { color: var(--purple); text-decoration: underline; }
-.board-label button { background: var(--purple-soft); color: var(--purple); border-radius: 12px; margin-left: 12px; }
-#board-editor {
-  resize: none;
-  field-sizing: content;
-  min-width: 320px;
-  min-height: 1.3em;
-  padding: 0;
-  box-shadow: 0 0 0 8px white;
-  border: none;
-  outline-offset: 8px;
-  /* Two pixels on the screen at any scale. */
-  outline: calc(2px / var(--board-scale)) solid var(--purple);
-  border-radius: 8px;
-  background: white;
+.board-text a { color: var(--purple); text-decoration: underline; }
+.board-editing.board-text, .board-editing .board-text { visibility: hidden; }
+
+.board-label { width: fit-content; min-width: 24px; overflow: auto; color: var(--tone); padding-right: 4px; }
+.board-label[data-size="s"] { font-size: 28px; }
+.board-label[data-size="l"] { font-size: 68px; font-weight: 650; }
+.board-label[data-kind="card"] {
+  min-width: 90px;
+  padding: 12px 28px 14px;
+  border: 3px solid var(--edge);
+  border-bottom-width: 8px;
+  border-radius: 20px;
+  background: var(--paper);
   color: var(--ink);
+  font-weight: 600;
+  text-align: center;
 }
+
+.board-box[data-kind="note"] {
+  display: flex;
+  align-items: center;
+  padding: 18px;
+  overflow: hidden;
+  border-radius: 6px 6px 40px 6px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--paper) 72%, white), var(--paper) 45%);
+  box-shadow: 0 2px 4px rgb(24 24 60 / .1), 0 18px 26px -14px rgb(24 24 60 / .38), inset 0 -10px 0 -6px var(--edge);
+}
+.board-box[data-kind="note"] .board-text { width: 100%; font-size: 52px; line-height: 1.22; text-align: center; }
+.board-box[data-kind="frame"] {
+  padding: 16px 24px;
+  border: 3px solid var(--edge);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--paper) 38%, white);
+}
+.board-box[data-kind="frame"] .board-text { width: 100%; max-height: 100%; overflow: hidden; color: var(--tone); font-size: 32px; font-weight: 700; }
+
+#board-sheet > svg { width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+#board-sheet > svg path { fill: none; stroke: var(--tone); stroke-linecap: round; stroke-linejoin: round; }
+#board-sheet > svg path:last-child { stroke: transparent; }
+.board-teacher #board-sheet > svg path:last-child { pointer-events: stroke; }
+/* The highlighter tints what is under it like a real one and keeps the words readable. */
+#board-sheet > .board-marker { mix-blend-mode: multiply; opacity: .55; }
+#board-sheet > .board-marker path:first-child { stroke: var(--glow); }
+
+.board-image { display: block; border-radius: 14px; object-fit: fill; background: #ececf4; }
+
+.board-emoji { display: grid; place-items: center; aspect-ratio: 1; line-height: 1; white-space: nowrap; }
+.board-badge { aspect-ratio: 10 / 3; container-type: inline-size; }
+.board-badge > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqw;
+  height: 100%;
+  border: 2.4cqw solid white;
+  border-radius: 99em;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--tone) 78%, white), var(--tone) 60%);
+  box-shadow: 0 1cqw 4cqw rgb(24 24 60 / .3);
+  color: white;
+  font: 800 11cqw/1 Inter, sans-serif;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  transform: rotate(-3deg);
+}
+.board-badge i { font-style: normal; }
+
+/* The class sees the teacher's hand in steps. Smooth them out. */
+@media (prefers-reduced-motion: no-preference) {
+  #session-board:not(.board-teacher) #board-sheet > :not(svg) { transition: left 90ms linear, top 90ms linear; }
+}
+
+/* The teacher's sheet: what the cursor and a finger do with each tool. */
+.board-teacher .board-canvas { user-select: none; -webkit-user-select: none; }
+.board-teacher #board-sheet > *, .board-teacher [data-handle] { touch-action: none; }
+.board-teacher:not([data-tool="select"]) .board-paper { touch-action: none; }
+.board-teacher[data-tool="select"]:not(.board-locked) #board-sheet > * { cursor: move; }
+.board-teacher[data-tool="select"] #board-sheet a { cursor: pointer; }
+.board-teacher:is([data-tool="pen"], [data-tool="marker"], [data-tool="note"], [data-tool="frame"]) .board-canvas { cursor: crosshair; }
+.board-teacher:is([data-tool="text"], [data-tool="card"]) .board-canvas { cursor: text; }
+.board-teacher[data-tool="stick"] .board-canvas { cursor: var(--sticker-cursor, copy); }
+.board-teacher[data-tool="erase"] .board-canvas {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%23fff' fill-opacity='.75' stroke='%2312152f' stroke-width='1.5'/%3E%3C/svg%3E") 12 12, crosshair;
+}
+.board-teacher #board-sheet:empty::after {
+  content: "Дважды нажмите на лист, чтобы написать, или выберите инструмент внизу";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 200px;
+  color: #a3a7bd;
+  font: 500 34px/1.4 Inter, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+#board-editor {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: none;
+  font: 500 40px/1.3 Inter, sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#board-editor[data-kind="note"] { line-height: 1.22; }
+
+/* Lines and handles keep their size on the screen at any scale. */
+#board-outline, #board-marquee {
+  --px: calc(1px / var(--board-scale));
+  position: absolute;
+  pointer-events: none;
+}
+#board-outline { outline: calc(2 * var(--px)) solid var(--purple); outline-offset: calc(4 * var(--px)); border-radius: calc(4 * var(--px)); }
+#board-marquee { border: var(--px) solid var(--purple); background: rgb(101 69 245 / .08); }
+[data-handle] {
+  position: absolute;
+  width: calc(13 * var(--px));
+  height: calc(13 * var(--px));
+  margin: calc(-6.5 * var(--px));
+  border: calc(2 * var(--px)) solid var(--purple);
+  border-radius: calc(4 * var(--px));
+  background: white;
+  pointer-events: auto;
+}
+/* A finger needs a larger target than the visible square. */
+[data-handle]::after { content: ""; position: absolute; inset: calc(-9 * var(--px)); }
+[data-handle~="left"] { left: calc(-4 * var(--px)); }
+[data-handle~="right"] { left: calc(100% + 4 * var(--px)); }
+[data-handle~="top"] { top: calc(-4 * var(--px)); }
+[data-handle~="bottom"] { top: calc(100% + 4 * var(--px)); }
+:is([data-handle="top left"], [data-handle="bottom right"]) { cursor: nwse-resize; }
+:is([data-handle="top right"], [data-handle="bottom left"]) { cursor: nesw-resize; }
+[data-handle="side"] { top: 50%; left: calc(100% + 4 * var(--px)); height: calc(22 * var(--px)); margin-top: calc(-11 * var(--px)); cursor: ew-resize; }
+#board-outline:not([data-handles="corners"]) [data-handle]:not([data-handle="side"]),
+#board-outline:not([data-handles="side"]) [data-handle="side"],
+#board-editor:not([hidden]) ~ #board-outline [data-handle] { display: none; }
+
+/* Floating panels: over the selection and over the tools. */
+.board-panel, .board-popover {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: white;
+  box-shadow: 0 10px 30px rgb(24 24 60 / .18);
+  cursor: default;
+}
+.board-panel {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100cqw - 14px);
+  padding: 4px;
+  font-size: 13px;
+  transform: translateX(-50%) scale(calc(1 / var(--board-scale)));
+  transform-origin: top center;
+}
+.board-panel button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: none; color: #3d4260; }
+.board-panel button:hover { background: var(--purple-soft); color: var(--purple); }
+.board-panel svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.board-actions, .board-sizes, .board-colors, .board-widths { display: flex; align-items: center; }
+.board-panel > :not([hidden]) ~ * { padding-left: 4px; border-left: 1px solid var(--line); }
+.board-sizes button { font-weight: 650; }
+.board-sizes button:nth-child(1) { font-size: 12px; }
+.board-sizes button:nth-child(2) { font-size: 16px; }
+.board-sizes button:nth-child(3) { font-size: 21px; }
+.board-sizes [aria-pressed="true"] { background: var(--purple-soft); color: var(--purple); }
+
+#session-board .board-colors button { position: relative; width: 28px; height: 32px; padding: 0; background: none; }
+.board-colors button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.board-colors[data-palette="paper"] button::before { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--edge); }
+.board-colors[data-palette="marker"] button::before { background: var(--glow); }
+.board-colors [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 26px;
+  height: 26px;
+  margin: auto;
+  border: 2px solid var(--purple);
+  border-radius: 50%;
+}
+
+/* The row of tools under the sheet. */
+.board-tools {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: 5px;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 4px 16px rgb(24 24 60 / .07);
+}
+.board-group { display: flex; gap: 2px; }
+.board-group + .board-group { padding-left: 5px; border-left: 1px solid var(--line); }
+.board-group button { width: 38px; min-width: 0; min-height: 0; height: 32px; padding: 0; border: 0; background: none; color: #3d4260; }
+.board-group svg { width: 20px; height: 20px; stroke-width: 1.8; stroke-linejoin: round; }
+.board-group button[aria-pressed="true"], .board-group button[aria-pressed="true"]:hover { background: var(--purple); color: white; }
+.board-group .board-tint { fill: var(--tone); fill-opacity: .9; }
+.board-group .board-tint--line { stroke: var(--glow, currentColor); stroke-width: 3.5; }
+.board-group [aria-pressed="true"] .board-tint { fill: var(--paper); }
+.board-group .board-busy svg { animation: board-busy 900ms ease-in-out infinite alternate; }
+@keyframes board-busy { to { opacity: .2; } }
+
+.board-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  max-width: calc(100vw - 12px);
+  padding: 5px;
+  overflow: visible;
+  color: inherit;
+}
+.board-ink { display: flex; align-items: center; gap: 5px; }
+.board-widths { padding-left: 5px; border-left: 1px solid var(--line); }
+#session-board .board-popover button { display: grid; place-items: center; min-width: 0; min-height: 0; border: 0; border-radius: 9px; background: none; }
+#session-board .board-widths button { width: 32px; height: 32px; padding: 0; }
+.board-widths button::before { content: ""; width: 18px; height: 3px; border-radius: 9px; background: #3d4260; }
+.board-widths button:nth-child(2)::before { height: 6px; }
+.board-widths button:nth-child(3)::before { height: 11px; }
+#session-board .board-widths [aria-pressed="true"] { background: var(--purple-soft); }
+.board-widths [aria-pressed="true"]::before { background: var(--purple); }
+.board-stickers { width: 392px; max-width: 100%; max-height: min(400px, 55dvh); padding: 6px 8px 8px; overflow-y: auto; scrollbar-width: thin; }
+.board-stickers h3 { margin: 10px 2px 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.board-stickers h3:first-child { margin-top: 0; }
+.board-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.board-emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
+#session-board .board-badges button { display: block; padding: 5px 4px; }
+.board-badges button > span { display: block; width: 100%; }
+#session-board .board-emojis button { height: 40px; padding: 0; font-size: 25px; font-weight: 400; }
+#session-board .board-stickers button:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--purple-soft); }
+
 @container (max-width: 600px) {
   .board-row { gap: 5px; }
 }
-@container (max-width: 350px) {
-  .board-tools span { display: none; }
+/* Next to the exercise on a small laptop all tools still fit into one row. */
+@container (max-width: 500px) {
+  .board-tools { gap: 3px; }
+  .board-group { gap: 0; }
+  .board-group + .board-group { padding-left: 3px; }
+  .board-group button { width: calc((100cqw - 24px) / 12); max-width: 38px; }
+  /* The panel over the selection may take two rows here. */
+  .board-panel { row-gap: 0; }
+  .board-panel > :not([hidden]) ~ * { padding-left: 0; border-left: 0; }
+}
+/* On a phone the tools take two rows, large enough for a finger. */
+@media (max-width: 520px) {
+  .board-tools { display: grid; grid-template-columns: repeat(6, 1fr); }
+  .board-group { display: contents; }
+  .board-group button { width: 50px; max-width: none; height: 40px; }
+  .board-paper { --height: max(320px, 100dvh - 260px - var(--image-generation-banner-height)); }
 }
 @media (max-width: 520px) {
   .lesson-header:has(#board-toggle:not([hidden])) { padding-inline: min(16px, 4%); }

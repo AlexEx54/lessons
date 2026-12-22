@@ -1,70 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const test = require('node:test');
-const { JSDOM } = require('jsdom');
-const html = fs.readFileSync('lesson-editor.html', 'utf8');
-const source = fs.readFileSync('assets/session-board.js', 'utf8');
-const blank = { revision: 0, pages: [{ id: 'first', objects: [] }] };
-const tick = () => new Promise(resolve => setImmediate(resolve));
-const snapshot = object => ({ revision: 1, pages: [{ id: 'first', objects: [object] }] });
-
-function fixture(t, role = 'teacher') {
-  const { window } = new JSDOM(html, { runScripts: 'outside-only' });
-  t.after(() => window.close());
-  const { document } = window;
-  document.getElementById('lesson-content').hidden = false;
-  const el = id => document.getElementById('board-' + id);
-  const sent = [], views = [], requests = [], notices = [];
-  const wide = new window.EventTarget();
-  wide.matches = true;
-  let server = blank, resizeFrame;
-  Object.assign(window, {
-    ResizeObserver: class { constructor(callback) { resizeFrame = callback; } observe() {} },
-    TextEncoder, setTimeout, clearTimeout,
-    matchMedia: () => wide,
-    scrollTo(_x, y) { window.scrollY = y; },
-    fetch: async url => {
-      requests.push(url);
-      const data = await server;
-      return { ok: !data.error, json: async () => data };
-    },
-  });
-  window.eval(fs.readFileSync('assets/call-chat-links.js', 'utf8'));
-  window.eval(fs.readFileSync('assets/session-board-zoom.js', 'utf8'));
-  window.eval(source);
-  const paper = document.querySelector('.board-paper');
-  // jsdom has no layout. Place the canvas the way the browser does with these styles.
-  paper.firstElementChild.getBoundingClientRect = () => {
-    const scale = paper.style.getPropertyValue('--board-fit') * (paper.style.getPropertyValue('--board-zoom') || 1);
-    return { left: 30 - paper.scrollLeft, top: 100 - paper.scrollTop, width: 1600 * scale, height: 960 * scale };
-  };
-  paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
-  const board = window.SessionBoard.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
-    send(batch) { (batch.type === 'board-view' ? views : sent).push(structuredClone(batch)); return true; }, onModeChange() {} });
-  board.connect();
-  const click = id => el(id).click();
-  function type(value, isComposing = false) {
-    el('editor').value = value;
-    el('editor').dispatchEvent(new window.InputEvent('input', { isComposing }));
-  }
-  function write(value) {
-    click('text');
-    type(value);
-    el('editor').blur();
-  }
-  function ack(batch = sent.at(-1)) {
-    board.receive({ type: 'board-saved', id: batch.id, revision: batch.expectedRevision + 1 });
-  }
-  return { window, document, el, paper, board, requests, sent, views, notices, click, type, write, ack,
-    frame(width, height) { resizeFrame([{ borderBoxSize: [{ inlineSize: width, blockSize: height }] }]); },
-    resize(matches) { wide.matches = matches; wide.dispatchEvent(new window.Event('change')); },
-    open() { click('toggle'); return tick(); },
-    reply(data) { server = data; },
-    label() { return el('sheet').querySelector('.board-label'); },
-    mayLeave() { return window.dispatchEvent(new window.Event('beforeunload', { cancelable: true })); },
-  };
-}
+const { fixture, blank, tick, words, snapshot } = require('./helpers/session-board.js');
 
 test('loads on first open, restores the task, keeps the selected sheet only within the tab', async t => {
   const f = fixture(t);
@@ -81,7 +18,7 @@ test('loads on first open, restores the task, keeps the selected sheet only with
   assert.ok(lesson.hidden && f.el('prev').disabled && f.el('next').disabled);
   f.click('add');
   const pageId = f.sent[0].changes[0].pageId;
-  f.click('text');
+  f.tool('text');
   f.type('second');
   f.board.close();
   assert.equal(lesson.hidden, false);
@@ -111,8 +48,8 @@ test('the same relative click on a wide and a narrow sheet saves the same board 
   await f.open();
   for (const [width, height] of [[1500, 900], [400, 240]]) {
     f.frame(width, height);
-    f.el('sheet').dispatchEvent(new f.window.MouseEvent('click', {
-      clientX: 30 + width * 0.75, clientY: 100 + height * 0.25,
+    f.el('sheet').dispatchEvent(new f.window.MouseEvent('dblclick', {
+      clientX: 30 + width * 0.75, clientY: 100 + height * 0.25, bubbles: true,
     }));
     f.type('hello');
     f.el('editor').blur();
@@ -127,7 +64,7 @@ test('one outstanding edit, latest text after a pause, no partial IME input, rem
   const f = fixture(t);
   await f.open();
   f.write('   ');
-  f.click('text');
+  f.tool('text');
   f.type('g', true);
   t.mock.timers.runAll();
   assert.equal(f.sent.length, 0);
@@ -135,7 +72,7 @@ test('one outstanding edit, latest text after a pause, no partial IME input, rem
   assert.equal(f.sent.length, 0);
   t.mock.timers.runAll();
   const original = f.sent[0];
-  assert.equal(original.changes[0].object.text, 'go');
+  assert.equal(words(original)[0], 'go');
   f.type('went');
   t.mock.timers.runAll();
   f.type('went\n去', true);
@@ -147,16 +84,16 @@ test('one outstanding edit, latest text after a pause, no partial IME input, rem
   f.ack();
   assert.equal(f.sent[1].expectedRevision, 1);
   assert.equal(f.sent[1].changes.length, 1);
-  assert.equal(f.sent[1].changes[0].object.text, 'went\n去了');
-  assert.equal(f.sent[1].changes[0].object.id, original.changes[0].object.id);
+  assert.equal(words(f.sent[1])[0], 'went\n去了');
+  assert.equal(f.sent[1].changes[0].objectId, original.changes[0].object.id);
   f.ack();
-  f.label().click();
+  f.edit();
   f.type('');
   f.el('editor').blur();
   assert.equal(f.label(), null);
   assert.deepEqual(f.sent[2].changes, [{ kind: 'remove', pageId: 'first', objectId: original.changes[0].object.id }]);
   f.write('temporary');
-  f.label().click();
+  f.edit();
   f.type(' ');
   f.el('editor').blur();
   f.ack();
@@ -177,10 +114,11 @@ test('plain text stays inert, web links open separately, even a link-only label 
   a.addEventListener('click', event => event.preventDefault());
   a.click();
   assert.ok(f.el('editor').hidden);
-  label.querySelector('button').click();
+  f.select();
+  f.click('edit');
   f.type('https://example.org');
   f.el('editor').blur();
-  f.label().querySelector('button').click();
+  f.click('edit');
   assert.equal(f.el('editor').value, 'https://example.org');
 });
 
@@ -209,10 +147,10 @@ for (const committed of [false, true]) test('disconnect ' + (committed ? 'after 
   await f.open();
   f.write('one');
   const first = f.sent[0].changes[0].object;
-  f.label().click();
+  f.edit();
   f.type('two');
   f.board.disconnect();
-  assert.equal(f.el('text').disabled, true);
+  assert.equal(f.toolButton('text').disabled, true);
   assert.equal(f.mayLeave(), false);
   f.click('toggle');
   if (committed) f.reply(snapshot(first));
@@ -220,7 +158,7 @@ for (const committed of [false, true]) test('disconnect ' + (committed ? 'after 
   await tick();
   assert.equal(f.sent.length, 2);
   assert.equal(f.sent[1].expectedRevision, committed ? 1 : 0);
-  assert.deepEqual(f.sent[1].changes.map(change => change.object.text), ['two']);
+  assert.deepEqual(words(f.sent[1]), ['two']);
   f.ack();
   await f.open();
   assert.equal(f.label().textContent, 'two');
@@ -236,7 +174,7 @@ test('a different server edit freezes local work until explicit reload, includin
   f.board.receive({ type: 'board-error', id: batch.id, conflict: true });
   await tick();
   assert.equal(f.label().textContent, 'local');
-  assert.ok(f.el('add').disabled && f.el('text').disabled);
+  assert.ok(f.el('add').disabled && f.toolButton('text').disabled);
   assert.equal(f.mayLeave(), false);
   f.window.confirm = () => true;
   f.reply({ error: 'Ошибка чтения' });
@@ -275,10 +213,10 @@ test('read retry, stale responses, write retry and correction preserve unsaved c
   f.click('retry');
   assert.deepEqual(f.sent[1].changes, f.sent[0].changes);
   reject();
-  f.label().click();
+  f.edit();
   f.type('shorter');
   f.el('editor').blur();
-  assert.equal(f.sent[2].changes[0].object.text, 'shorter');
+  assert.equal(words(f.sent[2])[0], 'shorter');
   f.ack();
   assert.equal(f.mayLeave(), true);
 });
@@ -361,11 +299,12 @@ test('zoom keeps the point under the cursor or the fingers, stays through edits 
   fire('touchend', { touches: [touch(200, 300)] });
   assert.equal(fire('touchmove', { touches: [touch(100, 300)] }).defaultPrevented, false);
 
-  f.el('sheet').dispatchEvent(new f.window.MouseEvent('click', { clientX: 400, clientY: 300 }));
+  f.el('sheet').dispatchEvent(new f.window.MouseEvent('dblclick', { clientX: 400, clientY: 300, bubbles: true }));
   f.type('here');
   f.el('editor').blur();
   const { x, y } = f.sent[0].changes[0].object;
-  assert.deepEqual([x, y], [800, 480]);
+  // Half a line higher, so that the words appear at the cursor.
+  assert.deepEqual([x, y], [800, 454]);
   const corner = at(30, 100);
   f.frame(400, 240);
   assert.equal(zoom(), 2);
@@ -378,13 +317,12 @@ test('zoom keeps the point under the cursor or the fingers, stays through edits 
   assert.equal(zoom(), 1);
 });
 
-test('a mouse drags an enlarged sheet by its empty space, a click still writes', async t => {
+test('a mouse drags an enlarged sheet by its empty space, a double click still writes', async t => {
   const f = fixture(t);
   f.reply(snapshot(word('went')));
   await f.open();
   f.frame(800, 480);
   f.paper.scrollLeft = f.paper.scrollTop = 0;
-  f.paper.setPointerCapture = () => {};
   const dragging = () => f.paper.classList.contains('board-dragging');
   const scrolled = () => [f.paper.scrollLeft, f.paper.scrollTop].map(Math.round);
   function fire(type, clientX, clientY, { target = f.el('sheet'), pointerType = 'mouse', ...init } = {}) {
@@ -400,8 +338,6 @@ test('a mouse drags an enlarged sheet by its empty space, a click still writes',
   }
   drag();
   assert.deepEqual(scrolled(), [0, 0]);
-  assert.equal(f.el('editor').hidden, false);
-  f.el('editor').blur();
 
   f.click('zoom');
   f.paper.scrollLeft = f.paper.scrollTop = 0;
@@ -429,7 +365,7 @@ test('a mouse drags an enlarged sheet by its empty space, a click still writes',
   fire('pointerdown', 430, 340);
   fire('pointermove', 432, 341, { buttons: 1 });
   fire('pointerup', 432, 341);
-  fire('click', 432, 341, { detail: 1 });
+  fire('dblclick', 432, 341, { detail: 2 });
   assert.deepEqual(scrolled(), [110, 50]);
   assert.equal(f.el('editor').hidden, false);
   assert.equal(fire('selectstart', 432, 341, { target: f.el('editor') }).defaultPrevented, false);
@@ -582,13 +518,13 @@ test('student can follow links and browse independently until teacher navigation
   f.board.receive(view('second'));
   await tick();
   assert.deepEqual(f.requests, ['/api/sessions/session/board?role=student']);
-  assert.ok(!f.el('toggle').hidden && f.el('add').hidden && f.el('text').parentElement.hidden);
+  assert.ok(!f.el('toggle').hidden && f.el('add').hidden && f.el('tools').hidden);
   assert.equal(f.label().textContent, 'second');
   f.click('prev');
   const link = f.label().querySelector('a');
   assert.equal(link.href, 'https://www.example.org/');
   assert.equal(f.label().querySelector('button'), null);
-  f.label().click();
+  f.edit();
   assert.ok(f.el('editor').hidden);
   f.board.receive(change(2, 'new'));
   assert.equal(f.label().querySelector('a'), link);

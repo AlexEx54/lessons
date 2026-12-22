@@ -1,0 +1,90 @@
+/* Typing on the board. The text field lies exactly over the words of the object, which stays on the sheet
+   underneath and gives the field its place, size and font. */
+(() => {
+  'use strict';
+
+  const { MAX_TEXT, mayBeBlank } = window.SessionBoardScene;
+  const SAVE_DELAY_MS = 500;
+
+  function create({ field, view, desk }) {
+    let editing = null, timer;
+
+    // Lay the field over the words and hide them. Called after every redraw of the sheet.
+    function place() {
+      if (!editing) return;
+      const words = view.textNode(editing.object.id);
+      const node = view.node(editing.object.id);
+      if (!node) return;
+      const inner = words === node ? { left: 0, top: 0 } : { left: words.offsetLeft, top: words.offsetTop };
+      const { fontSize, color, fontWeight, textAlign, padding } = window.getComputedStyle(words);
+      node.classList.add('board-editing');
+      field.dataset.kind = editing.object.kind;
+      Object.assign(field.style, { fontSize, color, fontWeight, textAlign, padding,
+        left: node.offsetLeft + node.clientLeft + inner.left + 'px',
+        top: node.offsetTop + node.clientTop + inner.top + 'px',
+        width: words.offsetWidth + 'px',
+        height: words.offsetHeight + 'px' });
+    }
+
+    const show = () => desk.preview([{ kind: 'put', object: editing.object }]);
+
+    function open(object, { isNew = false } = {}) {
+      finish();
+      // A blank note is worth keeping, a label without words is not.
+      editing = { object, before: desk.objects(), changed: isNew && mayBeBlank(object.kind) };
+      field.value = object.text;
+      show();
+      field.hidden = false;
+      place();
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+
+    function save() {
+      window.clearTimeout(timer);
+      if (!editing.changed) return;
+      editing.changed = false;
+      const { object } = editing;
+      if (object.text.trim() || mayBeBlank(object.kind)) desk.edit([{ kind: 'put', object }]);
+      else if (desk.isKept(object.id)) desk.edit([{ kind: 'remove', objectId: object.id }]);
+    }
+
+    function finish() {
+      if (!editing) return;
+      save();
+      const { object, before } = editing;
+      editing = null;
+      view.node(object.id)?.classList.remove('board-editing');
+      field.hidden = true;
+      desk.preview([]);
+      // The whole visit to the text is one step to undo.
+      desk.remember(before);
+    }
+
+    function input(event) {
+      const chars = [...field.value];
+      if (chars.length > MAX_TEXT) {
+        field.value = chars.slice(0, MAX_TEXT).join('');
+        desk.notify(`В одной надписи помещается до ${MAX_TEXT} символов.`);
+      }
+      editing.object = { ...editing.object, text: field.value };
+      editing.changed = true;
+      show();
+      window.clearTimeout(timer);
+      // An unfinished character of an input method is not saved.
+      if (!event.isComposing) timer = window.setTimeout(() => { save(); show(); }, SAVE_DELAY_MS);
+    }
+
+    field.addEventListener('input', input);
+    field.addEventListener('compositionend', input);
+    field.addEventListener('blur', finish);
+    field.addEventListener('keydown', event => {
+      event.stopPropagation();
+      if (event.key === 'Escape' && !event.isComposing) finish();
+    });
+
+    return { open, finish, place, get id() { return editing?.object.id; } };
+  }
+
+  window.SessionBoardEditor = { create };
+})();

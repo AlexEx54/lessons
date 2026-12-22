@@ -1,128 +1,218 @@
+/* The board of a live lesson: opening it, its place next to the exercise, its sheets and what the class is shown.
+   The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -zoom,
+   and for the teacher -toolbar, -gestures, -selection, -editor, -images, -keyboard and -history. */
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT } = window.SessionBoardZoom;
-
-  // Copy only the affected pages. The sent snapshot stays unchanged while typing continues.
-  function apply(pages, changes) {
-    if (!changes.length) return pages;
-    const result = pages.slice();
-    for (const change of changes) {
-      if (change.kind === 'add-page') {
-        result.push({ id: change.pageId, objects: [] });
-        continue;
-      }
-      const index = result.findIndex(page => page.id === change.pageId);
-      const objects = result[index].objects.slice();
-      const position = objects.findIndex(item => item.id === (change.objectId ?? change.object.id));
-      if (change.kind === 'remove') objects.splice(position, 1);
-      else if (position === -1) objects.push(change.object);
-      else objects[position] = change.object;
-      result[index] = { id: change.pageId, objects };
-    }
-    return result;
-  }
-
-  function advance(snapshot, { revision, changes }) {
-    if (revision <= snapshot.revision) return snapshot;
-    if (revision !== snapshot.revision + 1) return null;
-    return { revision, pages: apply(snapshot.pages, changes) };
-  }
+  const { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, newId } = window.SessionBoardScene;
 
   function create({ sessionId, role, send, notify, onModeChange }) {
     const teacher = role === 'teacher';
     const byId = id => document.getElementById('board-' + id);
     const board = document.getElementById('session-board');
     const lesson = document.getElementById('lesson-content');
-    const toggle = byId('toggle'), sheet = byId('sheet'), editor = byId('editor');
+    const toggle = byId('toggle'), sheet = byId('sheet');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
-    const prev = byId('prev'), next = byId('next'), add = byId('add'), text = byId('text');
+    const prev = byId('prev'), next = byId('next'), add = byId('add');
     const modeButton = byId('mode'), zoomButton = byId('zoom');
+    const paper = board.querySelector('.board-paper');
     const wide = window.matchMedia('(min-width: 981px)');
-    let connected = false, loading, readError, writeError, conflict = false;
-    let saved, flight, pending = [], index = 0;
-    let editing, timer, focus, scroll, focusTop;
+    let index = 0, focus, scroll, focusTop;
     let mode = 'task', presentedView, requestedPage, shownPage, viewError;
-    add.hidden = text.parentElement.hidden = !teacher;
-    const base = () => flight?.pages ?? saved?.pages;
-    const pages = () => apply(base() || [], pending);
-    const dirty = () => Boolean(flight || pending.length || editing?.changed);
-    const editable = () => teacher && connected && saved && !loading && !readError && !conflict;
+
+    const sync = window.SessionBoardSync.create({ sessionId, role, send,
+      beforeLoad: () => tools?.settle(), onChange: refresh });
+    const page = () => sync.visible[index];
+    const view = window.SessionBoardView.create({ sheet,
+      imageUrl: asset => `/api/sessions/${sessionId}/board/images/${asset}?role=${role}` });
+    const zoom = window.SessionBoardZoom.create(paper, {
+      onChange(enlarged) {
+        board.classList.toggle('board-zoomed', enlarged);
+        zoomButton.title = enlarged ? 'Показать весь лист' : 'Увеличить лист';
+        zoomButton.setAttribute('aria-label', zoomButton.title);
+        tools?.refresh();
+      },
+      canDrag: event => !teacher || (board.dataset.tool === 'select' && !event.shiftKey),
+    });
+    zoomButton.addEventListener('click', zoom.toggle);
+    board.classList.toggle('board-teacher', teacher);
+    add.hidden = byId('tools').hidden = !teacher;
+    const tools = teacher ? createTools() : null;
+
+    // Everything only the teacher can do with a sheet.
+    function createTools() {
+      const canvas = byId('canvas');
+      const history = window.SessionBoardHistory.create();
+      const undo = byId('undo'), redo = byId('redo');
+      const objects = () => page()?.objects ?? [];
+      const onPage = (changes, pageId = page().id) => changes.map(change => ({ ...change, pageId }));
+      const saved = () => sync.pages[index].objects;
+      const depths = () => objects().map(object => object.z ?? 0);
+
+      function step(changes) {
+        settle();
+        if (sync.editable()) sync.edit(onPage(changes()));
+      }
+      // The board as the tools see it: the open sheet, which they change by drafts and finished changes.
+      const desk = {
+        objects, notify,
+        editable: sync.editable,
+        pageId: () => page().id,
+        isKept: id => saved().some(object => object.id === id),
+        top: () => Math.max(0, ...depths()) + 1,
+        bottom: () => Math.min(0, ...depths()) - 1,
+        hasRoom(count = 1) {
+          const enough = saved().length + count <= MAX_OBJECTS;
+          if (!enough) notify('На листе слишком много объектов. Добавьте новый лист.');
+          return enough;
+        },
+        preview: changes => sync.preview(onPage(changes)),
+        edit: changes => sync.edit(onPage(changes)),
+        remember: before => { history.record(page().id, before, saved()); refreshTools(); },
+        commit(changes) {
+          const before = saved();
+          const created = changes.filter(({ kind, object }) => kind === 'put' && !desk.isKept(object.id));
+          if (!changes.length || (created.length && !desk.hasRoom(created.length))) { sync.preview([]); return false; }
+          desk.edit(changes);
+          desk.remember(before);
+          return true;
+        },
+        // A finished object from outside. Its sheet may be no longer the open one.
+        place(object, pageId = page().id) {
+          const target = sync.pages.find(item => item.id === pageId);
+          if (!target || !sync.editable()) { notify('Доска сейчас недоступна. Попробуйте ещё раз.'); return; }
+          if (pageId !== page().id) {
+            const put = { ...object, z: Math.max(0, ...target.objects.map(item => item.z ?? 0)) + 1 };
+            sync.edit([{ kind: 'put', pageId, object: put }]);
+            history.record(pageId, target.objects, [...target.objects, put]);
+            return;
+          }
+          if (!desk.commit([{ kind: 'put', object: { ...object, z: desk.top() } }])) return;
+          toolbar.select('select');
+          selection.set([object.id]);
+        },
+        finishTyping: () => editor.finish(),
+        undo: () => step(() => history.undo(page().id)),
+        redo: () => step(() => history.redo(page().id)),
+      };
+
+      const editor = window.SessionBoardEditor.create({ field: byId('editor'), view, desk });
+      const selection = window.SessionBoardSelection.create({ canvas, view, desk, edit: object => gestures.edit(object) });
+      const toolbar = window.SessionBoardToolbar.create({ root: board, canvas,
+        onSelect(name) {
+          gestures?.cancel();
+          editor.finish();
+          if (name !== 'select') selection.clear();
+        } });
+      const gestures = window.SessionBoardGestures.create({ canvas, zoom, view, desk, selection, editor, toolbar });
+      const images = window.SessionBoardImages.create({ sessionId, button: byId('image'), input: byId('file'), desk });
+      window.SessionBoardKeyboard.create({ sessionId, board, toggle, desk, selection, toolbar, gestures, images });
+
+      byId('tools').addEventListener('click', event => {
+        const name = event.target.closest('button[data-tool]')?.dataset.tool;
+        if (!name) return;
+        toolbar.select(name);
+        // Without a pointer there is nowhere to press on the sheet.
+        if (event.detail === 0 && ['text', 'card', 'note', 'frame'].includes(name)) gestures.use(name, freePlace());
+      });
+      undo.addEventListener('click', desk.undo);
+      redo.addEventListener('click', desk.redo);
+      canvas.addEventListener('dragover', event => {
+        if (event.dataTransfer.types.includes('Files') && sync.editable()) event.preventDefault();
+      });
+      canvas.addEventListener('drop', event => {
+        if (!event.dataTransfer.files.length || !sync.editable()) return;
+        event.preventDefault();
+        images.add(event.dataTransfer.files, zoom.toSheet(event.clientX, event.clientY));
+      });
+
+      // Objects added one after another from the keyboard should not cover each other.
+      function freePlace() {
+        const taken = objects().map(view.bounds);
+        for (let y = 120; y < HEIGHT; y += 80) {
+          for (let x = 200; x < WIDTH; x += 400) {
+            if (!taken.some(box => box.x < x + 320 && box.x + box.w > x && box.y < y + 40 && box.y + box.h > y - 40)) return { x, y };
+          }
+        }
+        return { x: WIDTH / 2, y: HEIGHT / 2 };
+      }
+
+      // Finish typing and drop an unfinished gesture before the sheet changes under them.
+      function settle() {
+        gestures.cancel();
+        editor.finish();
+      }
+      function refreshTools() {
+        const editable = sync.editable(), id = page()?.id;
+        board.classList.toggle('board-locked', !editable);
+        for (const button of byId('tools').querySelectorAll('button')) button.disabled = !editable;
+        undo.disabled = !editable || !history.canUndo(id);
+        redo.disabled = !editable || !history.canRedo(id);
+        editor.place();
+        selection.refresh();
+      }
+      return { settle, refresh: refreshTools,
+        leavePage() { settle(); selection.clear(); toolbar.closePopover(); },
+        forget: history.clear };
+    }
 
     function update() {
-      const count = pages().length;
-      const title = count ? `Лист ${index + 1} из ${count}` : loading ? 'Загрузка…' : 'Доска';
+      const count = sync.pages.length;
+      const title = count ? `Лист ${index + 1} из ${count}` : sync.loading ? 'Загрузка…' : 'Доска';
       if (byId('count').textContent !== title) byId('count').textContent = title;
       prev.disabled = !index;
       next.disabled = index + 1 >= count;
-      add.disabled = !editable() || count >= 20;
-      add.title = count >= 20 ? 'Достигнут лимит листов' : 'Добавить лист';
-      text.disabled = !editable();
-      if (teacher) sheet.setAttribute('aria-disabled', String(!editable()));
+      add.disabled = !sync.editable() || count >= MAX_PAGES;
+      add.title = count >= MAX_PAGES ? 'Достигнут лимит листов' : 'Добавить лист';
+      const { connected, loading, conflict, readError, writeError } = sync;
       const error = readError || viewError || (conflict ? 'Версии различаются. Скопируйте нужный текст перед загрузкой.' : writeError);
-      const unsaved = dirty();
+      const unsaved = teacher && sync.unsaved();
       const message = !connected ? (unsaved ? 'Нет связи. Изменения не сохранены' : 'Нет связи')
         : loading ? '' : error || '';
-      if (status.textContent !== message) status.textContent = message;
+      if (status.textContent !== message) {
+        status.textContent = message;
+        // A closed board has no status line in sight.
+        if (message && connected && board.hidden && (unsaved || viewError)) notify(message);
+      }
       retry.hidden = !connected || loading || !(readError || viewError || (writeError && !conflict));
       reload.hidden = !connected || loading || !(conflict || writeError);
       toggle.toggleAttribute('data-unsaved', unsaved);
       toggle.title = unsaved ? 'Доска — ' + (message || 'Сохраняем…') : 'Доска';
     }
 
-    function flush() {
-      if (editable() && !writeError && !flight && pending.length) {
-        const batch = { type: 'board-edit', id: crypto.randomUUID(), expectedRevision: saved.revision, changes: [] };
-        const encoder = new TextEncoder();
-        let size = encoder.encode(JSON.stringify(batch)).length;
-        // A single validated text fits even with 1000 escaped code points.
-        for (const change of pending) {
-          size += encoder.encode(JSON.stringify(change)).length + (batch.changes.length ? 1 : 0);
-          if (size > 8192) break;
-          batch.changes.push(change);
-        }
-        if (send(batch)) {
-          pending.splice(0, batch.changes.length);
-          flight = { id: batch.id, changes: batch.changes, pages: apply(saved.pages, batch.changes) };
-        }
+    function render() {
+      const { id, objects } = page();
+      view.render(objects);
+      // Edits keep the zoom. Another sheet is first shown whole.
+      if (id !== shownPage) zoom.set(1);
+      shownPage = id;
+    }
+
+    // Called after every change of the board: made here, received or saved.
+    function refresh({ loaded = false } = {}) {
+      if (loaded && sync.ready) {
+        const requested = requestedPage ? sync.pages.findIndex(item => item.id === requestedPage) : index;
+        index = Math.min(Math.max(requested, 0), sync.pages.length - 1);
+        requestedPage = null;
       }
+      if (page()) render();
+      tools?.refresh();
       update();
-    }
-
-    // Only the latest unsent value of each label matters. Removing an unsent new label cancels it.
-    function queue(change) {
-      if (change.kind !== 'add-page') {
-        const id = change.objectId ?? change.object.id;
-        const same = item => item.pageId === change.pageId && (item.objectId ?? item.object?.id) === id;
-        const position = pending.findIndex(same);
-        const original = base().find(page => page.id === change.pageId)?.objects.find(item => item.id === id);
-        if (JSON.stringify(original) === JSON.stringify(change.object)) {
-          if (position >= 0) pending.splice(position, 1);
-          return;
-        }
-        if (position >= 0) { pending[position] = change; return; }
-      }
-      pending.push(change);
-    }
-
-    function requeue() {
-      const changes = flight.changes.concat(pending);
-      flight = null;
-      pending = [];
-      changes.forEach(queue);
+      // The class follows to a new sheet as soon as the server knows it.
+      if (teacher && !board.hidden && sync.isSaved(page()?.id) && page().id !== presentedView?.pageId) present();
     }
 
     function present(reconnect = false) {
-      if (!teacher || !connected) return;
+      if (!teacher || !sync.connected) return;
       viewError = null;
       if (mode === 'task') {
         presentedView = null;
         send({ type: 'board-view', mode: 'task' });
         return;
       }
-      // The first sheet exists even before the initial GET. New sheets wait for their ACK.
-      const pageId = saved ? saved.pages[index]?.id : 'first';
-      if (!pageId) return;
+      // The first sheet exists even before the board is read. New sheets wait until they are saved.
+      const pageId = sync.ready ? page().id : 'first';
+      if (sync.ready && !sync.isSaved(pageId)) return;
       const message = { type: 'board-view', mode, pageId };
       if (reconnect && pageId === presentedView?.pageId && mode === presentedView.mode) message.restore = true;
       if (send(message)) presentedView = { mode, pageId };
@@ -136,249 +226,35 @@
           toggle.hidden = false;
           open(message.mode, message.pageId);
         }
-        return;
-      }
-      if (message.type === 'board-changed') {
-        if (loading) { loading.updates.push(message); return; }
-        if (!saved || readError) return;
-        const updated = advance(saved, message);
-        if (!updated) return load();
-        if (updated === saved) return;
-        const previous = saved.pages[index];
-        saved = updated;
-        if (saved.pages[index] !== previous) render();
-        else update();
-        return;
-      }
-      if (!message.id) {
+      } else if (message.type === 'board-error' && !message.id) {
         viewError = message.error;
-        if (board.hidden) notify(viewError);
         update();
-        return;
-      }
-      if (!flight || flight.id !== message.id) return;
-      if (message.type === 'board-saved') {
-        const added = !saved.pages[index] && Boolean(flight.pages[index]);
-        saved = { revision: message.revision, pages: flight.pages };
-        if (added && !board.hidden) present();
-        flight = null;
-        flush();
-      } else if (message.conflict) {
-        load();
-      } else {
-        requeue();
-        writeError = pending.length ? message.error : null;
-        if (board.hidden && writeError) notify(writeError);
-        update();
-      }
+      } else sync.receive(message);
     }
-
-    async function load(discard = false) {
-      const request = { controller: new AbortController(), updates: [] };
-      loading = request;
-      finish();
-      readError = null;
-      update();
-      try {
-        const response = await fetch(`/api/sessions/${sessionId}/board?role=${role}`, { cache: 'no-store', signal: request.controller.signal });
-        let snapshot = await response.json();
-        if (request !== loading) return;
-        if (!response.ok) throw new Error(snapshot.error);
-        // A commit can reach a viewer over WS before an older HTTP response arrives.
-        for (const message of request.updates) {
-          snapshot = advance(snapshot, message);
-          if (!snapshot) return load();
-        }
-        // An ACK can be lost after COMMIT. Accept it only if the entire sent snapshot matches.
-        if (discard || !dirty()) {
-          pending = [];
-          flight = null;
-        } else if (snapshot.revision === saved.revision) {
-          if (flight) requeue();
-        } else if (flight && snapshot.revision === saved.revision + 1 &&
-                   JSON.stringify(snapshot.pages) === JSON.stringify(flight.pages)) {
-          flight = null;
-        } else {
-          conflict = true;
-          if (board.hidden) notify('Доска изменилась. Откройте её для проверки.');
-          return;
-        }
-        saved = snapshot;
-        conflict = false;
-        writeError = null;
-        if (requestedPage) {
-          index = snapshot.pages.findIndex(page => page.id === requestedPage);
-          requestedPage = null;
-        } else index = Math.min(index, pages().length - 1);
-        if (teacher && !board.hidden && saved.pages[index] && saved.pages[index].id !== presentedView?.pageId) present();
-        render();
-      } catch (error) {
-        if (request !== loading) return;
-        readError = error.message || 'Не удалось загрузить доску.';
-        if (board.hidden && dirty()) notify(readError);
-      } finally {
-        if (request === loading) {
-          loading = null;
-          flush();
-        }
-      }
-    }
-
-    // Leave room for the label and editor even at the bottom right corner of the sheet.
-    function position({ x, y }) {
-      return { x: Math.min(x, 1280), y: Math.min(y, 800) };
-    }
-
-    function place(node, object) {
-      const { x, y } = position(object);
-      node.style.left = x + 'px';
-      node.style.top = y + 'px';
-      node.style.maxWidth = WIDTH - x + 'px';
-      node.style.maxHeight = HEIGHT - y + 'px';
-    }
-
-    const zoom = window.SessionBoardZoom.create(board.querySelector('.board-paper'), enlarged => {
-      board.classList.toggle('board-zoomed', enlarged);
-      zoomButton.title = enlarged ? 'Показать весь лист' : 'Увеличить лист';
-      zoomButton.setAttribute('aria-label', zoomButton.title);
-    });
-    zoomButton.addEventListener('click', zoom.toggle);
-
-    function label(object) {
-      const body = document.createElement('div');
-      body.className = 'board-label';
-      place(body, object);
-      window.CallChatLinks.appendLinkedText(body, object.text);
-      if (!teacher) return body;
-      if (body.querySelector('a')) {
-        // A label can consist entirely of a link. Leave a separate way to edit it.
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.setAttribute('aria-label', 'Изменить надпись');
-        button.textContent = '✎';
-        body.append(button);
-      }
-      body.addEventListener('click', event => {
-        if (!event.target.closest('a')) edit(object, body);
-      });
-      return body;
-    }
-
-    function render() {
-      const page = pages()[index];
-      sheet.replaceChildren(...page.objects.map(label));
-      // Edits keep the zoom. Another sheet is first shown whole.
-      if (page.id !== shownPage) zoom.set(1);
-      shownPage = page.id;
-      update();
-    }
-
-    function edit(object, node) {
-      if (!editable()) return;
-      finish();
-      const page = pages()[index];
-      if (!node && page.objects.length >= 500) { notify('На листе слишком много объектов.'); return; }
-      editing = { object, node, pageId: page.id };
-      if (node) node.style.visibility = 'hidden';
-      editor.value = object.text;
-      place(editor, object);
-      editor.hidden = false;
-      editor.focus();
-    }
-
-    function commit() {
-      window.clearTimeout(timer);
-      editing.changed = false;
-      const { object, pageId } = editing;
-      const value = editor.value;
-      queue(value.trim() ? { kind: 'put', pageId, object: { ...object, text: value } }
-        : { kind: 'remove', pageId, objectId: object.id });
-      writeError = null;
-      flush();
-    }
-
-    function finish() {
-      if (!editing) return;
-      const { object, node } = editing;
-      if (editing.changed) commit();
-      editing = null;
-      editor.hidden = true;
-      const value = editor.value;
-      if (!value.trim()) node?.remove();
-      else {
-        const replacement = label({ ...object, text: value });
-        if (node) node.replaceWith(replacement);
-        else sheet.append(replacement);
-      }
-    }
-
-    function addText(x, y) {
-      edit({ id: crypto.randomUUID(), kind: 'text', ...position({ x, y }), text: '' });
-    }
-    // A click outside the editor ends the current label before the browser dispatches click.
-    let finishing;
-    sheet.addEventListener('pointerdown', () => { finishing = Boolean(editing); });
-    sheet.addEventListener('click', event => {
-      if (!teacher || finishing || event.target !== sheet) return;
-      const { x, y } = zoom.toSheet(event.clientX, event.clientY);
-      if (x >= 0 && x <= WIDTH && y >= 0 && y <= HEIGHT) addText(Math.round(x), Math.round(y));
-    });
-    text.addEventListener('click', () => {
-      // Keyboard insertion should not cover a label previously added with the same button.
-      const labels = [...sheet.children].map(node => {
-        const { left, top, right, bottom } = node.getBoundingClientRect();
-        return { start: zoom.toSheet(left, top), end: zoom.toSheet(right, bottom) };
-      });
-      for (let x = 80; x <= 1280; x += 400) {
-        for (let y = 80; y <= 800; y += 80) {
-          if (!labels.some(({ start, end }) => start.x < x + 320 && end.x >= x && start.y < y + 64 && end.y >= y)) return addText(x, y);
-        }
-      }
-      notify('Нажмите на свободное место на листе.');
-    });
-    function input(event) {
-      const firstInput = !editing.changed;
-      editing.changed = true;
-      window.clearTimeout(timer);
-      const chars = [...editor.value];
-      if (chars.length > 1000) {
-        editor.value = chars.slice(0, 1000).join('');
-        notify('В одной надписи помещается до 1000 символов.');
-      }
-      timer = event.isComposing ? null : window.setTimeout(commit, 500);
-      if (firstInput) update();
-    }
-    editor.addEventListener('input', input);
-    editor.addEventListener('compositionend', input);
-    editor.addEventListener('blur', finish);
-    editor.addEventListener('keydown', event => {
-      event.stopPropagation();
-      if (event.key === 'Escape' && !event.isComposing) editor.blur();
-    });
 
     function select(pageIndex) {
-      finish();
+      tools?.leavePage();
       requestedPage = null;
       index = pageIndex;
       present();
-      render();
+      refresh();
     }
     prev.addEventListener('click', () => select(index - 1));
     next.addEventListener('click', () => select(index + 1));
     add.addEventListener('click', () => {
-      finish();
-      queue({ kind: 'add-page', pageId: crypto.randomUUID() });
-      index = pages().length - 1;
-      render();
-      flush();
+      tools.leavePage();
+      index = sync.pages.length;
+      sync.edit([{ kind: 'add-page', pageId: newId() }]);
     });
     retry.addEventListener('click', () => {
-      if (readError) load();
-      else if (viewError) { present(); update(); }
-      else { writeError = null; flush(); }
+      if (viewError && !sync.readError) { present(); update(); }
+      else sync.retry();
     });
-    reload.addEventListener('click', () => {
-      if (window.confirm('Загрузить сохранённую доску? Несохранённые изменения пропадут.')) load(true);
+    reload.addEventListener('click', async () => {
+      if (!window.confirm('Загрузить сохранённую доску? Несохранённые изменения пропадут.')) return;
+      await sync.load(true);
+      if (!sync.conflict) tools.forget();
+      tools.refresh();
     });
 
     lesson.addEventListener('focusin', event => { focus = event.target; });
@@ -397,6 +273,11 @@
       toggle.setAttribute('aria-expanded', String(!board.hidden));
       modeButton.setAttribute('aria-label', layout === 'split' ? 'Развернуть доску' : 'Показать рядом с заданием');
       onModeChange(layout);
+      if (!board.hidden) {
+        // Hidden texts have no size.
+        view.fitNotes();
+        tools?.refresh();
+      }
       if (lesson.hidden) return window.scrollTo(0, 0);
       const active = document.activeElement;
       if (active === document.body || (board.hidden && (board.contains(active) || active === toggle))) {
@@ -414,7 +295,7 @@
     modeButton.addEventListener('click', () => open(mode === 'split' ? 'board' : 'split'));
     function close() {
       if (board.hidden) return;
-      finish();
+      tools?.leavePage();
       requestedPage = null;
       mode = 'task';
       applyLayout();
@@ -427,34 +308,33 @@
       }
       if (pageId) {
         requestedPage = pageId;
-        const target = saved?.pages.findIndex(page => page.id === pageId);
+        const target = sync.ready ? sync.pages.findIndex(item => item.id === pageId) : -1;
         if (target >= 0) select(target);
       } else present();
-      if (connected && !loading && (!saved || requestedPage || readError)) load();
+      if (sync.connected && !sync.loading && (!sync.ready || requestedPage || sync.readError)) sync.load();
       else update();
     }
     toggle.hidden = !teacher;
     toggle.addEventListener('click', () => board.hidden ? open() : close());
     window.addEventListener('beforeunload', event => {
-      if (!dirty()) return;
+      if (!teacher || !sync.unsaved()) return;
       event.preventDefault();
       event.returnValue = '';
     });
+
     return {
       close, receive,
       connect(info) {
-        connected = true;
+        sync.connect();
         toggle.hidden = !teacher && !info?.shared;
         if (teacher && (!board.hidden || presentedView)) present(info?.shared);
-        if (saved || !board.hidden) load();
+        if (sync.ready || !board.hidden) sync.load();
         if (!teacher && info?.view) open(info.view.mode, info.view.pageId);
       },
       disconnect() {
-        connected = false;
-        loading?.controller.abort();
-        loading = null;
-        finish();
-        update();
+        tools?.settle();
+        sync.disconnect();
+        refresh();
       },
     };
   }
