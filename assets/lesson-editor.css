@@ -98,7 +98,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
 .lesson-header__actions { display: flex; align-items: stretch; gap: 14px; }
 .lesson-header__actions > * { flex: none; }
 
-.timer-card, .teacher-screen, .end-lesson, .reset-stage, .reaction-toggle {
+.timer-card, .teacher-screen, .end-lesson, .reset-stage, .reaction-toggle, .effect-toggle {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -123,7 +123,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
 .timer-card strong { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .timer-card em { color: var(--muted); font-style: normal; font-weight: 500; }
 .timer-card small { margin-top: 4px; color: var(--muted); font-size: 10px; font-weight: 500; }
-.timer-card svg, .teacher-screen svg, .end-lesson svg, .reset-stage svg, .reaction-toggle svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.timer-card svg, .teacher-screen svg, .end-lesson svg, .reset-stage svg, .reaction-toggle svg, .effect-toggle svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .end-lesson { color: #ef4b57; }
 .end-lesson--classes { color: var(--purple); }
 .schedule-lesson { color: #fff; border-color: var(--purple); background: var(--purple); }
@@ -228,6 +228,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
 :where(.lesson-header[data-density='compact']) :is(.teacher-screen > span:not(.call-badge), .end-lesson span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :where(.lesson-header[data-density='compact']) .teacher-screen > .teacher-screen__count { display: inline-grid; position: absolute; top: -7px; right: -7px; background: #16a34a; box-shadow: 0 0 0 2px #fff; }
 
+/* The teacher of a live class has the longest row of icons: on a small laptop or a tablet the brand
+   shrinks to its mark, so the lesson title keeps its room. */
+@media (min-width: 981px) and (max-width: 1180px) {
+  .lesson-header:has(.effect-toggle:not([hidden])) { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 18px; }
+  .lesson-header:has(.effect-toggle:not([hidden])) .lesson-brand > span { display: none; }
+}
+
 @media (max-width: 980px) {
   .lesson-header { grid-template-columns: auto 1fr; min-height: 76px; position: relative; }
   .lesson-identity { border-left: 0; }
@@ -260,6 +267,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
    even where a button (the library preview's «Запланировать») comes before it in the markup. */
 @media (max-width: 520px) {
   .timer-card { flex-basis: 100%; order: -1; }
+  /* In a live class there are eight icons: two even rows of four. */
+  .lesson-header__actions:has(> .effect-toggle:not([hidden])) > :not(.timer-card) { flex: 1 0 calc(25% - 7px); }
+  .lesson-header__actions:has(> .effect-toggle:not([hidden])) .reaction-toggle { width: 100%; }
 }
 
 .reset-stage { flex: none; width: 48px; padding: 8px; color: var(--purple); }
@@ -295,6 +305,20 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
 .lesson-reaction-picker button:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
 .lesson-reaction-picker img { width: 34px; height: 34px; }
 .lesson-reaction-layer { position: fixed; right: 0; bottom: 24px; left: 0; z-index: 35; height: min(60vh, 460px); pointer-events: none; }
+/* Celebrations and snow (class-effects.js): over the whole page, letting every click through. */
+.lesson-effects-layer { position: fixed; inset: 0; z-index: 34; width: 100%; height: 100%; pointer-events: none; }
+.effect-toggle { flex: none; width: 48px; padding: 8px; color: var(--purple); }
+.effect-toggle:hover:not(:disabled) { background: var(--purple-soft); }
+.effect-toggle:disabled { opacity: .45; cursor: default; }
+.effect-toggle:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+.effect-toggle--celebrate:hover:not(:disabled) svg { animation: effect-wiggle 420ms ease; }
+.effect-toggle--snow { color: #2f86de; }
+.effect-toggle--snow:hover:not(:disabled) { background: #eff7ff; }
+.effect-toggle--snow[aria-pressed='true'] { color: #1a6fc4; border-color: #8fc3f5; background: #e2f1ff; }
+.effect-toggle--snow[aria-pressed='true'] svg { animation: effect-turn 9s linear infinite; }
+@keyframes effect-wiggle { 25% { transform: rotate(-14deg) scale(1.1); } 60% { transform: rotate(10deg) scale(1.1); } }
+@keyframes effect-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .effect-toggle svg { animation: none !important; } }
 .lesson-reaction { position: absolute; bottom: 0; width: 48px; height: 48px; margin-left: -24px; opacity: 0; filter: drop-shadow(0 4px 8px rgba(20, 20, 45, .18)); will-change: transform, opacity; }
 @media (max-width: 700px) {
   /* Anchor to the header itself: the picker is wider than the space left of the toggle. */

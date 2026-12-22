@@ -29,6 +29,7 @@
   };
   const pointer = window.ClassPointer?.create({ role, notify, send: sendEphemeral });
   const reactions = window.ClassReactions?.create({ send: sendEphemeral });
+  const effects = window.ClassEffects?.create({ role, send: sendEphemeral });
   let panel = null;
   const adapters = window.ClassComponentAdapters;
   const status = byId('teacher-screen');
@@ -209,11 +210,12 @@
       }
       if (message.type === 'pointer-error') { notify(message.error); return; }
       if (message.type === 'reaction') { reactions?.receive(message); return; }
+      if (['celebrate', 'snow'].includes(message.type)) { effects?.receive(message); return; }
       if (message.type === 'call-presence') { panel?.presence(message); return; }
       if (message.type === 'chat-message') { panel?.receiveChat(message.message); return; }
       if (message.type === 'presence') { receivePresence(message); return; }
       if (!['snapshot', 'action', 'action-error'].includes(message.type)) return;
-      if (message.type === 'snapshot') { connected = true; reconnectDelay = 500; slotTaken = false; showNotice(null); panel?.setWaiting(false); panel?.presence(message.callPresence); panel?.syncChat(); }
+      if (message.type === 'snapshot') { connected = true; reconnectDelay = 500; slotTaken = false; showNotice(null); panel?.setWaiting(false); panel?.presence(message.callPresence); panel?.syncChat(); effects?.setConnected(true); }
       if (inFlight && (message.own || message.type === 'action-error')) {
         pending.shift();
         inFlight = false;
@@ -236,6 +238,7 @@
     peerPresent = false;
     studentCount.hidden = true;
     pointer?.disconnect();
+    effects?.setConnected(false);
     if (pending.length) notify('Связь прервалась. Неподтверждённый выбор нужно повторить после подключения.');
     pending = [];
     inFlight = false;

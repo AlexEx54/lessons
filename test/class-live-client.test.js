@@ -469,3 +469,18 @@ test('a revoked lesson stops its call and never retries the socket', async () =>
   assert.deepEqual(reasons, [reason]);
   assert.equal(f.document.getElementById('lesson-connection').textContent, reason);
 });
+test('mood effects get their messages and know when the class is connected', async () => {
+  const log = [], effects = { setConnected: value => log.push(value), receive: message => log.push(message.type) };
+  let options;
+  const f = await fixture('teacher', null, { ClassEffects: { create(value) { options = value; return effects; } } }), socket = f.sockets[0];
+  assert.equal(options.role, 'teacher');
+  options.send({ type: 'snow', on: true });
+  assert.equal(socket.sent.length, 0);
+  socket.receive({ type: 'snapshot', state: f.initial });
+  options.send({ type: 'snow', on: true });
+  assert.deepEqual(socket.sent, [{ type: 'snow', on: true }]);
+  socket.receive({ type: 'snow', on: true });
+  socket.receive({ type: 'celebrate', kind: 'stars' });
+  socket.close();
+  assert.deepEqual(log, [true, 'snow', 'celebrate', false]);
+});
