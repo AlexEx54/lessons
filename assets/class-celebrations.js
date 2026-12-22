@@ -1,6 +1,7 @@
 // The celebrations a teacher sends to the class. ClassEffects plays them and the server checks their names.
 // A scene is built once for a screen size; after that every frame depends on the time alone:
 // `draw(ctx, t)` paints the moment `t` seconds after the start.
+// Scenes play over the open lesson: they never cover the page, and their colors must show on white.
 (function initClassCelebrations(root) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -25,13 +26,6 @@
   const popIn = p => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;
   const fadeInOut = (t, duration, fadeIn, fadeOut) => Math.min(ramp(t, 0, fadeIn), 1 - ramp(t, duration - fadeOut, duration));
 
-  function veil(ctx, { width, height }, color, alpha) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-  }
   function roundedRect(ctx, x, y, width, height, radius) {
     ctx.beginPath();
     ctx.moveTo(x + radius, y);
@@ -156,8 +150,8 @@
       return [Math.cos(angle) * r, Math.sin(angle) * r];
     }),
   };
-  function fireworks(size) {
-    const { width, height, unit } = size, duration = 6, RISE = .7;
+  function fireworks({ width, height, unit }) {
+    const duration = 6, RISE = .7;
     const start = Math.random(), first = Math.floor(between(0, PALETTE.length)), color = i => PALETTE[(first + i * 2) % PALETTE.length];
     const shapes = ['ball', 'heart', 'rings', 'ball', 'star', 'rings'];
     const shell = (launch, shape, x, y, radius, paint) => ({ launch, shape, x, y, radius, color: paint,
@@ -167,16 +161,15 @@
       // The golden ratio spreads the bursts over the sky without clumps.
       width * (.14 + .72 * ((start + i * .618) % 1)), height * between(.18, .44), between(165, 225) * unit, color(i)));
     shells.push(shell(2.9, 'ball', width * .24, height * .34, 215 * unit, color(6)),
-      shell(3.05, 'willow', width * .5, height * .25, 300 * unit, { base: '#ffc94d', light: '#fff0bf' }),
+      shell(3.05, 'willow', width * .5, height * .25, 300 * unit, { base: '#ffb52e', light: '#ffdb8f' }),
       shell(2.98, 'ball', width * .76, height * .34, 215 * unit, color(7)));
-    const sky = times(70, () => ({ x: between(0, width), y: between(0, height * .8), r: between(.6, 1.7), phase: between(0, TAU) }));
 
     function drawRocket(ctx, rocket, p) {
       const at = q => [rocket.x + rocket.drift * (1 - q), height - (height - rocket.y) * (1 - (1 - q) ** 2)];
       const [x, y] = at(p), [tailX, tailY] = at(Math.max(0, p - .16));
       const trail = ctx.createLinearGradient(tailX, tailY, x, y);
-      trail.addColorStop(0, 'rgba(255, 190, 90, 0)');
-      trail.addColorStop(1, 'rgba(255, 236, 190, .95)');
+      trail.addColorStop(0, `${rocket.color.base}00`);
+      trail.addColorStop(1, rocket.color.base);
       ctx.strokeStyle = trail;
       ctx.lineWidth = 3 * unit;
       ctx.beginPath(); ctx.moveTo(tailX, tailY); ctx.lineTo(x, y); ctx.stroke();
@@ -186,13 +179,15 @@
       if (age < .45) {
         const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
         glow.addColorStop(0, color.light);
-        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.globalAlpha = .3 * (1 - age / .45);
+        glow.addColorStop(1, `${color.light}00`);
+        ctx.globalAlpha = .45 * (1 - age / .45);
         ctx.fillStyle = glow;
         ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
       }
       const at = moment => ({ spread: radius * (1 - Math.exp(-3 * moment)), sag: pull * unit * moment ** 2 });
-      const head = at(age), alpha = 1 - (age / life) ** 2.4;
+      const head = at(age);
+      // At first all sparks sit in one spot: they show up as they part, or they would make a blot.
+      const alpha = ramp(age, 0, .3) * (1 - (age / life) ** 2.4);
       // All sparks of a burst share one path, so hundreds of them cost a stroke per layer.
       function strokeSparks(trail, strokeStyle, lineWidth, strength) {
         const tail = at(Math.max(0, age - trail));
@@ -204,24 +199,15 @@
         }
         ctx.globalAlpha = alpha * strength; ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth * unit; ctx.stroke();
       }
-      // From the long faint tail to the short bright head, with a soft glow around it.
+      // From the long faint tail to the short rich head.
       const trail = burst.shape === 'willow' ? .5 : .28;
-      strokeSparks(trail, color.base, 1.4, .4);
-      strokeSparks(trail * .55, color.base, 2.2, .6);
-      strokeSparks(trail * .2, color.base, 6, .35);
-      strokeSparks(trail * .2, color.light, 2.6, 1);
+      strokeSparks(trail, color.light, 1.6, .6);
+      strokeSparks(trail * .65, color.base, 2.2, .7);
+      strokeSparks(trail * .35, color.base, 3.2, 1);
     }
     return { duration, draw(ctx, t) {
-      const night = fadeInOut(t, duration, .35, .7);
-      veil(ctx, size, '#0b0a26', night * .9);
       ctx.save();
       ctx.lineCap = 'round';
-      ctx.fillStyle = '#fff';
-      for (const star of sky) {
-        ctx.globalAlpha = night * (.35 + .3 * Math.sin(t * 2 + star.phase));
-        ctx.beginPath(); ctx.arc(star.x, star.y, star.r, 0, TAU); ctx.fill();
-      }
-      ctx.globalCompositeOperation = 'lighter';
       for (const item of shells) {
         const age = t - item.launch;
         ctx.globalAlpha = 1;
@@ -421,8 +407,8 @@
     ctx.fillText(PRAISE, 0, 31);
     ctx.restore();
   }
-  function trophy(size) {
-    const { width, height, unit } = size, duration = 5, x = width / 2, y = height * .45, scale = 1.3 * unit;
+  function trophy({ width, height, unit }) {
+    const duration = 5, x = width / 2, y = height * .45, scale = 1.1 * unit;
     const pieces = times(110, () => {
       const angle = between(-Math.PI * .96, -Math.PI * .04), reach = between(.35, 1) * 520 * unit;
       return { ...paper(unit), at: .5 + between(0, .08), x, y, reachX: Math.cos(angle) * reach * 1.25, reachY: -Math.sin(angle) * reach, fall: height * between(.2, .34), sway: between(1.5, 3.5) };
@@ -430,25 +416,23 @@
     const glints = times(14, i => ({ angle: i / 14 * TAU + between(-.15, .15), reach: between(165, 260) * scale, r: between(9, 19) * scale, phase: between(0, TAU) }));
     return { duration, draw(ctx, t) {
       const shown = fadeInOut(t, duration, .35, .5), cup = popIn(ramp(t, .15, .65)) * (1 - ramp(t, duration - .4, duration) ** 2);
-      veil(ctx, size, '#1d1052', shown * .84);
+      // Sun rays around the cup only, so the lesson stays in sight.
+      const reach = 330 * scale, light = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
+      light.addColorStop(0, 'rgba(255, 196, 46, .7)');
+      light.addColorStop(.5, 'rgba(255, 205, 80, .35)');
+      light.addColorStop(1, 'rgba(255, 215, 110, 0)');
       ctx.save();
       ctx.translate(x, y);
-      const reach = Math.max(width, height) * .62, light = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
-      light.addColorStop(0, 'rgba(255, 221, 120, .75)');
-      light.addColorStop(.35, 'rgba(255, 200, 80, .24)');
-      light.addColorStop(1, 'rgba(255, 200, 80, 0)');
+      ctx.rotate(t * .16);
       ctx.globalAlpha = shown * ramp(t, .2, .8);
       ctx.fillStyle = light;
-      ctx.save();
-      ctx.rotate(t * .16);
       ctx.beginPath();
       for (let i = 0; i < 14; i++) {
         const angle = i / 14 * TAU;
         ctx.moveTo(0, 0); ctx.arc(0, 0, reach, angle, angle + TAU / 28); ctx.closePath();
       }
       ctx.fill();
-      ctx.restore();
-      ctx.beginPath(); ctx.arc(0, 0, reach, 0, TAU); ctx.globalAlpha *= .6; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, reach, 0, TAU); ctx.globalAlpha *= .5; ctx.fill();
       ctx.restore();
       ctx.save();
       ctx.globalAlpha = 1 - ramp(t, duration - .7, duration);
@@ -456,7 +440,7 @@
       ctx.restore();
       for (const glint of glints) {
         const shine = Math.max(0, Math.sin(t * 3.4 + glint.phase));
-        sparkle(ctx, x + Math.cos(glint.angle) * glint.reach, y + Math.sin(glint.angle) * glint.reach * .8, glint.r * shine, '#fff4c4', shown * shine);
+        sparkle(ctx, x + Math.cos(glint.angle) * glint.reach, y + Math.sin(glint.angle) * glint.reach * .8, glint.r * shine, '#ffb21a', shown * shine);
       }
       if (cup > 0) {
         ctx.save();

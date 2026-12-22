@@ -9,20 +9,21 @@ const { kinds, createScene } = require('../assets/class-celebrations.js');
 // A canvas that draws nothing but is as strict as a real one: broken numbers and negative radii fail.
 const RADII = { arc: [2], ellipse: [2, 3], arcTo: [4], createRadialGradient: [2, 5] };
 function strictContext() {
-  const calls = [], stack = [];
+  const calls = [], rects = [], stack = [];
   const target = { globalAlpha: 1, save() { stack.push(target.globalAlpha); }, restore() { assert.ok(stack.length, 'restore without save'); target.globalAlpha = stack.pop(); } };
   const context = new Proxy(target, {
     get(_, name) {
       if (name in target) return target[name];
       return (...args) => {
         calls.push(name);
+        if (name === 'fillRect') rects.push(args);
         for (const value of args) if (typeof value !== 'string' && typeof value !== 'object') assert.ok(Number.isFinite(value), `${name}(${args})`);
         for (const index of RADII[name] || []) assert.ok(args[index] >= 0, `${name}(${args})`);
         if (name.startsWith('create')) return { addColorStop() {} };
       };
     },
   });
-  return { context, calls, depth: () => stack.length };
+  return { context, calls, rects, depth: () => stack.length };
 }
 
 function fixture({ role = 'teacher', reducedMotion = false } = {}) {
@@ -56,12 +57,13 @@ function fixture({ role = 'teacher', reducedMotion = false } = {}) {
 test('every celebration draws from start to end on a phone and on a wide screen', () => {
   assert.deepEqual(kinds, ['fireworks', 'confetti', 'balloons', 'stars', 'trophy']);
   for (const kind of kinds) for (const [width, height] of [[360, 640], [1440, 900], [2560, 1300]]) {
-    const scene = createScene(kind, width, height), { context, calls, depth } = strictContext();
+    const scene = createScene(kind, width, height), { context, calls, rects, depth } = strictContext();
     assert.ok(scene.duration >= 4 && scene.duration <= 7, `${kind} lasts ${scene.duration}`);
     for (let t = 0; t < scene.duration; t += .04) scene.draw(context, t);
     scene.draw(context, scene.duration);
     assert.ok(calls.length > 1000, kind);
     assert.equal(depth(), 0, `${kind} leaves the canvas as it was`);
+    assert.ok(rects.every(([, , w, h]) => w < width && h < height), `${kind} keeps the lesson in sight`);
   }
 });
 
