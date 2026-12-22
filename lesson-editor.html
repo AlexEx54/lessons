@@ -171,8 +171,10 @@
             <button id="board-reload" type="button" hidden>Загрузить сохранённую версию</button>
           </div>
           <div class="board-paper">
-            <div id="board-sheet" role="group" aria-label="Лист доски"></div>
-            <textarea id="board-editor" aria-label="Надпись" placeholder="Введите текст" hidden></textarea>
+            <div class="board-canvas">
+              <div id="board-sheet" role="group" aria-label="Лист доски"></div>
+              <textarea id="board-editor" aria-label="Надпись" placeholder="Введите текст" hidden></textarea>
+            </div>
           </div>
           <div class="board-row board-tools">
             <button id="board-text" type="button" title="Добавить надпись">

@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  // The sheet's own units, the same as in session-board.css.
   const WIDTH = 1600, HEIGHT = 960;
 
   // Copy only the affected pages. The sent snapshot stays unchanged while typing continues.
@@ -229,14 +230,19 @@
       return { x: Math.min(x, 1280), y: Math.min(y, 800) };
     }
 
-    // Scale the anchor with the sheet, keeping the text itself undistorted.
     function place(node, object) {
       const { x, y } = position(object);
-      node.style.left = x / WIDTH * 100 + '%';
-      node.style.top = y / HEIGHT * 100 + '%';
-      node.style.maxWidth = `calc(100% - ${node.style.left})`;
-      node.style.maxHeight = `calc(100% - ${node.style.top})`;
+      node.style.left = x + 'px';
+      node.style.top = y + 'px';
+      node.style.maxWidth = WIDTH - x + 'px';
+      node.style.maxHeight = HEIGHT - y + 'px';
     }
+
+    // Show the whole sheet in the frame. The observer also fires when a hidden board appears, before it is painted.
+    const canvas = sheet.parentElement;
+    new ResizeObserver(([{ contentRect: frame }]) => {
+      canvas.style.setProperty('--board-scale', Math.min(frame.width / WIDTH, frame.height / HEIGHT));
+    }).observe(canvas.parentElement);
 
     function label(object) {
       const body = document.createElement('div');

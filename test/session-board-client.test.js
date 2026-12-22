@@ -18,8 +18,9 @@ function fixture(t, role = 'teacher') {
   const sent = [], views = [], requests = [], notices = [];
   const wide = new window.EventTarget();
   wide.matches = true;
-  let server = blank;
+  let server = blank, resizeFrame;
   Object.assign(window, {
+    ResizeObserver: class { constructor(callback) { resizeFrame = callback; } observe() {} },
     TextEncoder, setTimeout, clearTimeout,
     matchMedia: () => wide,
     scrollTo(_x, y) { window.scrollY = y; },
@@ -48,6 +49,7 @@ function fixture(t, role = 'teacher') {
     board.receive({ type: 'board-saved', id: batch.id, revision: batch.expectedRevision + 1 });
   }
   return { window, document, el, board, requests, sent, views, notices, click, type, write, ack,
+    frame(width, height) { resizeFrame([{ contentRect: { width, height } }]); },
     resize(matches) { wide.matches = matches; wide.dispatchEvent(new window.Event('change')); },
     open() { click('toggle'); return tick(); },
     reply(data) { server = data; },
@@ -297,6 +299,21 @@ const twoSheets = { revision: 1, pages: [
   { id: 'first', objects: [word('www.example.org')] },
   { id: 'second', objects: [word('second')] },
 ] };
+test('any frame shows the whole sheet with the same layout, only the scale differs', async t => {
+  const f = fixture(t);
+  f.reply(snapshot(word('went')));
+  await f.open();
+  const label = f.label(), layout = label.style.cssText;
+  const scale = () => f.el('sheet').parentElement.style.getPropertyValue('--board-scale');
+  for (const [width, height, expected] of [[1600, 960, '1'], [400, 600, '0.25'], [1600, 480, '0.5']]) {
+    f.frame(width, height);
+    assert.equal(scale(), expected);
+  }
+  assert.equal(f.label(), label);
+  assert.equal(label.style.cssText, layout);
+  assert.match(layout, /left: \d+px; top: \d+px/);
+});
+
 const change = (revision, text) => ({ type: 'board-changed', revision,
   changes: [{ kind: 'put', pageId: 'second', object: word(text) }] });
 

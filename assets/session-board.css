@@ -69,31 +69,44 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   height: calc(100dvh - 112px - var(--image-generation-banner-height));
   overflow: auto;
 }
-.lesson-board-split .board-paper { flex: 1; min-height: 120px; aspect-ratio: auto; max-height: none; }
+.lesson-board-split .board-paper { flex: 1; width: calc(100% - 2px); min-height: 120px; aspect-ratio: auto; }
 @media (prefers-reduced-motion: no-preference) {
   .lesson-board-split #session-board { animation: board-resize 160ms ease-out; }
   body:not(.lesson-board-split) .board-paper { animation: board-resize 160ms ease-out; }
   @keyframes board-resize { from { opacity: .55; } }
 }
 
+/* The frame around the sheet. */
 .board-paper {
   position: relative;
-  container-type: size;
-  width: 100%;
-  aspect-ratio: 5 / 3;
+  /* The size of the inside, exactly 5:3 without the border. */
+  box-sizing: content-box;
   /* Allow for the header, two rows of controls and their spacing. */
-  max-height: max(320px, 100dvh - 204px - var(--image-generation-banner-height));
-  margin: 10px 0;
+  width: min(100% - 2px, max(320px, 100dvh - 204px - var(--image-generation-banner-height)) * 5 / 3);
+  aspect-ratio: 5 / 3;
+  margin: 10px auto;
   overflow: hidden;
   border-radius: 14px;
   border: 1px solid var(--line);
-  background: radial-gradient(#dedfed 1px, transparent 1.2px) center / 20px 20px;
+  background: #f4f4f9;
+}
+/* Everything on the sheet is laid out in its own 1600 × 960 units and scaled as a picture,
+   so the text wraps the same on every screen. session-board.js fits the scale to the frame. */
+.board-canvas {
+  position: absolute;
+  top: 0;
+  left: max(0px, (100% - 1600px * var(--board-scale)) / 2);
+  width: 1600px;
+  height: 960px;
+  transform: scale(var(--board-scale));
+  transform-origin: 0 0;
+  background: white radial-gradient(#d5d6e8 2px, transparent 2.4px) center / 40px 40px;
 }
 #board-sheet { position: absolute; inset: 0; }
 #board-sheet[aria-disabled="false"] { cursor: text; }
 .board-label, #board-editor {
   position: absolute;
-  font: 500 max(16px, min(2.5cqw, 4.167cqh))/1.3 Inter, sans-serif;
+  font: 500 40px/1.3 Inter, sans-serif;
 }
 .board-label {
   width: fit-content;
@@ -102,18 +115,19 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   overflow-wrap: anywhere;
 }
 .board-label a { color: var(--purple); text-decoration: underline; }
-.board-label button { background: var(--purple-soft); color: var(--purple); border-radius: 8px; margin-left: 6px; }
+.board-label button { background: var(--purple-soft); color: var(--purple); border-radius: 12px; margin-left: 12px; }
 #board-editor {
   resize: none;
   field-sizing: content;
-  min-width: min(20%, 210px);
+  min-width: 320px;
   min-height: 1.3em;
   padding: 0;
-  box-shadow: 0 0 0 4px white;
+  box-shadow: 0 0 0 8px white;
   border: none;
-  outline-offset: 4px;
-  outline: 2px solid var(--purple);
-  border-radius: 4px;
+  outline-offset: 8px;
+  /* Two pixels on the screen at any scale. */
+  outline: calc(2px / var(--board-scale)) solid var(--purple);
+  border-radius: 8px;
   background: white;
   color: var(--ink);
 }
