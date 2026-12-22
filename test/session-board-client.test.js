@@ -31,7 +31,15 @@ function fixture(t, role = 'teacher') {
     },
   });
   window.eval(fs.readFileSync('assets/call-chat-links.js', 'utf8'));
+  window.eval(fs.readFileSync('assets/session-board-zoom.js', 'utf8'));
   window.eval(source);
+  const paper = document.querySelector('.board-paper');
+  // jsdom has no layout. Place the canvas the way the browser does with these styles.
+  paper.firstElementChild.getBoundingClientRect = () => {
+    const scale = paper.style.getPropertyValue('--board-fit') * (paper.style.getPropertyValue('--board-zoom') || 1);
+    return { left: 30 - paper.scrollLeft, top: 100 - paper.scrollTop, width: 1600 * scale, height: 960 * scale };
+  };
+  paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
   const board = window.SessionBoard.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
     send(batch) { (batch.type === 'board-view' ? views : sent).push(structuredClone(batch)); return true; }, onModeChange() {} });
   board.connect();
@@ -48,8 +56,8 @@ function fixture(t, role = 'teacher') {
   function ack(batch = sent.at(-1)) {
     board.receive({ type: 'board-saved', id: batch.id, revision: batch.expectedRevision + 1 });
   }
-  return { window, document, el, board, requests, sent, views, notices, click, type, write, ack,
-    frame(width, height) { resizeFrame([{ contentRect: { width, height } }]); },
+  return { window, document, el, paper, board, requests, sent, views, notices, click, type, write, ack,
+    frame(width, height) { resizeFrame([{ borderBoxSize: [{ inlineSize: width, blockSize: height }] }]); },
     resize(matches) { wide.matches = matches; wide.dispatchEvent(new window.Event('change')); },
     open() { click('toggle'); return tick(); },
     reply(data) { server = data; },
@@ -101,10 +109,9 @@ test('loads on first open, restores the task, keeps the selected sheet only with
 test('the same relative click on a wide and a narrow sheet saves the same board coordinates', async t => {
   const f = fixture(t);
   await f.open();
-  const sheet = f.el('sheet');
-  for (const [width, height] of [[1500, 600], [400, 240]]) {
-    sheet.getBoundingClientRect = () => ({ left: 30, top: 100, width, height });
-    sheet.dispatchEvent(new f.window.MouseEvent('click', {
+  for (const [width, height] of [[1500, 900], [400, 240]]) {
+    f.frame(width, height);
+    f.el('sheet').dispatchEvent(new f.window.MouseEvent('click', {
       clientX: 30 + width * 0.75, clientY: 100 + height * 0.25,
     }));
     f.type('hello');
@@ -304,7 +311,7 @@ test('any frame shows the whole sheet with the same layout, only the scale diffe
   f.reply(snapshot(word('went')));
   await f.open();
   const label = f.label(), layout = label.style.cssText;
-  const scale = () => f.el('sheet').parentElement.style.getPropertyValue('--board-scale');
+  const scale = () => f.paper.style.getPropertyValue('--board-fit');
   for (const [width, height, expected] of [[1600, 960, '1'], [400, 600, '0.25'], [1600, 480, '0.5']]) {
     f.frame(width, height);
     assert.equal(scale(), expected);
@@ -312,6 +319,120 @@ test('any frame shows the whole sheet with the same layout, only the scale diffe
   assert.equal(f.label(), label);
   assert.equal(label.style.cssText, layout);
   assert.match(layout, /left: \d+px; top: \d+px/);
+});
+
+test('zoom keeps the point under the cursor or the fingers, stays through edits and resets on another sheet', async t => {
+  const f = fixture(t);
+  f.reply(twoSheets);
+  await f.open();
+  f.frame(800, 480);
+  const zoom = () => Number(f.paper.style.getPropertyValue('--board-zoom'));
+  // The sheet point shown at the given place of the screen.
+  const at = (x, y) => {
+    const scale = zoom() * f.paper.style.getPropertyValue('--board-fit');
+    return [x - 30 + f.paper.scrollLeft, y - 100 + f.paper.scrollTop].map(value => Math.round(value / scale));
+  };
+  function fire(type, init) {
+    const event = Object.assign(new f.window.Event(type, { bubbles: true, cancelable: true }), init);
+    f.el('sheet').dispatchEvent(event);
+    return event;
+  }
+  const wheel = init => fire('wheel', { clientX: 430, clientY: 340, ...init });
+  assert.equal(wheel({ deltaY: -100 }).defaultPrevented, false);
+  assert.equal(zoom(), 1);
+  assert.equal(wheel({ deltaY: -100, ctrlKey: true }).defaultPrevented, true);
+  assert.ok(zoom() > 1.3 && zoom() < 1.4);
+  assert.deepEqual(at(430, 340), [800, 480]);
+  assert.equal(f.el('zoom').getAttribute('aria-label'), 'Показать весь лист');
+  for (let step = 0; step < 9; step++) wheel({ deltaY: -100, metaKey: true });
+  assert.equal(zoom(), 4);
+  f.click('zoom');
+  assert.equal(zoom(), 1);
+  // A sheet that fits has nothing to scroll. jsdom does not know that.
+  f.paper.scrollLeft = f.paper.scrollTop = 0;
+
+  const touch = (clientX, clientY) => ({ clientX, clientY });
+  fire('touchstart', { touches: [touch(330, 340)] });
+  assert.equal(fire('touchmove', { touches: [touch(300, 340)] }).defaultPrevented, false);
+  fire('touchstart', { touches: [touch(330, 340), touch(530, 340)] });
+  assert.equal(fire('touchmove', { touches: [touch(200, 300), touch(600, 300)] }).defaultPrevented, true);
+  assert.equal(zoom(), 2);
+  assert.deepEqual(at(400, 300), [800, 480]);
+  fire('touchend', { touches: [touch(200, 300)] });
+  assert.equal(fire('touchmove', { touches: [touch(100, 300)] }).defaultPrevented, false);
+
+  f.el('sheet').dispatchEvent(new f.window.MouseEvent('click', { clientX: 400, clientY: 300 }));
+  f.type('here');
+  f.el('editor').blur();
+  const { x, y } = f.sent[0].changes[0].object;
+  assert.deepEqual([x, y], [800, 480]);
+  const corner = at(30, 100);
+  f.frame(400, 240);
+  assert.equal(zoom(), 2);
+  assert.deepEqual(at(30, 100), corner);
+  f.ack();
+  f.board.receive({ ...change(3, 'came'), changes: [{ kind: 'put', pageId: 'first', object: word('came') }] });
+  assert.equal(f.label().textContent, 'came');
+  assert.equal(zoom(), 2);
+  f.click('next');
+  assert.equal(zoom(), 1);
+});
+
+test('a mouse drags an enlarged sheet by its empty space, a click still writes', async t => {
+  const f = fixture(t);
+  f.reply(snapshot(word('went')));
+  await f.open();
+  f.frame(800, 480);
+  f.paper.scrollLeft = f.paper.scrollTop = 0;
+  f.paper.setPointerCapture = () => {};
+  const dragging = () => f.paper.classList.contains('board-dragging');
+  const scrolled = () => [f.paper.scrollLeft, f.paper.scrollTop].map(Math.round);
+  function fire(type, clientX, clientY, { target = f.el('sheet'), pointerType = 'mouse', ...init } = {}) {
+    const event = new f.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY, ...init });
+    target.dispatchEvent(Object.assign(event, { pointerType }));
+    return event;
+  }
+  function drag(options) {
+    fire('pointerdown', 430, 340, options);
+    fire('pointermove', 330, 290, { ...options, buttons: 1 });
+    fire('pointerup', 330, 290, options);
+    fire('click', 330, 290, { ...options, detail: 1 });
+  }
+  drag();
+  assert.deepEqual(scrolled(), [0, 0]);
+  assert.equal(f.el('editor').hidden, false);
+  f.el('editor').blur();
+
+  f.click('zoom');
+  f.paper.scrollLeft = f.paper.scrollTop = 0;
+  f.window.getSelection().selectAllChildren(f.label());
+  drag();
+  assert.deepEqual(scrolled(), [100, 50]);
+  assert.ok(f.el('editor').hidden && !dragging());
+  assert.equal(f.window.getSelection().rangeCount, 0);
+  for (const options of [{ target: f.label() }, { pointerType: 'touch' }, { button: 2 }]) {
+    fire('pointerdown', 430, 340, options);
+    assert.equal(fire('selectstart', 430, 340).defaultPrevented, false);
+    fire('pointermove', 330, 290, { ...options, buttons: 1 });
+    fire('pointerup', 330, 290, options);
+  }
+  assert.deepEqual(scrolled(), [100, 50]);
+
+  fire('pointerdown', 430, 340);
+  assert.equal(fire('selectstart', 430, 340).defaultPrevented, true);
+  fire('pointermove', 420, 340, { buttons: 1 });
+  assert.ok(dragging());
+  // The release was lost.
+  fire('pointermove', 300, 340);
+  assert.deepEqual([...scrolled(), dragging()], [110, 50, false]);
+
+  fire('pointerdown', 430, 340);
+  fire('pointermove', 432, 341, { buttons: 1 });
+  fire('pointerup', 432, 341);
+  fire('click', 432, 341, { detail: 1 });
+  assert.deepEqual(scrolled(), [110, 50]);
+  assert.equal(f.el('editor').hidden, false);
+  assert.equal(fire('selectstart', 432, 341, { target: f.el('editor') }).defaultPrevented, false);
 });
 
 const change = (revision, text) => ({ type: 'board-changed', revision,

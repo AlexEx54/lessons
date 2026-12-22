@@ -1,8 +1,7 @@
 (() => {
   'use strict';
 
-  // The sheet's own units, the same as in session-board.css.
-  const WIDTH = 1600, HEIGHT = 960;
+  const { WIDTH, HEIGHT } = window.SessionBoardZoom;
 
   // Copy only the affected pages. The sent snapshot stays unchanged while typing continues.
   function apply(pages, changes) {
@@ -38,12 +37,12 @@
     const toggle = byId('toggle'), sheet = byId('sheet'), editor = byId('editor');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
     const prev = byId('prev'), next = byId('next'), add = byId('add'), text = byId('text');
-    const modeButton = byId('mode');
+    const modeButton = byId('mode'), zoomButton = byId('zoom');
     const wide = window.matchMedia('(min-width: 981px)');
     let connected = false, loading, readError, writeError, conflict = false;
     let saved, flight, pending = [], index = 0;
     let editing, timer, focus, scroll, focusTop;
-    let mode = 'task', presentedView, requestedPage, viewError;
+    let mode = 'task', presentedView, requestedPage, shownPage, viewError;
     add.hidden = text.parentElement.hidden = !teacher;
     const base = () => flight?.pages ?? saved?.pages;
     const pages = () => apply(base() || [], pending);
@@ -238,11 +237,12 @@
       node.style.maxHeight = HEIGHT - y + 'px';
     }
 
-    // Show the whole sheet in the frame. The observer also fires when a hidden board appears, before it is painted.
-    const canvas = sheet.parentElement;
-    new ResizeObserver(([{ contentRect: frame }]) => {
-      canvas.style.setProperty('--board-scale', Math.min(frame.width / WIDTH, frame.height / HEIGHT));
-    }).observe(canvas.parentElement);
+    const zoom = window.SessionBoardZoom.create(board.querySelector('.board-paper'), enlarged => {
+      board.classList.toggle('board-zoomed', enlarged);
+      zoomButton.title = enlarged ? 'Показать весь лист' : 'Увеличить лист';
+      zoomButton.setAttribute('aria-label', zoomButton.title);
+    });
+    zoomButton.addEventListener('click', zoom.toggle);
 
     function label(object) {
       const body = document.createElement('div');
@@ -265,7 +265,11 @@
     }
 
     function render() {
-      sheet.replaceChildren(...pages()[index].objects.map(label));
+      const page = pages()[index];
+      sheet.replaceChildren(...page.objects.map(label));
+      // Edits keep the zoom. Another sheet is first shown whole.
+      if (page.id !== shownPage) zoom.set(1);
+      shownPage = page.id;
       update();
     }
 
@@ -316,26 +320,18 @@
     sheet.addEventListener('pointerdown', () => { finishing = Boolean(editing); });
     sheet.addEventListener('click', event => {
       if (!teacher || finishing || event.target !== sheet) return;
-      const rect = sheet.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width * WIDTH;
-      const y = (event.clientY - rect.top) / rect.height * HEIGHT;
+      const { x, y } = zoom.toSheet(event.clientX, event.clientY);
       if (x >= 0 && x <= WIDTH && y >= 0 && y <= HEIGHT) addText(Math.round(x), Math.round(y));
     });
     text.addEventListener('click', () => {
       // Keyboard insertion should not cover a label previously added with the same button.
-      const rect = sheet.getBoundingClientRect();
       const labels = [...sheet.children].map(node => {
-        const bounds = node.getBoundingClientRect();
-        return {
-          left: (bounds.left - rect.left) / rect.width * WIDTH,
-          right: (bounds.right - rect.left) / rect.width * WIDTH,
-          top: (bounds.top - rect.top) / rect.height * HEIGHT,
-          bottom: (bounds.bottom - rect.top) / rect.height * HEIGHT,
-        };
+        const { left, top, right, bottom } = node.getBoundingClientRect();
+        return { start: zoom.toSheet(left, top), end: zoom.toSheet(right, bottom) };
       });
       for (let x = 80; x <= 1280; x += 400) {
         for (let y = 80; y <= 800; y += 80) {
-          if (!labels.some(r => r.left < x + 320 && r.right >= x && r.top < y + 64 && r.bottom >= y)) return addText(x, y);
+          if (!labels.some(({ start, end }) => start.x < x + 320 && end.x >= x && start.y < y + 64 && end.y >= y)) return addText(x, y);
         }
       }
       notify('Нажмите на свободное место на листе.');

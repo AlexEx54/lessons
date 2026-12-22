@@ -43,6 +43,7 @@ html:has(#board-toggle:not([hidden])) { overflow-y: scroll; min-width: 0; }
 .board-tools { justify-content: center; color: var(--muted); }
 #board-text { padding-inline: 12px; }
 #board-mode { position: relative; margin-left: 4px; color: var(--purple); }
+.board-zoomed .board-zoom-in { display: none; }
 body:not(.lesson-board-split) #board-mode svg:last-child,
 .lesson-board-split #board-mode svg:first-child { display: none; }
 #board-mode:is(:hover, :focus-visible)::after {
@@ -69,7 +70,15 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   height: calc(100dvh - 112px - var(--image-generation-banner-height));
   overflow: auto;
 }
-.lesson-board-split .board-paper { flex: 1; width: calc(100% - 2px); min-height: 120px; aspect-ratio: auto; }
+.lesson-board-split .board-paper { flex: 1; width: calc(100% - 2px); min-height: 120px; }
+/* Spare room below an enlarged sheet, so that its corner can be moved out from under the call. */
+.lesson-board-split .board-zoomed .board-canvas::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  height: calc(40dvh / var(--board-scale));
+}
 @media (prefers-reduced-motion: no-preference) {
   .lesson-board-split #session-board { animation: board-resize 160ms ease-out; }
   body:not(.lesson-board-split) .board-paper { animation: board-resize 160ms ease-out; }
@@ -78,20 +87,27 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 
 /* The frame around the sheet. */
 .board-paper {
-  position: relative;
-  /* The size of the inside, exactly 5:3 without the border. */
-  box-sizing: content-box;
+  --board-zoom: 1;
+  --board-scale: calc(var(--board-fit) * var(--board-zoom));
+  --width: calc(100cqw - 2px);
   /* Allow for the header, two rows of controls and their spacing. */
-  width: min(100% - 2px, max(320px, 100dvh - 204px - var(--image-generation-banner-height)) * 5 / 3);
-  aspect-ratio: 5 / 3;
+  --height: max(320px, 100dvh - 204px - var(--image-generation-banner-height));
+  position: relative;
+  /* Exactly 5:3 around the whole sheet. Around an enlarged one it takes the free space of the window. */
+  width: min(var(--width), var(--height) * 5 / 3 * var(--board-zoom));
+  height: min(var(--height), var(--width) * 3 / 5 * var(--board-zoom));
   margin: 10px auto;
   overflow: hidden;
   border-radius: 14px;
-  border: 1px solid var(--line);
+  /* Outside the frame, so that its size is the size of the inside. */
+  box-shadow: 0 0 0 1px var(--line);
   background: #f4f4f9;
+  /* One finger scrolls as usual, two fingers zoom only the sheet. */
+  touch-action: pan-x pan-y;
 }
+.board-zoomed .board-paper { overflow: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 /* Everything on the sheet is laid out in its own 1600 × 960 units and scaled as a picture,
-   so the text wraps the same on every screen. session-board.js fits the scale to the frame. */
+   so the text wraps the same on every screen. session-board-zoom.js sets the fit and the zoom. */
 .board-canvas {
   position: absolute;
   top: 0;
@@ -103,7 +119,11 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   background: white radial-gradient(#d5d6e8 2px, transparent 2.4px) center / 40px 40px;
 }
 #board-sheet { position: absolute; inset: 0; }
+.board-zoomed .board-canvas { cursor: grab; }
 #board-sheet[aria-disabled="false"] { cursor: text; }
+.board-dragging { cursor: grabbing; }
+/* The labels under the moving cursor must not change it. */
+.board-dragging .board-canvas { pointer-events: none; }
 .board-label, #board-editor {
   position: absolute;
   font: 500 40px/1.3 Inter, sans-serif;
@@ -113,6 +133,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  cursor: text;
 }
 .board-label a { color: var(--purple); text-decoration: underline; }
 .board-label button { background: var(--purple-soft); color: var(--purple); border-radius: 12px; margin-left: 12px; }
