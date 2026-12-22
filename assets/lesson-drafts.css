@@ -76,6 +76,7 @@
 
 .draft-filter:hover { color: var(--purple); border-color: #cfc4ff; }
 .draft-filter--active { color: var(--purple); border-color: #d6ccff; background: var(--purple-soft); }
+.draft-filter [data-count] { margin-left: 4px; opacity: .65; }
 
 .draft-grid {
   display: grid;
@@ -120,7 +121,7 @@
 
 .draft-status--review { color: #5030c9; background: #eee9ff; }
 .draft-status--failed { color: #a42d37; background: #ffe7e9; }
-.draft-status--published { color: #197044; background: #dff7e9; }
+.draft-status--library { color: #197044; background: #dff7e9; }
 
 .draft-card__meta {
   display: flex;

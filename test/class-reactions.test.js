@@ -27,9 +27,9 @@ function fixture({ send, reducedMotion = false, random = Math.random } = {}) {
   const context = { window, document, Date: { now: () => now }, Math: Object.create(Math, { random: { value: random } }) };
   vm.runInNewContext(fs.readFileSync('assets/class-reactions.js', 'utf8'), context);
   const reactions = window.ClassReactions.create({ send });
-  const picker = document.getElementById('lesson-reaction-picker');
-  const button = kind => picker.children.find(node => node.attributes['aria-label'] && node.children[0].src.endsWith(`/${kind}.webp`));
-  return { document, reactions, layer, picker, animations, button, tick: ms => { now += ms; } };
+  const picker = document.getElementById('lesson-reaction-picker'), list = document.getElementById('lesson-reaction-list');
+  const button = kind => list.children.find(node => node.attributes['aria-label'] && node.children[0].src.endsWith(`/${kind}.webp`));
+  return { document, reactions, layer, picker, list, animations, button, tick: ms => { now += ms; } };
 }
 test('reaction kinds are shared with the server', () => {
   assert.deepEqual(require('../assets/class-reactions.js').kinds, ['heart', 'like', 'clap', 'laugh', 'fire', 'confused', 'mindblown']);
@@ -40,9 +40,8 @@ test('every reaction kind has an image', () => {
 test('picker stays open while tapping and every tap flies locally, but sending is throttled', async () => {
   const sent = [], f = fixture({ send: message => sent.push({ ...message }) });
   const toggle = f.document.getElementById('lesson-reactions-toggle');
-  toggle.focus = () => {};
   assert.equal(f.document.getElementById('lesson-reactions').hidden, false);
-  assert.equal(f.picker.children.length, 7);
+  assert.equal(f.list.children.length, 7);
   toggle.click();
   assert.equal(f.picker.hidden, false);
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
@@ -54,6 +53,10 @@ test('picker stays open while tapping and every tap flies locally, but sending i
   await new Promise(setImmediate);
   assert.equal(f.layer.children.length, 2);
   f.document.listeners.keydown[0]({ key: 'Escape' });
+  assert.equal(f.picker.hidden, true);
+  assert.equal(f.document.activeElement, toggle);
+  toggle.click();
+  f.reactions.close();
   assert.equal(f.picker.hidden, true);
 });
 test('received reactions fly, unknown kinds are ignored and the layer is capped', () => {

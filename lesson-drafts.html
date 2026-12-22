@@ -12,11 +12,9 @@
   </header>
 
   <nav class="draft-filters" id="draft-filters" aria-label="Фильтры черновиков">
-    <button class="draft-filter draft-filter--active" type="button" data-status="all" aria-pressed="true">Все</button>
-    <button class="draft-filter" type="button" data-status="generating" aria-pressed="false">Генерируются</button>
-    <button class="draft-filter" type="button" data-status="review" aria-pressed="false">На проверке</button>
-    <button class="draft-filter" type="button" data-status="failed" aria-pressed="false">С ошибкой</button>
-    <button class="draft-filter" type="button" data-status="published" aria-pressed="false">Опубликованы</button>
+    <button class="draft-filter draft-filter--active" type="button" data-filter="attention" aria-pressed="true">Требуют внимания <span data-count></span></button>
+    <button class="draft-filter" type="button" data-filter="library" aria-pressed="false">В библиотеке <span data-count></span></button>
+    <button class="draft-filter" type="button" data-filter="all" aria-pressed="false">Все <span data-count></span></button>
   </nav>
 
   <div class="draft-state draft-state--loading" id="draft-loading" role="status">
@@ -33,8 +31,8 @@
 
   <div class="draft-state" id="draft-empty" hidden>
     <span aria-hidden="true">✦</span>
-    <h3>Здесь пока нет черновиков</h3>
-    <p>Создайте новый урок — запись сразу появится в этом разделе.</p>
+    <h3 id="draft-empty-title"></h3>
+    <p id="draft-empty-text"></p>
   </div>
 
   <div class="draft-grid" id="draft-grid" aria-live="polite"></div>

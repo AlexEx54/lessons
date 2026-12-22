@@ -70,6 +70,7 @@ async function fixture(t) {
     const snapshot = await next();
     assert.equal(snapshot.type, 'snapshot');
     assert.equal((await next()).type, 'pointer');
+    assert.equal((await next()).type, 'snow');
     return { socket, snapshot, next, send(action) { socket.send(JSON.stringify(action)); } };
   }
   return { db, file, teacher, lesson, schedule, account, base, api, board, connect };

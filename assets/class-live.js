@@ -31,6 +31,8 @@
   }
   const pointer = window.ClassPointer?.create({ role, notify, send });
   const reactions = window.ClassReactions?.create({ send });
+  // The effect buttons live in the reaction picker, which steps aside so the celebration is in full view.
+  const effects = window.ClassEffects?.create({ role, send, onCelebrate: () => reactions?.close() });
   let panel = null, board = null, layout = 'task';
   const adapters = window.ClassComponentAdapters;
   const status = byId('teacher-screen');
@@ -223,6 +225,7 @@
       }
       if (message.type === 'pointer-error') { notify(message.error); return; }
       if (message.type === 'reaction') { reactions?.receive(message); return; }
+      if (['celebrate', 'snow'].includes(message.type)) { effects?.receive(message); return; }
       if (message.type === 'call-presence') { panel?.presence(message); return; }
       if (message.type === 'chat-message') { panel?.receiveChat(message.message); return; }
       if (message.type?.startsWith('board-')) { board?.receive(message); return; }
@@ -236,6 +239,7 @@
         panel?.setWaiting(false);
         panel?.presence(message.callPresence);
         panel?.syncChat();
+        effects?.setConnected(true);
       }
       if (inFlight && (message.own || message.type === 'action-error')) {
         pending.shift();
@@ -261,6 +265,7 @@
     studentCount.hidden = true;
     pointer?.disconnect();
     board?.disconnect();
+    effects?.setConnected(false);
     if (pending.length) notify('Связь прервалась. Неподтверждённый выбор нужно повторить после подключения.');
     pending = [];
     inFlight = false;

@@ -91,6 +91,24 @@ test('a group session takes the teacher and eight students, each by name', { tim
   await mashaPhone.next('reaction');
   assert.equal(students['Петя'].messages.some(message => message.type === 'reaction'), false);
 
+  // Only the teacher celebrates and lets it snow; bursts, unknown celebrations and non-boolean snow are dropped.
+  assert.equal((await teacher.next('snow')).on, false);
+  assert.equal((await students['Оля'].next('snow')).on, false);
+  students['Петя'].send(JSON.stringify({ type: 'celebrate', kind: 'stars' }));
+  students['Петя'].send(JSON.stringify({ type: 'snow', on: true }));
+  await students['Петя'].next('snow');
+  for (const message of [{ type: 'celebrate', kind: 'unknown' }, { type: 'celebrate', kind: 'balloons' }, { type: 'celebrate', kind: 'trophy' },
+    { type: 'snow', on: 'yes' }, { type: 'snow', on: true }]) teacher.send(JSON.stringify(message));
+  assert.deepEqual(await teacher.next('snow'), { type: 'snow', on: true });
+  assert.deepEqual(await students['Оля'].next('snow'), { type: 'snow', on: true });
+  await students['Петя'].next('snow', message => message.on);
+  assert.deepEqual(students['Оля'].messages.filter(message => message.type === 'celebrate'), [{ type: 'celebrate', kind: 'balloons' }]);
+  assert.equal(teacher.messages.some(message => message.type === 'celebrate'), false);
+  // Whoever comes back finds the snow still falling.
+  students['Костя'].close();
+  const kostyaAgain = connect('sessions', cookies['Костя']);
+  assert.equal((await kostyaAgain.next('snow')).on, true);
+
   // Two students answer the same question: the first answer counts, the second quietly gets the fresh state.
   const answer = { type: 'choose-option', stageId: 'reading', componentId: 'reading-gist-quiz', itemId: 'main-idea',
     value: 'The writer discovered that an exchange week was challenging but rewarding.' };

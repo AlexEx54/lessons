@@ -98,7 +98,7 @@ test('live class: guest authorization, actions, isolation, tab replacement and r
   await start();
   const cookie = await guest(), secondCookie = await guest();
   const repeat = await get(lesson.sessionInvitePath, cookie);
-  assert.equal(repeat.headers.get('set-cookie'), null);
+  assert.equal(repeat.headers.get('set-cookie').split(';')[0], cookie);
   assert.equal((await get(`${lesson.path}/student`, cookie)).status, 200);
   assert.equal((await get(`${lesson.path}/student`)).status, 403);
   assert.equal((await get(`/api/sessions/${lesson.id}/live?role=student`)).status, 403);
