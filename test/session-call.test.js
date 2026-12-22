@@ -236,6 +236,11 @@ test("the peer's screen opens over the lesson once per share and the own screen 
   assert.equal(s.byId('call-stage').hidden, true, 'a closed stage waits for the next share');
   s.byId('call-stage-open').click();
   assert.equal(s.byId('call-stage').hidden, false);
+  s.panel.collapseStage();
+  assert.equal(s.byId('call-stage').hidden, true);
+  assert.equal(s.byId('call-remote-video').dataset.screen, 'true');
+  assert.ok(!connection.log.includes('leave'));
+  s.byId('call-stage-open').click();
   s.byId('call-stage-close').click();
   assert.equal(s.byId('call-stage').hidden, true);
 

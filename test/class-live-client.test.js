@@ -469,3 +469,37 @@ test('a revoked lesson stops its call and never retries the socket', async () =>
   assert.deepEqual(reasons, [reason]);
   assert.equal(f.document.getElementById('lesson-connection').textContent, reason);
 });
+
+test('only the teacher mounts the board, and board acknowledgements never advance the exercise queue', async () => {
+  const events = [];
+  let board;
+  const SessionBoard = { create(options) {
+    board = options;
+    return {
+      connect() { events.push('connect'); },
+      disconnect() { events.push('disconnect'); },
+      close() { events.push('close'); options.onVisibilityChange(false); },
+      receive(message) { events.push(message.type); },
+    };
+  } };
+  await fixture('student', null, { SessionBoard });
+  assert.equal(board, undefined);
+  const teacher = await fixture('teacher', null, { SessionBoard }, { isGroup: true });
+  const socket = teacher.sockets[0];
+  const reset = teacher.document.getElementById('reset-stage-progress');
+  socket.receive({ type: 'snapshot', state: teacher.initial });
+  board.onVisibilityChange(true);
+  assert.equal(reset.disabled, true);
+  assert.equal(board.send({ type: 'board-edit' }), true);
+  const { onAction } = teacher.settings.componentOptions({ type: 'thisOrThat', id: 'choice' });
+  onAction({ type: 'select-option', componentId: 'choice', itemId: 'pair', optionId: 'a' });
+  teacher.settings.beforeSelect(1);
+  socket.receive({ type: 'board-error', id: 'one' });
+  socket.receive({ type: 'board-saved', id: 'two' });
+  assert.deepEqual(socket.sent.map(action => action.type), ['board-edit', 'select-option']);
+  socket.receive({ type: 'action', state: teacher.initial });
+  assert.equal(socket.sent[2].type, 'select-stage');
+  socket.close(4001);
+  assert.equal(board.send({ type: 'board-edit' }), false);
+  assert.deepEqual(events, ['connect', 'close', 'board-error', 'board-saved', 'disconnect']);
+});

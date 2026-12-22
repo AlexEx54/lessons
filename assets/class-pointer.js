@@ -79,6 +79,7 @@
     });
     return {
       update(payload) {
+        if (role === 'teacher' && connected && !payload.connected && current?.target) send({ type: 'pointer-clear' });
         if (stageId !== payload.stageId || !payload.connected) { arm(false); current = null; }
         stageId = payload.stageId; connected = payload.connected;
         allowed = new Set(payload.componentIds || []);

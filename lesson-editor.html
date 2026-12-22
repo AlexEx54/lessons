@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="/assets/lesson-publication.css" />
   <link rel="stylesheet" href="/assets/lesson-notes.css" />
   <link rel="stylesheet" href="/assets/session-call.css" />
+  <link rel="stylesheet" href="/assets/session-board.css" />
 </head>
 <body>
   <div class="lesson-app" id="lesson-app">
@@ -87,6 +88,10 @@
         </div>
         <button class="teacher-screen lesson-pointer" id="lesson-pointer" type="button" title="Указка" aria-label="Указка" aria-pressed="false" hidden disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+        </button>
+        <button class="teacher-screen" id="board-toggle" type="button" aria-controls="session-board" aria-expanded="false" title="Доска" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 13l4-4 3 2 3-3"/></svg>
+          <span>Доска</span>
         </button>
         <button class="reset-stage" id="reset-stage-progress" type="button" title="Сбросить прогресс на этой странице" aria-label="Сбросить прогресс на этой странице" hidden disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.6 8.4M3 4v6h6"/></svg>
@@ -142,6 +147,43 @@
           <span id="lesson-follow-text"></span>
           <button id="lesson-follow-return" type="button">Вернуться</button>
         </div>
+        <section id="session-board" aria-label="Доска" hidden>
+          <div class="board-row board-toolbar">
+            <div class="board-row board-pages">
+              <button type="button" id="board-prev" aria-label="Предыдущий лист">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+              </button>
+              <strong id="board-count" aria-live="polite"></strong>
+              <button type="button" id="board-next" aria-label="Следующий лист">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+              </button>
+              <button type="button" id="board-add" aria-label="Добавить лист" title="Добавить лист">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+              </button>
+            </div>
+            <div class="board-row board-actions">
+              <div class="board-state">
+                <span>Только вам</span>
+                <span id="board-status" role="status"></span>
+              </div>
+              <button id="board-retry" type="button" hidden>Повторить</button>
+              <button id="board-reload" type="button" hidden>Загрузить сохранённую версию</button>
+              <button id="board-back" type="button">← К заданию</button>
+            </div>
+          </div>
+          <div class="board-paper">
+            <div id="board-sheet" role="group" aria-label="Лист доски"></div>
+            <textarea id="board-editor" aria-label="Надпись" placeholder="Введите текст" hidden></textarea>
+          </div>
+          <div class="board-row board-tools">
+            <button id="board-text" type="button" title="Добавить надпись">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8V5h14v3M12 5v14M8 19h8"/></svg>
+              Текст
+            </button>
+            <span>Нажмите на лист, чтобы написать</span>
+          </div>
+        </section>
+
         <div class="lesson-content__inner" id="lesson-content" hidden>
           <div class="stage-heading">
             <h1><span id="stage-number">1.</span> <span id="stage-title">Warm Up</span></h1>
@@ -336,6 +378,7 @@
   <script src="/assets/call-chat-links.js" defer></script>
   <script src="/assets/call-chat.js" defer></script>
   <script src="/assets/session-panel.js" defer></script>
+  <script src="/assets/session-board.js" defer></script>
   <script src="/assets/class-live.js" defer></script>
   <script src="/assets/lesson-preview.js" defer></script>
   <script src="/assets/lesson-editor.js" defer></script>

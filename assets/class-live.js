@@ -16,7 +16,7 @@
   let peerPresent = false, isGroup = false, students = null;
   // Playback is synchronised only on the teacher's stage; elsewhere the video plays locally.
   function sendMedia(message) {
-    if (connected && socket?.readyState === WebSocket.OPEN && viewedStageId() === confirmed.activeStageId) socket.send(JSON.stringify({ ...message, stageId: confirmed.activeStageId }));
+    if (viewedStageId() === confirmed.activeStageId) send({ ...message, stageId: confirmed.activeStageId });
   }
   let feedback = false;
   let pointerComponentIds = [];
@@ -24,12 +24,14 @@
   let clockOffset = 0;
   const serverNow = () => Date.now() + clockOffset;
   const syncClock = payload => { if (Number.isFinite(payload.serverTime)) clockOffset = payload.serverTime - Date.now(); };
-  const sendEphemeral = message => {
-    if (connected && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
-  };
-  const pointer = window.ClassPointer?.create({ role, notify, send: sendEphemeral });
-  const reactions = window.ClassReactions?.create({ send: sendEphemeral });
-  let panel = null;
+  function send(message) {
+    if (!connected || socket?.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(message));
+    return true;
+  }
+  const pointer = window.ClassPointer?.create({ role, notify, send });
+  const reactions = window.ClassReactions?.create({ send });
+  let panel = null, board = null, boardOpen = false;
   const adapters = window.ClassComponentAdapters;
   const status = byId('teacher-screen');
   status.disabled = true;
@@ -108,6 +110,7 @@
     // The student browses locally; the teacher's choice becomes shared only after the server confirms it.
     beforeSelect: index => {
       if (role !== 'teacher') return true;
+      board?.close();
       const stageId = viewState.lesson.stages[index].id;
       if (stageId !== confirmed.activeStageId) enqueue({ type: 'select-stage', stageId });
       return false;
@@ -120,8 +123,16 @@
     paint();
   }
   const lessonTimer = role === 'teacher' && window.LessonTimer.create({ formatTime: view.formatTime });
+  function updateTools() {
+    resetButton.disabled = boardOpen || !connected || pending.length > 0;
+    pointer?.update({ connected: connected && !boardOpen, stageId: viewedStageId(), componentIds: pointerComponentIds });
+  }
+  function showBoard(open) {
+    boardOpen = open;
+    if (open) panel?.collapseStage();
+    updateTools();
+  }
   function paint() {
-    resetButton.disabled = !connected || !confirmed || pending.length > 0;
     if (!confirmed || !viewState.lesson) return;
     const state = structuredClone(confirmed);
     for (const action of pending) {
@@ -134,7 +145,7 @@
       if (node) adapters.update(node, component, session(state));
     }
     view.refreshNavigation();
-    pointer?.update({ connected, stageId: viewedStageId(), componentIds: pointerComponentIds });
+    updateTools();
     // Without the teacher (e.g. homework) there is no one to return to.
     follow.hidden = role !== 'student' || !connected || !peerPresent || viewedStageId() === confirmed.activeStageId;
     byId('lesson-follow-text').textContent = `Учитель на этапе «${viewState.lesson.stages[stageIndex(confirmed.activeStageId)].title}»`;
@@ -180,9 +191,7 @@
     );
   }
   function flush() {
-    if (!connected || inFlight || !pending.length || socket?.readyState !== WebSocket.OPEN) return;
-    inFlight = true;
-    socket.send(JSON.stringify(pending[0]));
+    if (!inFlight && pending.length) inFlight = send(pending[0]);
   }
   function connect() {
     if (stopped) return;
@@ -211,9 +220,19 @@
       if (message.type === 'reaction') { reactions?.receive(message); return; }
       if (message.type === 'call-presence') { panel?.presence(message); return; }
       if (message.type === 'chat-message') { panel?.receiveChat(message.message); return; }
+      if (message.type === 'board-saved' || message.type === 'board-error') { board?.receive(message); return; }
       if (message.type === 'presence') { receivePresence(message); return; }
       if (!['snapshot', 'action', 'action-error'].includes(message.type)) return;
-      if (message.type === 'snapshot') { connected = true; reconnectDelay = 500; slotTaken = false; showNotice(null); panel?.setWaiting(false); panel?.presence(message.callPresence); panel?.syncChat(); }
+      if (message.type === 'snapshot') {
+        connected = true;
+        reconnectDelay = 500;
+        slotTaken = false;
+        showNotice(null);
+        panel?.setWaiting(false);
+        panel?.presence(message.callPresence);
+        panel?.syncChat();
+        board?.connect();
+      }
       if (inFlight && (message.own || message.type === 'action-error')) {
         pending.shift();
         inFlight = false;
@@ -236,6 +255,7 @@
     peerPresent = false;
     studentCount.hidden = true;
     pointer?.disconnect();
+    board?.disconnect();
     if (pending.length) notify('Связь прервалась. Неподтверждённый выбор нужно повторить после подключения.');
     pending = [];
     inFlight = false;
@@ -283,6 +303,7 @@
       availableStageIds = payload.availableStageIds;
       isGroup = Boolean(payload.isGroup);
       panel = window.SessionPanel?.create({ sessionId, role, notify, group: isGroup });
+      if (role === 'teacher') board = window.SessionBoard?.create({ sessionId, send, notify, onVisibilityChange: showBoard });
       if (payload.classPath) showClassLinks(payload.classPath);
       view.render(payload.lesson.content);
       window.LessonNotes?.mount({ mode: 'class', id: sessionId, role });

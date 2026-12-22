@@ -575,7 +575,10 @@
     elements.tiles.classList.toggle('call-tiles--group', group);
     elements.remoteTile.hidden = group;
     elements.stageOpen.addEventListener('click', () => setStageOpen(true));
-    elements.stageClose.addEventListener('click', () => setStageOpen(false));
+    function collapseStage() {
+      if (stageOpen) setStageOpen(false);
+    }
+    elements.stageClose.addEventListener('click', collapseStage);
     elements.join.addEventListener('click', join);
     elements.leave.addEventListener('click', leave);
     elements.mic.addEventListener('click', () => call?.media.toggle('audio'));
@@ -607,9 +610,7 @@
       if (popover) {
         popover = null;
         render();
-      } else if (stageOpen) {
-        setStageOpen(false);
-      }
+      } else collapseStage();
     });
     document.addEventListener('visibilitychange', () => call?.media.setPageHidden(document.hidden));
     window.addEventListener('beforeunload', event => {
@@ -639,7 +640,7 @@
       if (available) disable(error.message);
     });
 
-    return { presence: receivePresence, setVisible, disable };
+    return { presence: receivePresence, setVisible, disable, collapseStage };
   }
 
   window.SessionCall = { create };

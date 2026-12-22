@@ -1,0 +1,359 @@
+(() => {
+  'use strict';
+
+  const WIDTH = 1600, HEIGHT = 960;
+
+  // Copy only the affected pages. The sent snapshot stays unchanged while typing continues.
+  function apply(pages, changes) {
+    if (!changes.length) return pages;
+    const result = pages.slice();
+    for (const change of changes) {
+      if (change.kind === 'add-page') {
+        result.push({ id: change.pageId, objects: [] });
+        continue;
+      }
+      const index = result.findIndex(page => page.id === change.pageId);
+      const objects = result[index].objects.slice();
+      const position = objects.findIndex(item => item.id === (change.objectId ?? change.object.id));
+      if (change.kind === 'remove') objects.splice(position, 1);
+      else if (position === -1) objects.push(change.object);
+      else objects[position] = change.object;
+      result[index] = { id: change.pageId, objects };
+    }
+    return result;
+  }
+
+  function create({ sessionId, send, notify, onVisibilityChange }) {
+    const byId = id => document.getElementById('board-' + id);
+    const board = document.getElementById('session-board');
+    const lesson = document.getElementById('lesson-content');
+    const toggle = byId('toggle'), sheet = byId('sheet'), editor = byId('editor');
+    const status = byId('status'), retry = byId('retry'), reload = byId('reload');
+    const prev = byId('prev'), next = byId('next'), add = byId('add'), text = byId('text');
+    let connected = false, loading, readError, writeError, conflict = false;
+    let saved, flight, pending = [], index = 0;
+    let editing, timer, focus, scroll;
+    const base = () => flight?.pages ?? saved?.pages;
+    const pages = () => apply(base() || [], pending);
+    const dirty = () => Boolean(flight || pending.length || editing?.changed);
+    const editable = () => connected && saved && !loading && !readError && !conflict;
+
+    function update() {
+      const count = pages().length;
+      const title = count ? `Лист ${index + 1} из ${count}` : 'Доска';
+      if (byId('count').textContent !== title) byId('count').textContent = title;
+      prev.disabled = !index;
+      next.disabled = index + 1 >= count;
+      add.disabled = !editable() || count >= 20;
+      add.title = count >= 20 ? 'Достигнут лимит листов' : 'Добавить лист';
+      text.disabled = !editable();
+      sheet.setAttribute('aria-disabled', String(!editable()));
+      const error = readError || (conflict ? 'Версии различаются. Скопируйте нужный текст перед загрузкой.' : writeError);
+      status.toggleAttribute('data-error', Boolean(error || !connected));
+      const unsaved = dirty();
+      const message = !connected ? (unsaved ? 'Нет связи. Изменения не сохранены' : 'Нет связи')
+        : loading ? 'Синхронизация…' : error || (unsaved ? 'Сохраняем…' : 'Сохранено');
+      if (status.textContent !== message) status.textContent = message;
+      retry.hidden = !connected || loading || !(readError || (writeError && !conflict));
+      reload.hidden = !connected || loading || !(conflict || writeError);
+      toggle.toggleAttribute('data-unsaved', unsaved);
+      toggle.title = unsaved ? 'Доска — ' + message : 'Доска';
+    }
+
+    function flush() {
+      if (editable() && !writeError && !flight && pending.length) {
+        const batch = { type: 'board-edit', id: crypto.randomUUID(), expectedRevision: saved.revision, changes: [] };
+        const encoder = new TextEncoder();
+        let size = encoder.encode(JSON.stringify(batch)).length;
+        // A single validated text fits even with 1000 escaped code points.
+        for (const change of pending) {
+          size += encoder.encode(JSON.stringify(change)).length + (batch.changes.length ? 1 : 0);
+          if (size > 8192) break;
+          batch.changes.push(change);
+        }
+        if (send(batch)) {
+          pending.splice(0, batch.changes.length);
+          flight = { id: batch.id, changes: batch.changes, pages: apply(saved.pages, batch.changes) };
+        }
+      }
+      update();
+    }
+
+    // Only the latest unsent value of each label matters. Removing an unsent new label cancels it.
+    function queue(change) {
+      if (change.kind !== 'add-page') {
+        const id = change.objectId ?? change.object.id;
+        const same = item => item.pageId === change.pageId && (item.objectId ?? item.object?.id) === id;
+        const position = pending.findIndex(same);
+        const original = base().find(page => page.id === change.pageId)?.objects.find(item => item.id === id);
+        if (JSON.stringify(original) === JSON.stringify(change.object)) {
+          if (position >= 0) pending.splice(position, 1);
+          return;
+        }
+        if (position >= 0) { pending[position] = change; return; }
+      }
+      pending.push(change);
+    }
+
+    function requeue() {
+      const changes = flight.changes.concat(pending);
+      flight = null;
+      pending = [];
+      changes.forEach(queue);
+    }
+
+    function receive(message) {
+      if (!flight || flight.id !== message.id) return;
+      if (message.type === 'board-saved') {
+        saved = { revision: message.revision, pages: flight.pages };
+        flight = null;
+        flush();
+      } else if (message.conflict) {
+        load();
+      } else {
+        requeue();
+        writeError = pending.length ? message.error : null;
+        if (board.hidden && writeError) notify(writeError);
+        update();
+      }
+    }
+
+    async function load(discard = false) {
+      const request = new AbortController();
+      loading = request;
+      finish();
+      readError = null;
+      update();
+      try {
+        const response = await fetch(`/api/sessions/${sessionId}/board?role=teacher`, { cache: 'no-store', signal: request.signal });
+        const snapshot = await response.json();
+        if (request !== loading) return;
+        if (!response.ok) throw new Error(snapshot.error);
+        // An ACK can be lost after COMMIT. Accept it only if the entire sent snapshot matches.
+        if (discard || !dirty()) {
+          pending = [];
+          flight = null;
+        } else if (snapshot.revision === saved.revision) {
+          if (flight) requeue();
+        } else if (flight && snapshot.revision === saved.revision + 1 &&
+                   JSON.stringify(snapshot.pages) === JSON.stringify(flight.pages)) {
+          flight = null;
+        } else {
+          conflict = true;
+          if (board.hidden) notify('Доска изменилась. Откройте её для проверки.');
+          return;
+        }
+        saved = snapshot;
+        conflict = false;
+        writeError = null;
+        index = Math.min(index, pages().length - 1);
+        render();
+      } catch (error) {
+        if (request !== loading) return;
+        readError = error.message || 'Не удалось загрузить доску.';
+        if (board.hidden && dirty()) notify(readError);
+      } finally {
+        if (request === loading) {
+          loading = null;
+          flush();
+        }
+      }
+    }
+
+    // Leave room for the label and editor even at the bottom right corner of the sheet.
+    function position({ x, y }) {
+      return { x: Math.min(x, 1280), y: Math.min(y, 800) };
+    }
+
+    // Scale the anchor with the sheet, keeping the text itself undistorted.
+    function place(node, object) {
+      const { x, y } = position(object);
+      node.style.left = x / WIDTH * 100 + '%';
+      node.style.top = y / HEIGHT * 100 + '%';
+      node.style.maxWidth = `calc(100% - ${node.style.left})`;
+      node.style.maxHeight = `calc(100% - ${node.style.top})`;
+    }
+
+    function label(object) {
+      const body = document.createElement('div');
+      body.className = 'board-label';
+      place(body, object);
+      window.CallChatLinks.appendLinkedText(body, object.text);
+      if (body.querySelector('a')) {
+        // A label can consist entirely of a link. Leave a separate way to edit it.
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-label', 'Изменить надпись');
+        button.textContent = '✎';
+        body.append(button);
+      }
+      body.addEventListener('click', event => {
+        if (!event.target.closest('a')) edit(object, body);
+      });
+      return body;
+    }
+
+    function render() {
+      sheet.replaceChildren(...pages()[index].objects.map(label));
+      update();
+    }
+
+    function edit(object, node) {
+      if (!editable()) return;
+      finish();
+      const page = pages()[index];
+      if (!node && page.objects.length >= 500) { notify('На листе слишком много объектов.'); return; }
+      editing = { object, node, pageId: page.id };
+      if (node) node.style.visibility = 'hidden';
+      editor.value = object.text;
+      place(editor, object);
+      editor.hidden = false;
+      editor.focus();
+    }
+
+    function commit() {
+      window.clearTimeout(timer);
+      editing.changed = false;
+      const { object, pageId } = editing;
+      const value = editor.value;
+      queue(value.trim() ? { kind: 'put', pageId, object: { ...object, text: value } }
+        : { kind: 'remove', pageId, objectId: object.id });
+      writeError = null;
+      flush();
+    }
+
+    function finish() {
+      if (!editing) return;
+      const { object, node } = editing;
+      if (editing.changed) commit();
+      editing = null;
+      editor.hidden = true;
+      const value = editor.value;
+      if (!value.trim()) node?.remove();
+      else {
+        const replacement = label({ ...object, text: value });
+        if (node) node.replaceWith(replacement);
+        else sheet.append(replacement);
+      }
+    }
+
+    function addText(x, y) {
+      edit({ id: crypto.randomUUID(), kind: 'text', ...position({ x, y }), text: '' });
+    }
+    // A click outside the editor ends the current label before the browser dispatches click.
+    let finishing;
+    sheet.addEventListener('pointerdown', () => { finishing = Boolean(editing); });
+    sheet.addEventListener('click', event => {
+      if (finishing || event.target !== sheet) return;
+      const rect = sheet.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width * WIDTH;
+      const y = (event.clientY - rect.top) / rect.height * HEIGHT;
+      if (x >= 0 && x <= WIDTH && y >= 0 && y <= HEIGHT) addText(Math.round(x), Math.round(y));
+    });
+    text.addEventListener('click', () => {
+      // Keyboard insertion should not cover a label previously added with the same button.
+      const rect = sheet.getBoundingClientRect();
+      const labels = [...sheet.children].map(node => {
+        const bounds = node.getBoundingClientRect();
+        return {
+          left: (bounds.left - rect.left) / rect.width * WIDTH,
+          right: (bounds.right - rect.left) / rect.width * WIDTH,
+          top: (bounds.top - rect.top) / rect.height * HEIGHT,
+          bottom: (bounds.bottom - rect.top) / rect.height * HEIGHT,
+        };
+      });
+      for (let x = 80; x <= 1280; x += 400) {
+        for (let y = 80; y <= 800; y += 80) {
+          if (!labels.some(r => r.left < x + 320 && r.right >= x && r.top < y + 64 && r.bottom >= y)) return addText(x, y);
+        }
+      }
+      notify('Нажмите на свободное место на листе.');
+    });
+    function input(event) {
+      const firstInput = !editing.changed;
+      editing.changed = true;
+      window.clearTimeout(timer);
+      const chars = [...editor.value];
+      if (chars.length > 1000) {
+        editor.value = chars.slice(0, 1000).join('');
+        notify('В одной надписи помещается до 1000 символов.');
+      }
+      timer = event.isComposing ? null : window.setTimeout(commit, 500);
+      if (firstInput) update();
+    }
+    editor.addEventListener('input', input);
+    editor.addEventListener('compositionend', input);
+    editor.addEventListener('blur', finish);
+    editor.addEventListener('keydown', event => {
+      event.stopPropagation();
+      if (event.key === 'Escape' && !event.isComposing) editor.blur();
+    });
+
+    function select(pageIndex) {
+      finish();
+      index = pageIndex;
+      render();
+    }
+    prev.addEventListener('click', () => select(index - 1));
+    next.addEventListener('click', () => select(index + 1));
+    add.addEventListener('click', () => {
+      finish();
+      queue({ kind: 'add-page', pageId: crypto.randomUUID() });
+      index = pages().length - 1;
+      render();
+      flush();
+    });
+    retry.addEventListener('click', () => {
+      if (readError) load();
+      else { writeError = null; flush(); }
+    });
+    reload.addEventListener('click', () => {
+      if (window.confirm('Загрузить сохранённую доску? Несохранённые изменения пропадут.')) load(true);
+    });
+
+    lesson.addEventListener('focusin', event => { focus = event.target; });
+    function close() {
+      if (board.hidden) return;
+      finish();
+      board.hidden = true;
+      lesson.hidden = false;
+      toggle.setAttribute('aria-expanded', 'false');
+      onVisibilityChange(false);
+      (focus?.isConnected ? focus : toggle).focus({ preventScroll: true });
+      window.scrollTo(0, scroll);
+    }
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      if (!board.hidden) return close();
+      scroll = window.scrollY;
+      lesson.hidden = true;
+      board.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      onVisibilityChange(true);
+      window.scrollTo(0, 0);
+      if (connected && !saved && !loading) load();
+      else update();
+    });
+    byId('back').addEventListener('click', close);
+    window.addEventListener('beforeunload', event => {
+      if (!dirty()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+    return {
+      close, receive,
+      connect() {
+        connected = true;
+        if (saved || !board.hidden) load();
+      },
+      disconnect() {
+        connected = false;
+        loading?.abort();
+        loading = null;
+        finish();
+        update();
+      },
+    };
+  }
+  window.SessionBoard = { create };
+})();

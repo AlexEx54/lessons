@@ -108,6 +108,26 @@ test('one committed revision per batch, scoped to the scheduled session and reta
   assert.equal(db.prepare('SELECT 1 FROM session_boards').get(), undefined);
 });
 
+test('remove targets one object on one page and rolls back an invalid batch', async t => {
+  const { connect, board } = await fixture(t);
+  const owner = await connect();
+  const remove = { kind: 'remove', pageId: 'first', objectId: 'word' };
+  owner.send(edit(0, add('other'), put('erase'), put('keep', 'other'), put('also keep', 'first', 'second')));
+  assert.equal((await owner.next()).type, 'board-saved');
+  const before = await board();
+  for (const invalid of [{ ...remove, objectId: 'missing' }, { ...remove, extra: true }, { ...remove, objectId: null }, { ...remove, pageId: 'unknown' }]) {
+    owner.send(edit(1, { ...remove, pageId: 'other' }, invalid));
+    assert.equal((await owner.next()).type, 'board-error');
+  }
+  assert.deepEqual(await board(), before);
+  owner.send(edit(1, remove));
+  assert.equal((await owner.next()).type, 'board-saved');
+  assert.deepEqual(await board(), { revision: 2, pages: [
+    { id: 'first', objects: [put('also keep', 'first', 'second').object] },
+    { id: 'other', objects: [put('keep', 'other').object] },
+  ] });
+});
+
 test('only the owner can read or edit, and private changes never reach the lesson stream', async t => {
   const { db, teacher, lesson, account, base, api, board, connect } = await fixture(t);
   const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
@@ -143,7 +163,7 @@ test('only the owner can read or edit, and private changes never reach the lesso
   for (const cookie of ['', guest, account('other@test.local').cookie]) {
     assert.equal((await api('board?role=teacher', cookie)).status, 403);
   }
-  for (const action of [edit(0, null), edit(1, put('overwrite'))]) {
+  for (const action of [edit(0, null), edit(1, put('overwrite')), edit(1, { kind: 'remove', pageId: 'first', objectId: 'word' })]) {
     late.send(action);
     assert.deepEqual(await late.next(), { type: 'board-error', id: action.id, error: 'Доску редактирует преподаватель.' });
   }

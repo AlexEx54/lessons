@@ -1,0 +1,287 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const test = require('node:test');
+const { JSDOM } = require('jsdom');
+const html = fs.readFileSync('lesson-editor.html', 'utf8');
+const source = fs.readFileSync('assets/session-board.js', 'utf8');
+const blank = { revision: 0, pages: [{ id: 'first', objects: [] }] };
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const snapshot = object => ({ revision: 1, pages: [{ id: 'first', objects: [object] }] });
+
+function fixture(t) {
+  const { window } = new JSDOM(html, { runScripts: 'outside-only' });
+  t.after(() => window.close());
+  const { document } = window;
+  const el = id => document.getElementById('board-' + id);
+  const sent = [], requests = [], notices = [];
+  let server = blank;
+  Object.assign(window, {
+    TextEncoder, setTimeout, clearTimeout,
+    scrollTo(_x, y) { window.scrollY = y; },
+    fetch: async url => {
+      requests.push(url);
+      const data = await server;
+      return { ok: !data.error, json: async () => data };
+    },
+  });
+  window.eval(fs.readFileSync('assets/call-chat-links.js', 'utf8'));
+  window.eval(source);
+  const board = window.SessionBoard.create({ sessionId: 'session', notify: msg => notices.push(msg),
+    send(batch) { sent.push(structuredClone(batch)); return true; }, onVisibilityChange() {} });
+  board.connect();
+  const click = id => el(id).click();
+  function type(value, isComposing = false) {
+    el('editor').value = value;
+    el('editor').dispatchEvent(new window.InputEvent('input', { isComposing }));
+  }
+  function write(value) {
+    click('text');
+    type(value);
+    el('editor').blur();
+  }
+  function ack(batch = sent.at(-1)) {
+    board.receive({ type: 'board-saved', id: batch.id, revision: batch.expectedRevision + 1 });
+  }
+  return { window, document, el, board, requests, sent, notices, click, type, write, ack,
+    open() { click('toggle'); return tick(); },
+    reply(data) { server = data; },
+    label() { return el('sheet').querySelector('.board-label'); },
+    mayLeave() { return window.dispatchEvent(new window.Event('beforeunload', { cancelable: true })); },
+  };
+}
+
+test('loads on first open, restores the task, keeps the selected sheet only within the tab', async t => {
+  const f = fixture(t);
+  const lesson = f.document.getElementById('lesson-content');
+  lesson.hidden = false;
+  const answer = f.document.createElement('input');
+  lesson.append(answer);
+  answer.value = 'went';
+  answer.focus();
+  answer.setSelectionRange(1, 3);
+  f.window.scrollY = 350;
+  assert.equal(f.requests.length, 0);
+  await f.open();
+  assert.deepEqual(f.requests, ['/api/sessions/session/board?role=teacher']);
+  assert.ok(lesson.hidden && f.el('prev').disabled && f.el('next').disabled);
+  f.click('add');
+  const pageId = f.sent[0].changes[0].pageId;
+  f.click('text');
+  f.type('second');
+  f.board.close();
+  assert.equal(lesson.hidden, false);
+  assert.equal(f.document.activeElement, answer);
+  assert.deepEqual([answer.value, answer.selectionStart, answer.selectionEnd, f.window.scrollY], ['went', 1, 3, 350]);
+  assert.equal(f.mayLeave(), false);
+  f.ack();
+  assert.equal(f.sent[1].changes[0].pageId, pageId);
+  f.ack();
+  assert.equal(f.mayLeave(), true);
+  await f.open();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.label().textContent, 'second');
+  f.click('prev');
+  assert.equal(f.label(), null);
+  f.click('next');
+  assert.equal(f.label().textContent, 'second');
+  const fresh = fixture(t);
+  fresh.reply({ revision: 2, pages: [...blank.pages, { id: pageId, objects: [f.sent[1].changes[0].object] }] });
+  await fresh.open();
+  assert.equal(fresh.label(), null);
+  assert.equal(fresh.el('next').disabled, false);
+});
+
+test('the same relative click on a wide and a narrow sheet saves the same board coordinates', async t => {
+  const f = fixture(t);
+  await f.open();
+  const sheet = f.el('sheet');
+  for (const [width, height] of [[1500, 600], [400, 240]]) {
+    sheet.getBoundingClientRect = () => ({ left: 30, top: 100, width, height });
+    sheet.dispatchEvent(new f.window.MouseEvent('click', {
+      clientX: 30 + width * 0.75, clientY: 100 + height * 0.25,
+    }));
+    f.type('hello');
+    f.el('editor').blur();
+    f.ack();
+  }
+  const [wide, narrow] = f.sent.map(batch => batch.changes[0].object);
+  assert.deepEqual([wide.x, wide.y], [narrow.x, narrow.y]);
+});
+
+test('one outstanding edit, latest text after a pause, no partial IME input, remove only saved content', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture(t);
+  await f.open();
+  f.write('   ');
+  f.click('text');
+  f.type('g', true);
+  t.mock.timers.runAll();
+  assert.equal(f.sent.length, 0);
+  f.type('go');
+  assert.equal(f.sent.length, 0);
+  t.mock.timers.runAll();
+  const original = f.sent[0];
+  assert.equal(original.changes[0].object.text, 'go');
+  f.type('went');
+  t.mock.timers.runAll();
+  f.type('went\n去', true);
+  t.mock.timers.runAll();
+  f.type('went\n去了');
+  f.el('editor').blur();
+  f.board.receive({ type: 'board-saved', id: 'unrelated', revision: 14 });
+  assert.equal(f.sent.length, 1);
+  f.ack();
+  assert.equal(f.sent[1].expectedRevision, 1);
+  assert.equal(f.sent[1].changes.length, 1);
+  assert.equal(f.sent[1].changes[0].object.text, 'went\n去了');
+  assert.equal(f.sent[1].changes[0].object.id, original.changes[0].object.id);
+  f.ack();
+  f.label().click();
+  f.type('');
+  f.el('editor').blur();
+  assert.equal(f.label(), null);
+  assert.deepEqual(f.sent[2].changes, [{ kind: 'remove', pageId: 'first', objectId: original.changes[0].object.id }]);
+  f.write('temporary');
+  f.label().click();
+  f.type(' ');
+  f.el('editor').blur();
+  f.ack();
+  assert.equal(f.sent.length, 3);
+  assert.equal(f.mayLeave(), true);
+});
+
+test('plain text stays inert, web links open separately, even a link-only label can be edited', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.write('<img src=x> javascript:alert(1)\nhttps://example.org/a?b=1, www.example.org.');
+  const label = f.label();
+  assert.equal(label.querySelector('img'), null);
+  assert.deepEqual([...label.querySelectorAll('a')].map(a => a.href), ['https://example.org/a?b=1', 'https://www.example.org/']);
+  const a = label.querySelector('a');
+  assert.equal(a.target, '_blank');
+  assert.match(a.rel, /noopener/);
+  a.addEventListener('click', event => event.preventDefault());
+  a.click();
+  assert.ok(f.el('editor').hidden);
+  label.querySelector('button').click();
+  f.type('https://example.org');
+  f.el('editor').blur();
+  f.label().querySelector('button').click();
+  assert.equal(f.el('editor').value, 'https://example.org');
+});
+
+test('queued edits split at the socket byte budget without splitting Unicode or reordering sheets', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.write('first');
+  f.click('add');
+  const texts = ['🟢'.repeat(1000), '🔵'.repeat(1000), 'слово'.repeat(200)];
+  for (const value of texts) f.write(value);
+  for (let i = 0; i < f.sent.length; i++) {
+    const message = f.sent[i];
+    assert.equal(message.expectedRevision, i);
+    assert.ok(Buffer.byteLength(JSON.stringify(message)) <= 8192);
+    f.ack(message);
+  }
+  const [add, ...changes] = f.sent.slice(1).flatMap(message => message.changes);
+  assert.equal(add.kind, 'add-page');
+  assert.ok(changes.every(change => change.pageId === add.pageId));
+  assert.deepEqual(changes.map(change => change.object.text), texts);
+  assert.equal(f.mayLeave(), true);
+});
+
+for (const committed of [false, true]) test('disconnect ' + (committed ? 'after commit, before ACK' : 'before commit') + ' retains subsequent typing', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.write('one');
+  const first = f.sent[0].changes[0].object;
+  f.label().click();
+  f.type('two');
+  f.board.disconnect();
+  assert.equal(f.el('text').disabled, true);
+  assert.equal(f.mayLeave(), false);
+  f.click('back');
+  if (committed) f.reply(snapshot(first));
+  f.board.connect();
+  await tick();
+  assert.equal(f.sent.length, 2);
+  assert.equal(f.sent[1].expectedRevision, committed ? 1 : 0);
+  assert.deepEqual(f.sent[1].changes.map(change => change.object.text), ['two']);
+  f.ack();
+  await f.open();
+  assert.equal(f.label().textContent, 'two');
+  assert.equal(f.mayLeave(), true);
+});
+
+test('a different server edit freezes local work until explicit reload, including after a failed read', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.write('local');
+  const batch = f.sent[0];
+  f.reply(snapshot({ ...batch.changes[0].object, text: 'remote' }));
+  f.board.receive({ type: 'board-error', id: batch.id, conflict: true });
+  await tick();
+  assert.equal(f.label().textContent, 'local');
+  assert.ok(f.el('add').disabled && f.el('text').disabled);
+  assert.equal(f.mayLeave(), false);
+  f.window.confirm = () => true;
+  f.reply({ error: 'Ошибка чтения' });
+  f.click('reload');
+  await tick();
+  assert.equal(f.label().textContent, 'local');
+  f.reply(snapshot({ ...batch.changes[0].object, text: 'remote' }));
+  f.click('reload');
+  await tick();
+  assert.equal(f.label().textContent, 'remote');
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.mayLeave(), true);
+});
+
+test('read retry, stale responses, write retry and correction preserve unsaved changes', async t => {
+  const f = fixture(t);
+  const delayed = Promise.withResolvers();
+  f.reply(delayed.promise);
+  await f.open();
+  f.board.disconnect();
+  f.reply({ error: 'Ошибка чтения' });
+  f.board.connect();
+  await tick();
+  assert.equal(f.el('status').textContent, 'Ошибка чтения');
+  f.reply(blank);
+  f.click('retry');
+  await tick();
+  f.write('draft');
+  f.click('back');
+  const reject = () => f.board.receive({ type: 'board-error', id: f.sent.at(-1).id, error: 'Ошибка записи' });
+  reject();
+  assert.deepEqual(f.notices, ['Ошибка записи']);
+  delayed.resolve(blank);
+  await f.open();
+  assert.equal(f.label().textContent, 'draft');
+  f.click('retry');
+  assert.deepEqual(f.sent[1].changes, f.sent[0].changes);
+  reject();
+  f.label().click();
+  f.type('shorter');
+  f.el('editor').blur();
+  assert.equal(f.sent[2].changes[0].object.text, 'shorter');
+  f.ack();
+  assert.equal(f.mayLeave(), true);
+});
+
+test('after reaching the sheet limit the teacher can navigate and edit existing sheets', async t => {
+  const f = fixture(t);
+  await f.open();
+  for (let i = 0; i < 100 && !f.el('add').disabled; i++) {
+    f.click('add');
+    f.ack();
+  }
+  assert.ok(f.el('add').disabled);
+  f.click('prev');
+  assert.ok(!f.el('next').disabled);
+  f.write('still editable');
+  f.ack();
+  assert.equal(f.label().textContent, 'still editable');
+  assert.equal(f.mayLeave(), true);
+});

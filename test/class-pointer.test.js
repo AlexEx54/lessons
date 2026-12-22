@@ -119,3 +119,15 @@ test('student uses the visible viewport when zoomed', () => {
   f.pointer.receive({ stageId: 'reading', target: { componentId: 'card', part: 'paragraph:0' }, revision: 1 });
   assert.equal(f.scrolls.length, 1);
 });
+test('disabling the teacher pointer clears only an active shared highlight', () => {
+  const f = fixture('teacher');
+  const disabled = { ...f.state, connected: false };
+  f.pointer.update(disabled);
+  assert.equal(f.sent.length, 0);
+  f.pointer.update(f.state);
+  f.pointer.receive({ stageId: 'reading', target: { componentId: 'card', part: null }, revision: 1 });
+  f.pointer.update(disabled);
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.sent[0].type, 'pointer-clear');
+  assert.equal(f.document.getElementById('lesson-pointer').disabled, true);
+});
