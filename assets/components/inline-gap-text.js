@@ -54,14 +54,14 @@
     return compacted;
   }
 
-  function splitParagraphs(parts) {
+  function splitParagraphs(parts, separator = '\n\n') {
     const paragraphs = [[]];
     parts.forEach((part) => {
       if (part.type === 'gap') {
         paragraphs[paragraphs.length - 1].push(part);
         return;
       }
-      part.text.split('\n\n').forEach((chunk, index) => {
+      part.text.split(separator).forEach((chunk, index) => {
         if (index > 0) paragraphs.push([]);
         if (chunk) paragraphs[paragraphs.length - 1].push({ type: 'text', text: chunk });
       });

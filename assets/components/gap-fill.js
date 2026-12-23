@@ -13,7 +13,7 @@
   const MARKUP = /<[^>]*>|\*\*|__|`|!\[|\[[^\]]+\]\(|^\s{0,3}#{1,6}\s/m;
   const UNSUPPORTED_ACCENT_MARKUP = /<[^>]*>|__|`|!\[|\[[^\]]+\]\(|^\s{0,3}#{1,6}\s/m;
   const COMPONENT_KEYS = ['type', 'id', 'title', 'instruction', 'text', 'gaps', 'accentColor', 'studentVisibility', 'fieldSize'];
-  const GAP_KEYS = ['id', 'answer', 'example'];
+  const GAP_KEYS = ['id', 'answer', 'example', 'hint'];
 
   function normalizeSpace(value) {
     return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
@@ -24,6 +24,10 @@
     if (!normalized) throw new Error(`GapFill requires ${field}.`);
     if (MARKUP.test(normalized)) throw new Error(`GapFill does not allow HTML or Markdown in ${field}.`);
     return normalized;
+  }
+
+  function optionalPlainText(value, field) {
+    return normalizeSpace(value) ? plainText(value, field) : '';
   }
 
   function parseAccentMarkdown(value, field = 'text') {
@@ -102,11 +106,9 @@
       }
       ids.add(id);
       const answer = plainText(gap.answer, 'an answer');
-      const example = normalizeSpace(gap.example);
-      if (example && MARKUP.test(example)) {
-        throw new Error('GapFill does not allow HTML or Markdown in an example.');
-      }
-      return example ? { id, answer, example } : { id, answer };
+      const example = optionalPlainText(gap.example, 'an example');
+      const hint = optionalPlainText(gap.hint, 'a hint');
+      return { id, answer, ...(example && { example }), ...(hint && { hint }) };
     });
   }
 
@@ -156,12 +158,11 @@
     return base || 'gap';
   }
 
-  function appendAccentMarkdown(parent, value, documentRef, preserveBreaks = false) {
+  function appendAccentMarkdown(parent, value, documentRef) {
     parseAccentMarkdown(value).forEach((token) => {
       const target = token.type === 'strong' ? documentRef.createElement('strong') : parent;
       if (token.type === 'strong') target.className = 'gap-fill__accent';
-      if (preserveBreaks) inlineGapText.appendTextWithBreaks(target, token.value, documentRef);
-      else target.append(documentRef.createTextNode(token.value));
+      target.append(documentRef.createTextNode(token.value));
       if (target !== parent) parent.append(target);
     });
   }
@@ -262,7 +263,9 @@
       if (typeof settings.onDirtyChange === 'function') settings.onDirtyChange(dirty, current.id);
     }
 
-    function makePlayInput(gap, index) {
+    function makePlayGap(gap, index) {
+      const wrapper = doc.createElement('span');
+      wrapper.className = 'gap-fill__gap';
       const field = doc.createElement('span');
       field.className = 'gap-fill__field';
       const input = doc.createElement('input');
@@ -272,9 +275,11 @@
       input.spellcheck = false;
       input.dataset.gapId = gap.id;
       if (gap.example) input.placeholder = gap.example;
-      input.setAttribute('aria-label', gap.example
-        ? `Пропуск ${index + 1}, пример: ${gap.example}`
-        : `Пропуск ${index + 1}`);
+      input.setAttribute('aria-label', [
+        `Пропуск ${index + 1}`,
+        gap.example && `пример: ${gap.example}`,
+        gap.hint && `подсказка: ${gap.hint}`,
+      ].filter(Boolean).join(', '));
       const check = doc.createElement('span');
       check.className = 'gap-fill__check';
       check.hidden = true;
@@ -294,7 +299,15 @@
         }
       });
       field.append(input, check, status);
-      return field;
+      wrapper.append(field);
+      if (gap.hint) {
+        const hint = doc.createElement('span');
+        hint.className = 'gap-fill__hint';
+        hint.textContent = gap.hint;
+        hint.setAttribute('aria-hidden', 'true');
+        wrapper.append(hint);
+      }
+      return wrapper;
     }
 
     function paintState() {
@@ -323,17 +336,17 @@
       title.contentEditable = 'false';
       instruction.contentEditable = 'false';
       let gapIndex = 0;
-      passage.replaceChildren(...inlineGapText.splitParagraphs(parts()).map((paragraphParts) => {
-        const paragraph = doc.createElement('p');
-        paragraph.className = 'gap-fill__paragraph';
-        paragraphParts.forEach((part) => {
-          if (part.type === 'text') appendAccentMarkdown(paragraph, part.text, doc, true);
+      passage.replaceChildren(...inlineGapText.splitParagraphs(parts(), '\n').map((lineParts) => {
+        const line = doc.createElement('p');
+        line.className = 'gap-fill__line';
+        lineParts.forEach((part) => {
+          if (part.type === 'text') appendAccentMarkdown(line, part.text, doc);
           else {
+            line.append(makePlayGap(gapById(part.token), gapIndex));
             gapIndex += 1;
-            paragraph.append(makePlayInput(gapById(part.token), gapIndex));
           }
         });
-        return paragraph;
+        return line;
       }));
       paintState();
     }
@@ -403,6 +416,24 @@
       if (label) label.textContent = gapLabel(editorGapById(id)) || id;
     }
 
+    function makeGapField(gap, key, label, placeholder) {
+      const field = doc.createElement('label');
+      field.className = 'gap-fill__editor-field';
+      const caption = doc.createElement('span');
+      caption.textContent = label;
+      const input = doc.createElement('input');
+      input.type = 'text';
+      input.value = gap[key] || '';
+      input.placeholder = placeholder;
+      input.addEventListener('input', () => {
+        gap[key] = input.value;
+        refreshGapLabel(gap.id);
+        updateDirty();
+      });
+      field.append(caption, input);
+      return field;
+    }
+
     function paintGapEditors() {
       const ordered = editorParts()
         .filter(part => part.type === 'gap')
@@ -413,35 +444,12 @@
         card.className = 'gap-fill__gap-fields';
         const legend = doc.createElement('legend');
         legend.textContent = gap.id;
-        const answerField = doc.createElement('label');
-        answerField.className = 'gap-fill__editor-field';
-        const answerCaption = doc.createElement('span');
-        answerCaption.textContent = 'Answer Key';
-        const answerInput = doc.createElement('input');
-        answerInput.type = 'text';
-        answerInput.value = gap.answer || '';
-        answerInput.placeholder = 'Правильный ответ';
-        answerInput.addEventListener('input', () => {
-          gap.answer = answerInput.value;
-          refreshGapLabel(gap.id);
-          updateDirty();
-        });
-        answerField.append(answerCaption, answerInput);
-        const exampleField = doc.createElement('label');
-        exampleField.className = 'gap-fill__editor-field';
-        const exampleCaption = doc.createElement('span');
-        exampleCaption.textContent = 'Example';
-        const exampleInput = doc.createElement('input');
-        exampleInput.type = 'text';
-        exampleInput.value = gap.example || '';
-        exampleInput.placeholder = 'Необязательно';
-        exampleInput.addEventListener('input', () => {
-          gap.example = exampleInput.value;
-          refreshGapLabel(gap.id);
-          updateDirty();
-        });
-        exampleField.append(exampleCaption, exampleInput);
-        card.append(legend, answerField, exampleField);
+        card.append(
+          legend,
+          makeGapField(gap, 'answer', 'Answer Key', 'Правильный ответ'),
+          makeGapField(gap, 'example', 'Example — внутри поля', 'Необязательно'),
+          makeGapField(gap, 'hint', 'Hint — под полем', 'Необязательно'),
+        );
         return card;
       }));
     }

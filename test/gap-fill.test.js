@@ -158,7 +158,7 @@ test('gap fill rejects malformed counts, ids, markup, and marker mismatches', ()
   assert.throws(() => normalizeGapFill(component({ text: '[[mia-do]] only' })), /must match exactly/);
   assert.throws(() => normalizeGapFill(component({ text: '[[mia-do]] and [[mia-do]]' })), /markers must be unique/);
   assert.throws(() => normalizeGapFill(component({
-    gaps: [{ id: 'mia-do', answer: 'one', hint: 'do' }, component().gaps[1]],
+    gaps: [{ id: 'mia-do', answer: 'one', cue: 'do' }, component().gaps[1]],
   })), /unsupported fields/);
   assert.throws(() => normalizeGapFill(component({
     gaps: [{ id: 'mia-do', answer: '**Did**' }, component().gaps[1]],
@@ -166,6 +166,9 @@ test('gap fill rejects malformed counts, ids, markup, and marker mismatches', ()
   assert.throws(() => normalizeGapFill(component({
     gaps: [{ id: 'mia-do', answer: 'Did', example: '**do**' }, component().gaps[1]],
   })), /HTML or Markdown/);
+  assert.throws(() => normalizeGapFill(component({
+    gaps: [{ id: 'mia-do', answer: 'Did', hint: '**делать**' }, component().gaps[1]],
+  })), /HTML or Markdown in a hint/);
   assert.throws(() => normalizeGapFill(component({ accentColor: '#6545' })), /#RRGGBB/);
   assert.throws(() => normalizeGapFill(component({ instruction: '**Type.**' })), /HTML or Markdown/);
   assert.throws(() => normalizeGapFill(component({
@@ -219,6 +222,35 @@ test('gap fill renders example placeholders and keeps a correct field editable',
   assert.equal(fields[0].classList.contains('gap-fill__field--wrong'), false);
 });
 
+test('gap fill shows a hint under the field and keeps it apart from the example', () => {
+  const data = normalizeGapFill(component({
+    gaps: [
+      { id: 'mia-do', answer: 'paper map', hint: ' бумажная  карта ' },
+      { id: 'leo-play', answer: 'used to play', example: 'play', hint: ' ' },
+    ],
+  }));
+  assert.deepEqual(data.gaps, [
+    { id: 'mia-do', answer: 'paper map', hint: 'бумажная карта' },
+    { id: 'leo-play', answer: 'used to play', example: 'play' },
+  ]);
+  const section = renderGapFill(data, createFakeDocument());
+  const gaps = byClass(section, 'gap-fill__gap');
+  assert.equal(gaps.length, 2);
+  assert.equal(byClass(gaps[0], 'gap-fill__hint')[0].textContent, 'бумажная карта');
+  assert.equal(byClass(gaps[1], 'gap-fill__hint').length, 0);
+  const [first, second] = byClass(section, 'gap-fill__input');
+  assert.equal(first.placeholder, '');
+  assert.equal(first.getAttribute('aria-label'), 'Пропуск 1, подсказка: бумажная карта');
+  assert.equal(second.getAttribute('aria-label'), 'Пропуск 2, пример: play');
+});
+
+test('gap fill renders every line of the text as its own row', () => {
+  const section = renderGapFill(component({
+    text: '**Mia:** What [[mia-do]] after school?\n\n**Leo:** I [[leo-play]] co-op games.\n**Mia:** Cool!',
+  }), createFakeDocument());
+  assert.equal(byClass(section, 'gap-fill__line').length, 3);
+});
+
 test('gap fill is registered with editing, example placeholders, and responsive styles', () => {
   const root = path.join(__dirname, '..');
   const source = fs.readFileSync(path.join(root, 'assets', 'components', 'gap-fill.js'), 'utf8');
@@ -234,8 +266,6 @@ test('gap fill is registered with editing, example placeholders, and responsive 
   assert.match(css, /gap-fill__field--correct/);
   assert.match(css, /--gap-fill-accent/);
   assert.match(css, /gap-fill__input::placeholder/);
-  assert.match(css, /text-align:\s*center/);
-  assert.match(css, /color-mix\(in srgb, var\(--gap-fill-accent\) 32%, #c5c2d0\)/);
   assert.match(css, /gap-fill--editing/);
   assert.match(css, /@media \(max-width: 560px\)/);
   assert.match(editor, /saveGapFill/);
@@ -273,5 +303,5 @@ test('wide gap fill keeps its field size and ordinary exercises stay compact', (
   assert.equal(renderGapFill(wide, createFakeDocument()).className, 'gap-fill gap-fill--wide');
   assert.equal(renderGapFill(component(), createFakeDocument()).className, 'gap-fill');
   const css = fs.readFileSync(path.join(__dirname, '../assets/components/gap-fill.css'), 'utf8');
-  assert.match(css, /\.gap-fill--wide \.gap-fill__field \{ width: min\(315px, 100%\); \}/);
+  assert.match(css, /\.gap-fill--wide \.gap-fill__gap \{ display: flex;/);
 });
