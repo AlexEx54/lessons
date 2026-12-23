@@ -67,6 +67,7 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
+  text-align: center;
 }
 
 /* Whole-sentence answers: the field takes its own line under the sentence. */
