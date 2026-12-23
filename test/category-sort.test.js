@@ -207,6 +207,24 @@ test('in a class both participants see each attempt once and the same basket con
   for (const node of [student, teacher, restored]) node.dispose();
 });
 
+test('only the teacher sees which basket the selected card belongs to', () => {
+  const render = viewerRole => renderCategorySort(source, { presentation: projected, viewerRole }, createDocument());
+  const hinted = node => node.querySelectorAll('.category-sort__group--hint').map(group => group.dataset.categoryId);
+  const teacher = render('teacher'), student = render('student');
+  assert.deepEqual(hinted(teacher), []);
+  // The card may be selected by either participant.
+  for (const node of [teacher, student]) node.updateState({ selectedId: 'menu' });
+  assert.deepEqual(hinted(teacher), ['customer']);
+  assert.deepEqual(hinted(student), []);
+  find(teacher, 'chip', 'ready').click();
+  assert.deepEqual(hinted(teacher), ['waiter']);
+  basket(teacher, 'waiter').click();
+  assert.deepEqual(hinted(teacher), []);
+  for (const node of [teacher, student]) node.dispose();
+  const editor = fs.readFileSync(path.join(__dirname, '../assets/lesson-editor.js'), 'utf8');
+  assert.match(editor, /categorySort: \(\) => \(\{\s+viewerRole: 'teacher'/);
+});
+
 test('the lesson view renders the exercise and both lesson pages load it after the shared reducer', () => {
   const document = createDocument(), calls = [];
   const window = { scrollTo() {}, matchMedia: () => ({ matches: false }), CategorySortComponent: {

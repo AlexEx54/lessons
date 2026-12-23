@@ -169,6 +169,7 @@
       onError: showToast,
     }),
     categorySort: () => ({
+      viewerRole: 'teacher',
       onSave: state.draftStatus === 'review' ? saveCategorySort : undefined,
       onDirtyChange: (dirty, componentId) => {
         if (dirty) state.dirtyComponents.add(componentId);

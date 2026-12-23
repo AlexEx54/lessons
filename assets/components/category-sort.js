@@ -123,6 +123,8 @@
     function paint() {
       const placed = settled(), done = placed.length === total;
       const inside = categoryId => placed.filter(id => current.answerKey[id] === categoryId);
+      // Only the teacher sees which basket the selected or dragged card belongs to.
+      const hint = settings.viewerRole === 'teacher' ? current.answerKey[state.selectedId] : null;
       section.classList.toggle('category-sort--done', done);
       progress.textContent = `${placed.length} / ${total}`;
       banner.hidden = !done; pool.hidden = done;
@@ -137,6 +139,7 @@
         const group = groups.get(category.id), basket = group.querySelector('.category-sort__basket');
         const ids = inside(category.id);
         group.classList.toggle('category-sort__group--ready', Boolean(interactive && state.selectedId && !done));
+        group.classList.toggle('category-sort__group--hint', hint === category.id);
         group.classList.toggle('category-sort__group--over', drag?.overId === category.id);
         group.querySelectorAll('.category-sort__leaf').forEach(sheet => {
           sheet.classList.toggle('category-sort__leaf--shown', ids.length >= Number(sheet.getAttribute('data-min')));

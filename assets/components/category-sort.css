@@ -54,7 +54,10 @@
 
 .category-sort__group--ready { --basket-rim: var(--purple); --basket-body: #e6deff; }
 .category-sort__group--ready svg { filter: drop-shadow(0 3px 10px rgba(101, 69, 245, .3)); }
+.category-sort__group--hint svg { filter: drop-shadow(0 10px 12px rgba(39, 32, 76, .3)); }
 .category-sort__group--over .category-sort__basket { transform: translateY(-3px) scale(1.06); }
+/* The teacher's hint stays raised while a card is held over it. */
+.category-sort__group--hint .category-sort__basket { transform: translateY(-7px) scale(1.08); }
 .category-sort__group--over svg { filter: drop-shadow(0 4px 14px rgba(101, 69, 245, .5)); }
 .category-sort__group--wrong { --basket-rim: #ec4756; --basket-handle: #ef8090; --basket-body: #fff0f1; --basket-line: #f3b3bb; --basket-weave: #f3b3bb; }
 .category-sort__group--wrong .category-sort__basket { animation: category-sort-shake 300ms ease; }
