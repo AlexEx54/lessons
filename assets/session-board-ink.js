@@ -49,7 +49,50 @@
     return { x: x - width / 2, y: y - width / 2, w: right + width, h: bottom + width };
   }
 
-  const SessionBoardInk = { toStroke, outline, bounds };
+  // The parts of a line of points outside a circle, or null when the circle does not reach it.
+  function outside(points, { x, y }, radius) {
+    const parts = [];
+    let part = [], cut = false;
+    function split() {
+      if (part.length) parts.push(part);
+      part = [];
+      cut = true;
+    }
+    if (Math.hypot(points[0].x - x, points[0].y - y) < radius) cut = true;
+    else part.push(points[0]);
+    for (let i = 1; i < points.length; i++) {
+      const from = points[i - 1], to = points[i];
+      const dx = to.x - from.x, dy = to.y - from.y, fromX = from.x - x, fromY = from.y - y;
+      const at = share => ({ x: from.x + dx * share, y: from.y + dy * share });
+      // The line enters and leaves the circle where |from + share * (to - from)| equals the radius.
+      const a = dx * dx + dy * dy, b = fromX * dx + fromY * dy;
+      const root = Math.sqrt(b * b - a * (fromX * fromX + fromY * fromY - radius * radius));
+      const enter = (-b - root) / a, leave = (-b + root) / a;
+      // Without a root there is no number to compare: the line passes the circle by.
+      if (!(leave > 0 && enter < 1)) { part.push(to); continue; }
+      if (enter > 0) part.push(at(enter));
+      split();
+      if (leave < 1) part.push(at(leave), to);
+    }
+    if (part.length) parts.push(part);
+    return cut ? parts : null;
+  }
+
+  const lengthOf = points => points.slice(1).reduce((sum, point, i) => sum + Math.hypot(point.x - points[i].x, point.y - points[i].y), 0);
+
+  // What a round eraser leaves of a stroke: the same stroke when it does not touch the ink, otherwise its pieces.
+  function erase(stroke, center, radius) {
+    const { x, y, points, width } = stroke;
+    const line = [];
+    for (let i = 0; i < points.length; i += 2) line.push({ x: x + points[i], y: y + points[i + 1] });
+    // The new ends are round as well, so the middle of the line ends half a width before the eraser.
+    const parts = outside(line, center, radius + width / 2);
+    if (!parts) return [stroke];
+    // A tiny piece would stay as a dot.
+    return parts.filter(part => lengthOf(part) >= width / 2).map(part => ({ ...stroke, ...toStroke(part) }));
+  }
+
+  const SessionBoardInk = { toStroke, outline, bounds, erase };
   if (typeof module !== 'undefined' && module.exports) module.exports = SessionBoardInk;
   else root.SessionBoardInk = SessionBoardInk;
 })(typeof window !== 'undefined' ? window : globalThis);
