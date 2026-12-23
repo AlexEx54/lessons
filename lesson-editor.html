@@ -240,7 +240,7 @@
               <button type="button" data-tool="marker" title="Маркер (H)" aria-label="Маркер" aria-pressed="false" aria-haspopup="true" aria-expanded="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12l6.5-8 5 4.2L14 16H9z"/><path d="M9 12v4l-2.5 2"/><path class="board-tint board-tint--line" d="M3 21h15"/></svg>
               </button>
-              <button type="button" data-tool="erase" title="Ластик (E)" aria-label="Ластик" aria-pressed="false">
+              <button type="button" data-tool="erase" title="Ластик (E)" aria-label="Ластик" aria-pressed="false" aria-haspopup="true" aria-expanded="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 19L3.8 14.3a1.5 1.5 0 0 1 0-2.1l8-8a1.5 1.5 0 0 1 2.1 0l5.9 5.9a1.5 1.5 0 0 1 0 2.1L13 19zM8 8l8 8M8.5 19H20"/></svg>
               </button>
             </div>
@@ -280,6 +280,17 @@
                   <button type="button" title="Тонкая линия" aria-label="Тонкая линия"></button>
                   <button type="button" title="Средняя линия" aria-label="Средняя линия"></button>
                   <button type="button" title="Толстая линия" aria-label="Толстая линия"></button>
+                </div>
+              </div>
+              <div class="board-eraser">
+                <div class="board-eraser-modes" role="group" aria-label="Что стирать">
+                  <button type="button" data-mode="part" title="Стирает ручку и маркер там, где проведёте">Часть линии</button>
+                  <button type="button" data-mode="whole" title="Убирает линии, тексты и картинки целиком">Объект целиком</button>
+                </div>
+                <div class="board-eraser-sizes" role="group" aria-label="Размер ластика">
+                  <button type="button" data-size="14" title="Маленький ластик" aria-label="Маленький ластик"></button>
+                  <button type="button" data-size="32" title="Средний ластик" aria-label="Средний ластик"></button>
+                  <button type="button" data-size="64" title="Большой ластик" aria-label="Большой ластик"></button>
                 </div>
               </div>
               <div class="board-stickers"></div>
@@ -498,6 +509,7 @@
   <script src="/assets/session-board-editor.js" defer></script>
   <script src="/assets/session-board-selection.js" defer></script>
   <script src="/assets/session-board-toolbar.js" defer></script>
+  <script src="/assets/session-board-eraser.js" defer></script>
   <script src="/assets/session-board-gestures.js" defer></script>
   <script src="/assets/session-board-images.js" defer></script>
   <script src="/assets/session-board-keyboard.js" defer></script>

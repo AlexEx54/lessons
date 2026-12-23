@@ -228,9 +228,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 /* The spot itself is the cursor, so the teacher sees what the class sees. */
 .board-teacher[data-tool="point"]:not(.board-locked) :is(.board-canvas, #board-sheet a) { cursor: none; }
 .board-teacher[data-tool="stick"] .board-canvas { cursor: var(--sticker-cursor, copy); }
-.board-teacher[data-tool="erase"] .board-canvas {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%23fff' fill-opacity='.75' stroke='%2312152f' stroke-width='1.5'/%3E%3C/svg%3E") 12 12, crosshair;
-}
+.board-teacher[data-tool="erase"] .board-canvas { cursor: var(--eraser-cursor, crosshair); }
 .board-teacher #board-sheet:empty::after {
   content: "Дважды нажмите на лист, чтобы написать, или выберите инструмент внизу";
   position: absolute;
@@ -394,8 +392,10 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   overflow: visible;
   color: inherit;
 }
-.board-ink { display: flex; align-items: center; gap: 5px; }
-.board-widths { padding-left: 5px; border-left: 1px solid var(--line); }
+.board-ink, .board-eraser { display: flex; align-items: center; gap: 5px; }
+.board-eraser { flex-wrap: wrap; }
+.board-eraser-modes, .board-eraser-sizes { display: flex; align-items: center; }
+.board-widths, .board-eraser-sizes { padding-left: 5px; border-left: 1px solid var(--line); }
 #session-board .board-popover button { display: grid; place-items: center; min-width: 0; min-height: 0; border: 0; border-radius: 9px; background: none; }
 #session-board .board-widths button { width: 32px; height: 32px; padding: 0; }
 .board-widths button::before { content: ""; width: 18px; height: 3px; border-radius: 9px; background: #3d4260; }
@@ -403,6 +403,13 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-widths button:nth-child(3)::before { height: 11px; }
 #session-board .board-widths [aria-pressed="true"] { background: var(--purple-soft); }
 .board-widths [aria-pressed="true"]::before { background: var(--purple); }
+#session-board .board-eraser-modes button { height: 32px; padding: 0 9px; color: #3d4260; font-size: 13px; font-weight: 600; white-space: nowrap; }
+#session-board .board-eraser-sizes button { width: 32px; height: 32px; padding: 0; }
+.board-eraser-sizes button::before { content: ""; width: 8px; height: 8px; border: 1.5px solid #3d4260; border-radius: 50%; }
+.board-eraser-sizes button:nth-child(2)::before { width: 14px; height: 14px; }
+.board-eraser-sizes button:nth-child(3)::before { width: 22px; height: 22px; }
+#session-board .board-eraser [aria-pressed="true"] { background: var(--purple-soft); color: var(--purple); }
+.board-eraser-sizes [aria-pressed="true"]::before { border-color: var(--purple); }
 .board-stickers { width: 392px; max-width: 100%; max-height: min(400px, 55dvh); padding: 6px 8px 8px; overflow-y: auto; scrollbar-width: thin; }
 .board-stickers h3 { margin: 10px 2px 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .board-stickers h3:first-child { margin-top: 0; }

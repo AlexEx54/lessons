@@ -1,4 +1,4 @@
-/* The teacher's tools under the sheet: which one is active and its colour, thickness or sticker. */
+/* The teacher's tools under the sheet: which one is active and its colour, thickness, size or sticker. */
 (() => {
   'use strict';
 
@@ -6,12 +6,23 @@
   const Palettes = window.SessionBoardPalettes;
   const WIDTHS = { pen: [4, 8, 16], marker: [24, 40, 60] };
   const EMOJI_SIZE = 110, BADGE_SIZE = 340;
+  // Whole objects are removed by the middle of the cursor, its size means nothing there.
+  const WHOLE_CURSOR_SIZE = 18;
+
+  const cursor = (image, middle, fallback) => `url("data:image/svg+xml,${encodeURIComponent(image)}") ${middle} ${middle}, ${fallback}`;
+
+  // The circle covers exactly what the eraser wipes.
+  function eraserCursor({ size, whole }) {
+    const side = whole ? WHOLE_CURSOR_SIZE : size, middle = side / 2;
+    return cursor(`<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"><circle cx="${middle}" cy="${middle}" r="${middle - 0.75}" fill="#fff" fill-opacity=".5" stroke="#12152f" stroke-width="1.5"/></svg>`,
+      middle, 'crosshair');
+  }
 
   // The chosen emoji follows the mouse. A praise sticker is too wide for a cursor.
   function emojiCursor(name) {
     if (Object.hasOwn(Stickers.BADGES, name)) return 'copy';
     const image = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><text x="22" y="33" font-size="30" text-anchor="middle">${name}</text></svg>`;
-    return `url("data:image/svg+xml,${encodeURIComponent(image)}") 22 22, copy`;
+    return cursor(image, 22, 'copy');
   }
 
   function create({ root, canvas, onSelect }) {
@@ -19,10 +30,13 @@
     const popover = document.getElementById('board-popover');
     const ink = popover.querySelector('.board-ink'), colors = ink.querySelector('.board-colors');
     const widths = ink.querySelector('.board-widths'), stickers = popover.querySelector('.board-stickers');
+    const eraser = popover.querySelector('.board-eraser');
     const buttons = new Map([...tools.querySelectorAll('button[data-tool]')].map(button => [button.dataset.tool, button]));
     const options = {
       pen: { color: 'ink', width: 8 },
       marker: { color: 'yellow', width: 40, marker: true },
+      // The size is in pixels of the screen, so on an enlarged sheet the same eraser is finer.
+      erase: { size: 32, whole: false },
       stick: { sticker: '⭐', size: EMOJI_SIZE },
     };
     let active = 'select';
@@ -31,6 +45,7 @@
       const line = WIDTHS[active];
       ink.hidden = !line;
       stickers.hidden = active !== 'stick';
+      eraser.hidden = active !== 'erase';
       if (!line) return;
       const { color, width } = options[active];
       Palettes.fill(colors, active === 'marker' ? 'marker' : 'ink', color);
@@ -79,6 +94,16 @@
       onSelect(name);
     }
 
+    // Choosing a size also returns from whole objects to parts of a line.
+    function pickEraser({ whole = false, size = options.erase.size }) {
+      options.erase = { size, whole };
+      canvas.style.setProperty('--eraser-cursor', eraserCursor(options.erase));
+      for (const button of eraser.querySelectorAll('button')) {
+        const { mode, size: own } = button.dataset;
+        button.setAttribute('aria-pressed', String(mode ? (mode === 'whole') === whole : !whole && Number(own) === size));
+      }
+    }
+
     function pickSticker(name) {
       options.stick = { sticker: name, size: Object.hasOwn(Stickers.BADGES, name) ? BADGE_SIZE : EMOJI_SIZE };
       canvas.style.setProperty('--sticker-cursor', emojiCursor(name));
@@ -105,6 +130,7 @@
     stickers.append(...group('Стикеры', 'board-badges', Object.keys(Stickers.BADGES)),
       ...Stickers.EMOJI.flatMap(({ title, items }) => group(title, 'board-emojis', items)));
     pickSticker('⭐');
+    pickEraser(options.erase);
 
     popover.addEventListener('click', event => {
       const button = event.target.closest('button');
@@ -112,6 +138,11 @@
       if (stickers.contains(button)) {
         pickSticker(button.value);
         closePopover();
+        return;
+      }
+      if (eraser.contains(button)) {
+        const { mode, size } = button.dataset;
+        pickEraser(mode ? { whole: mode === 'whole' } : { size: Number(size) });
         return;
       }
       if (button.dataset.color) options[active].color = button.dataset.color;

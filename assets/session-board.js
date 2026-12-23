@@ -1,6 +1,6 @@
 /* The board of a live lesson: opening it, its place next to the exercise, its sheets and what the class is shown.
    The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -zoom, -pointer,
-   and for the teacher -toolbar, -gestures, -selection, -editor, -images, -keyboard and -history. */
+   and for the teacher -toolbar, -gestures, -eraser, -selection, -editor, -images, -keyboard and -history. */
 (() => {
   'use strict';
 

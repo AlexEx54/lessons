@@ -11,7 +11,6 @@
 
   // A hand may tremble during a click.
   const CLICK_PX = 4;
-  const ERASER_STEP_PX = 5;
   const NOTE = { w: 240, h: 240, min: 100 }, FRAME = { w: 640, h: 480, min: 120 };
   const LABEL_HALF_LINE = 26, MIN_LABEL_WIDTH = 80, MIN_SIZE = 40;
 
@@ -21,6 +20,7 @@
 
   function create({ canvas, zoom, view, desk, selection, editor, toolbar }) {
     const marquee = document.getElementById('board-marquee');
+    const erase = window.SessionBoardEraser.create({ zoom, view, desk });
     let active = null, dragged = false;
 
     function pointOf(event) {
@@ -54,37 +54,6 @@
           if (isDrag) points.push(point);
           desk.commit([put(stroke())]);
         },
-      };
-    }
-
-    // The first touched object decides what a pass removes: lines or everything else, so wiping a highlight
-    // keeps the words under it. Frames always stay, they lie under everything.
-    function erase(_start, event) {
-      const removed = new Set();
-      const kindOf = id => view.node(id).dataset.kind;
-      let last = event, lines = null;
-      function touch(x, y) {
-        const id = document.elementsFromPoint(x, y).map(view.idAt).find(item =>
-          item && kindOf(item) !== 'frame' && (lines === null || (kindOf(item) === 'stroke') === lines));
-        if (!id) return;
-        lines ??= kindOf(id) === 'stroke';
-        removed.add(id);
-      }
-      const changes = () => [...removed].map(objectId => ({ kind: 'remove', objectId }));
-      function sweep(next) {
-        const { clientX, clientY } = last;
-        const steps = Math.ceil(Math.hypot(next.clientX - clientX, next.clientY - clientY) / ERASER_STEP_PX) || 1;
-        const before = removed.size;
-        for (let step = 1; step <= steps; step++) {
-          touch(clientX + (next.clientX - clientX) * step / steps, clientY + (next.clientY - clientY) * step / steps);
-        }
-        last = next;
-        if (removed.size > before) desk.preview(changes());
-      }
-      sweep(event);
-      return {
-        move: (_point, next) => sweep(next),
-        end: () => { if (removed.size) desk.commit(changes()); },
       };
     }
 

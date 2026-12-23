@@ -37,6 +37,7 @@ async function open(t, ...objects) {
   };
   f.tap = (point, target, init) => f.drag([point], target, init);
   f.key = (code, init = {}) => f.document.body.dispatchEvent(new f.window.KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true, ...init }));
+  f.eraser = option => f.document.querySelector(`.board-eraser button${option}`).click();
   f.changes = () => f.sent.at(-1).changes;
   f.shown = () => [...f.el('sheet').children].map(node => node.dataset.id);
   return f;
@@ -154,9 +155,86 @@ test('an interrupted line leaves nothing: neither here nor for the class', async
   }
 });
 
-test('the eraser removes everything it passes in one step to undo and leaves frames alone', async t => {
+test('the eraser wipes a part of a line, the class sees it at once and one undo returns the line', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const line = { id: 'line', kind: 'stroke', x: 100, y: 120, points: [0, 0, 400, 0], color: 'ink', width: 8, z: 9 };
+  const f = await open(t, word, note, line);
+  f.pick('erase');
+  f.press('pointerdown', [300, 56]);
+  // The browser reports a fast hand only after it has crossed the line. The words on the way stay.
+  f.press('pointermove', [300, 184], f.el('canvas'));
+  t.mock.timers.runAll();
+  const [draft] = f.drafts.at(-1).changes;
+  assert.deepEqual([draft.kind, draft.objectId, f.sent.length], ['set', 'line', 0]);
+  // Back exactly to the middle: half of the eraser and half of the line, 16 + 4 to both sides.
+  f.press('pointermove', [300, 120], f.el('canvas'));
+  f.press('pointerup', [300, 120], f.el('canvas'));
+  const [first, second] = f.changes();
+  assert.equal(f.changes().length, 2);
+  assert.deepEqual(first, { kind: 'set', pageId: 'first', objectId: 'line', fields: { points: [0, 0, 180, 0] } });
+  assert.deepEqual([second.kind, second.object.x, second.object.points, second.object.z], ['put', 320, [0, 0, 180, 0], 9]);
+  assert.equal(f.shown().length, 4);
+  f.ack();
+  f.click('undo');
+  assert.deepEqual(f.changes(), [
+    { kind: 'remove', pageId: 'first', objectId: second.object.id },
+    { kind: 'set', pageId: 'first', objectId: 'line', fields: { points: line.points } },
+  ]);
+  f.ack();
+  // Along the whole line nothing is left of it.
+  f.drag([[90, 120], [510, 120]]);
+  assert.deepEqual(f.changes(), [{ kind: 'remove', pageId: 'first', objectId: 'line' }]);
+});
+
+test('the size of the eraser is the same on the screen, so an enlarged sheet is wiped finer', async t => {
+  const line = { id: 'line', kind: 'stroke', x: 100, y: 120, points: [0, 0, 400, 0], color: 'ink', width: 8, z: 9 };
+  const f = await open(t, line);
+  const gap = () => { const [left, right] = f.changes(); return right.object.x - 100 - left.fields.points[2]; };
+  f.pick('erase');
+  f.eraser('[data-size="64"]');
+  f.tap([300, 120]);
+  assert.equal(gap(), 72);
+  f.ack();
+  f.click('undo');
+  f.ack();
+  // Twice as large: a point of the sheet is twice as far on the screen.
+  f.frame(3200, 1920);
+  f.tap([600, 240]);
+  assert.equal(gap(), 40);
+});
+
+test('an interrupted pass of the eraser leaves the line whole', async t => {
+  const line = { id: 'line', kind: 'stroke', x: 100, y: 120, points: [0, 0, 400, 0], color: 'ink', width: 8 };
+  const f = await open(t, line);
+  f.pick('erase');
+  f.press('pointerdown', [300, 120]);
+  assert.equal(f.shown().length, 2);
+  f.key('Escape');
+  f.press('pointerup', [300, 120], f.el('canvas'));
+  assert.deepEqual([f.shown(), f.sent], [['line'], []]);
+});
+
+test('the settings of the eraser: a size returns from whole objects to parts of a line', async t => {
+  const f = await open(t);
+  const pressed = () => [...f.document.querySelectorAll('.board-eraser [aria-pressed="true"]')].map(button => button.dataset.mode ?? button.dataset.size);
+  f.pick('erase');
+  assert.equal(f.document.querySelector('.board-eraser').hidden, false);
+  assert.deepEqual(pressed(), ['part', '32']);
+  f.eraser('[data-mode="whole"]');
+  assert.deepEqual(pressed(), ['whole']);
+  f.eraser('[data-mode="part"]');
+  assert.deepEqual(pressed(), ['part', '32']);
+  f.eraser('[data-mode="whole"]');
+  f.eraser('[data-size="14"]');
+  assert.deepEqual(pressed(), ['part', '14']);
+  f.pick('pen');
+  assert.equal(f.document.querySelector('.board-eraser').hidden, true);
+});
+
+test('the eraser of whole objects removes everything it passes in one step to undo and leaves frames alone', async t => {
   const f = await open(t, word, note, frame, star);
   f.pick('erase');
+  f.eraser('[data-mode="whole"]');
   // Fast: the browser reports only the ends.
   f.drag([[90, 120], [800, 320]]);
   assert.deepEqual(f.changes().map(change => [change.kind, change.objectId]), [['remove', 'word'], ['remove', 'note']]);
@@ -173,13 +251,14 @@ test('the eraser removes everything it passes in one step to undo and leaves fra
   assert.equal(f.sent.length, 3);
 });
 
-test('a pass of the eraser removes either lines or everything else, whichever it touched first', async t => {
+test('a pass over whole objects removes either lines or everything else, whichever it touched first', async t => {
   const line = { id: 'line', kind: 'stroke', x: 100, y: 110, points: [0, 0, 80, 0], color: 'yellow', width: 40, marker: true, z: 9 };
   const f = await open(t, word, note, line);
   // The highlighter lies over the word, both are under the pointer.
   f.document.elementsFromPoint = x => (x < 300 ? ['line', 'word'] : ['note']).map(f.node).filter(Boolean);
   const erased = points => {
     f.pick('erase');
+    f.eraser('[data-mode="whole"]');
     f.drag(points);
     const ids = f.changes().map(change => change.objectId);
     f.ack();
