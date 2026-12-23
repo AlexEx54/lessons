@@ -605,8 +605,8 @@ body.modal-open {
   margin-top: 0;
 }
 
-/* The row the list opens on keeps some of the next rows in view below it. */
-.lesson-picker__program .program-row {
+/* The row or lesson the list opens on keeps some of the next rows in view below it. */
+.lesson-picker__program :is(.program-row, .lesson-pill) {
   scroll-margin-block: 14px 110px;
 }
 
@@ -821,7 +821,8 @@ body.modal-open {
 }
 
 /* Tall enough windows scroll only the lessons; in shorter ones the whole window scrolls under the footer.
-   The side padding leaves room for the shadows and focus rings of the cards. */
+   The side padding leaves room for the shadows and focus rings of the cards.
+   The list is positioned to hold its visually hidden labels: otherwise they stretch the window below the footer. */
 @media (min-width: 721px) and (min-height: 700px) {
   .class-dialog:has(.class-step--picker:not([hidden])),
   .class-step--picker {
@@ -834,6 +835,7 @@ body.modal-open {
   }
 
   .lesson-picker__list {
+    position: relative;
     min-height: 0;
     margin: 0 -14px;
     padding: 4px 14px 18px;

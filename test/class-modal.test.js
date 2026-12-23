@@ -29,7 +29,7 @@ const HELD = [{ library_lesson_id: 'past trip', grammar_point: 'past-simple', he
 const SESSION = { title: 'One', classInvitePath: '/join/club', path: '/session/1', scheduled_at: '2026-12-24T10:00:00Z' };
 
 // Opens the window on its second step, for a class that has a level and age.
-async function openPicker(t, options = {}, respond = () => ({ status: 201, body: { session: SESSION } }), { lessons = LESSONS, sessions = [], profile = { level: 'A2', age: '12-14', age_label: '12–14 лет' }, view = null } = {}) {
+async function openPicker(t, options = {}, respond = () => ({ status: 201, body: { session: SESSION } }), { lessons = LESSONS, sessions = [], profile = { level: 'A2', age: '12-14', age_label: '12–14 лет' }, view = null, listScrolls = true } = {}) {
   const { markup } = await renderClassModalKit();
   const dom = new JSDOM(`<body>${markup}</body>`, { url: 'http://localhost/schedule', runScripts: 'outside-only', pretendToBeVisual: true });
   t.after(() => dom.window.close());
@@ -55,6 +55,8 @@ async function openPicker(t, options = {}, respond = () => ({ status: 201, body:
   const revealed = [];
   window.Element.prototype.scrollIntoView = function scrollIntoView() { revealed.push(this); };
   SCRIPTS.forEach(script => window.eval(script));
+  // The stylesheet is not loaded: it makes the list scroll on its own only in a big enough window.
+  if (listScrolls) window.document.getElementById('lesson-picker-list').style.overflowY = 'auto';
   const settle = () => new Promise(resolve => setTimeout(resolve, 10));
   window.ClassModal.open({ classId: 'club', ...options });
   await settle();
@@ -185,7 +187,7 @@ test('a lesson of the program is chosen in place and survives other levels, a se
   // Back in the program the level of the chosen lesson is open.
   page.setView('program');
   assert.equal(page.level(), 'A2');
-  assert.ok(page.revealed.at(-1).contains(page.pill('plans')));
+  assert.equal(page.revealed.at(-1), page.pill('plans'));
   const dialog = page.window.document.querySelector('.class-dialog');
   dialog.scrollTop = 400;
   byId('attach-lesson-button').click();
@@ -216,6 +218,17 @@ test('the program opens on the lesson picked in the library', async t => {
   assert.equal(page.level(), 'B1');
   assert.equal(page.pill('trip rules').getAttribute('aria-checked'), 'true');
   assert.equal(page.byId('chosen-lesson-title').textContent, 'trip rules');
+});
+
+test('the window opens at the next point only where the list scrolls on its own', async t => {
+  const wide = await openProgram(t);
+  assert.ok(wide.revealed.at(-1).matches('.program-row--next'));
+
+  const phone = await openProgram(t, {}, { listScrolls: false });
+  assert.equal(phone.revealed.length, 0);
+  phone.setView('picks');
+  phone.setView('program');
+  assert.ok(phone.revealed.at(-1).matches('.program-row--next'));
 });
 
 test('a class without a level gets the first level with lessons and the hint to fill it in', async t => {

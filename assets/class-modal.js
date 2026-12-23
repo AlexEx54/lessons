@@ -478,11 +478,14 @@
     lessonPickerList.scrollTop = 0;
   }
 
-  // Shows the row to start from: the one of the chosen lesson, or the next one of the program.
-  function revealProgramRow() {
-    const row = programList.querySelector('[aria-checked="true"]')?.closest('.program-row') ?? programList.querySelector('.program-row--next');
-    row?.scrollIntoView({ block: 'nearest' });
+  // Scrolls to the place to start from: the chosen lesson, or the next row of the program.
+  function revealProgramStart() {
+    const start = programList.querySelector('[aria-checked="true"]') ?? programList.querySelector('.program-row--next');
+    start?.scrollIntoView({ block: 'nearest' });
   }
+
+  // On a phone and in a low window the lessons scroll together with the whole window.
+  const listScrollsAlone = () => getComputedStyle(lessonPickerList).overflowY === 'auto';
 
   // The program opens on the level of the chosen lesson. Without one it keeps the open level, at first the class level;
   // a class without a level gets the first level with lessons.
@@ -493,7 +496,6 @@
     programLevel ??= plan?.profile?.level ?? allRecommendations.map(levelOf).sort()[0] ?? null;
     Chips.pick(programLevelChoice, programLevel);
     renderLessons();
-    revealProgramRow();
   }
 
   function setLessonView(view) {
@@ -505,6 +507,7 @@
       // The choice still works until the page is reloaded.
     }
     openLessonView();
+    revealProgramStart();
   }
 
   async function fetchJson(url) {
@@ -568,6 +571,8 @@
       allRecommendations.sort((a, b) => (b.id === preferredLessonId) - (a.id === preferredLessonId));
       showPickerHint(plannedClass.label);
       openLessonView();
+      // Where the whole window scrolls it opens at its top, with the date and the levels in view.
+      if (listScrollsAlone()) revealProgramStart();
     } catch {
       if (request !== recommendationRequest) return;
       loadingRecommendations = false;
@@ -705,7 +710,7 @@
   Chips.bind(programLevelChoice, () => {
     programLevel = Chips.value(programLevelChoice);
     renderLessons();
-    revealProgramRow();
+    revealProgramStart();
   });
   lessonSearch.addEventListener('input', renderLessons);
   allLessonsButton.addEventListener('click', () => { showAllLessons = true; renderLessons(); lessonSearch.focus(); });
