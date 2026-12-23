@@ -119,10 +119,25 @@
           <small id="class-time-zone"></small>
         </label>
       </div>
+      <div class="lesson-picker__views">
+        <div class="class-mode" id="lesson-view" role="group" aria-label="Вид списка уроков">
+          <button class="class-mode__tab" type="button" data-view="picks" aria-pressed="true">Подборка</button>
+          <button class="class-mode__tab" type="button" data-view="program" aria-pressed="false">По программе</button>
+        </div>
+        <div class="class-choice__options" id="lesson-program-level" role="radiogroup" aria-label="Уровень программы" hidden>
+          <button type="button" role="radio" aria-checked="false" data-value="A1">A1</button>
+          <button type="button" role="radio" aria-checked="false" data-value="A2">A2</button>
+          <button type="button" role="radio" aria-checked="false" data-value="B1">B1</button>
+          <button type="button" role="radio" aria-checked="false" data-value="B2">B2</button>
+          <button type="button" role="radio" aria-checked="false" data-value="C1">C1</button>
+          <button type="button" role="radio" aria-checked="false" data-value="C2">C2</button>
+        </div>
+      </div>
       <div class="lesson-picker__list" id="lesson-picker-list">
         <button id="class-retry-lessons" type="button" hidden>Попробовать ещё раз</button>
         <div class="recommendation-status" id="recommendation-status" role="status">Загружаем рекомендации…</div>
         <div class="recommendation-track" id="recommendation-track" role="radiogroup" aria-labelledby="lesson-picker-title"></div>
+        <div class="lesson-picker__program" id="lesson-program" role="radiogroup" aria-labelledby="lesson-picker-title" hidden></div>
 
         <button class="lesson-picker__library" type="button" id="class-all-lessons">
           Не нашли подходящий? Открыть всю библиотеку <span aria-hidden="true">→</span>

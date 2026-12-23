@@ -3,6 +3,8 @@
 
   const Calendar = window.ScheduleCalendar;
   const Chips = window.ChoiceChips;
+  const ProgramView = window.LessonProgramView;
+  const LESSON_VIEW_STORAGE_KEY = 'easyclass.classLessonView';
   const classModal = document.getElementById('class-modal');
   const classDialog = classModal.querySelector('.class-dialog');
   const classNameInput = document.getElementById('class-name-input');
@@ -27,8 +29,13 @@
   const chosenLessonBox = document.getElementById('chosen-lesson');
   const chosenLessonTitle = document.getElementById('chosen-lesson-title');
   const chosenLessonLink = document.getElementById('chosen-lesson-link');
+  const lessonViewSwitch = document.getElementById('lesson-view');
+  const programLevelChoice = document.getElementById('lesson-program-level');
+  const programList = document.getElementById('lesson-program');
   const recommendationTrack = document.getElementById('recommendation-track');
   const recommendationStatus = document.getElementById('recommendation-status');
+  const allLessonsButton = document.getElementById('class-all-lessons');
+  const retryLessonsButton = document.getElementById('class-retry-lessons');
   const lessonPickerHint = document.getElementById('lesson-picker-hint');
   const defaultPickerHint = lessonPickerHint.textContent;
   const completionLink = document.getElementById('class-completion-link');
@@ -56,6 +63,12 @@
   let selectedLessonId = null;
   let preferredLessonId = null;
   let allRecommendations = [];
+  // What ClassPlan made of the lessons for the class (null until they are loaded), and the grammar program it was made with.
+  let plan = null;
+  let grammar = [];
+  // «Подборка» ('picks') or «По программе» ('program'), and the level open in the program.
+  let lessonView = savedLessonView();
+  let programLevel = null;
   let showAllLessons = false;
   let recommendationRequest = 0;
   let loadingRecommendations = false;
@@ -68,6 +81,14 @@
   document.getElementById('class-time-zone').textContent = `Часовой пояс: ${classTimeZone}`;
 
   const selectedClass = () => classes.find(item => item.id === selectedClassId);
+
+  function savedLessonView() {
+    try {
+      return window.localStorage.getItem(LESSON_VIEW_STORAGE_KEY) === 'program' ? 'program' : 'picks';
+    } catch {
+      return 'picks';
+    }
+  }
 
   // Both are required for a new class; every missing one is marked and the first gets focus.
   function checkProfile() {
@@ -256,6 +277,7 @@
       step.hidden = !isActive;
       step.classList.toggle('class-step--active', isActive);
     });
+    classDialog.scrollTop = 0; // On a phone the whole window scrolls, and a long list of lessons leaves it far down.
     classProgress.querySelectorAll('.class-progress__step').forEach((step, index) => {
       const isActive = index + 1 === stepNumber;
       step.classList.toggle('class-progress__step--active', isActive);
@@ -308,21 +330,27 @@
     }, 2200);
   }
 
-  const planMark = lesson => window.ClassPlan.markText({ state: lesson.planState, at: lesson.planAt });
+  // A lesson to choose: a card in the picks, a pill in the program.
+  function createLessonOption(lesson) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.dataset.lessonId = lesson.id;
+    option.setAttribute('role', 'radio');
+    option.setAttribute('aria-checked', String(lesson.id === selectedLessonId));
+    return option;
+  }
 
   function createRecommendationCard(lesson) {
-    const card = document.createElement('button');
+    const mark = plan.marks.get(lesson.id);
+    const markText = mark && window.ClassPlan.markText(mark);
+    const card = createLessonOption(lesson);
     card.className = 'recommendation-card';
-    card.type = 'button';
-    card.dataset.lessonId = lesson.id;
-    card.setAttribute('role', 'radio');
-    card.setAttribute('aria-checked', String(lesson.id === selectedLessonId));
-    card.setAttribute('aria-label', [lesson.title, `уровень ${lesson.level}`, lesson.planState && planMark(lesson)].filter(Boolean).join(', '));
+    card.setAttribute('aria-label', [lesson.title, `уровень ${lesson.level}`, markText].filter(Boolean).join(', '));
 
     const cover = document.createElement('span');
     cover.className = 'recommendation-card__cover';
     const image = document.createElement('img');
-    image.src = lesson.coverSrc;
+    image.src = lesson.cover;
     image.alt = '';
     image.width = 480;
     image.height = 270;
@@ -336,11 +364,11 @@
     check.setAttribute('aria-hidden', 'true');
     check.textContent = '✓';
     cover.append(image, level, check);
-    if (lesson.planState) {
-      const mark = document.createElement('span');
-      mark.className = `plan-mark plan-mark--${lesson.planState} plan-mark--cover`;
-      mark.textContent = planMark(lesson);
-      cover.append(mark);
+    if (mark) {
+      const label = document.createElement('span');
+      label.className = `plan-mark plan-mark--${mark.state} plan-mark--cover`;
+      label.textContent = markText;
+      cover.append(label);
     }
 
     const body = document.createElement('span');
@@ -368,7 +396,6 @@
       body.append(popular);
     }
     card.append(cover, body);
-    card.addEventListener('click', () => selectRecommendation(lesson.id));
     return card;
   }
 
@@ -385,31 +412,99 @@
     attachLessonButton.disabled = savingClass || loadingRecommendations || !lesson;
   }
 
-  function selectRecommendation(lessonId, shouldFocus = false) {
+  const lessonOptions = () => [...lessonPickerList.querySelectorAll('[data-lesson-id]')];
+
+  function selectLesson(lessonId, shouldFocus = false) {
     selectedLessonId = lessonId;
-    recommendationTrack.querySelectorAll('.recommendation-card').forEach(card => {
-      const isSelected = card.dataset.lessonId === lessonId;
-      card.setAttribute('aria-checked', String(isSelected));
-      if (isSelected && shouldFocus) card.focus();
+    lessonOptions().forEach(option => {
+      const isSelected = option.dataset.lessonId === lessonId;
+      option.setAttribute('aria-checked', String(isSelected));
+      if (isSelected && shouldFocus) option.focus();
     });
     showChosenLesson();
   }
 
-  function renderRecommendations(lessons) {
-    const fragment = document.createDocumentFragment();
-    lessons.forEach(lesson => fragment.append(createRecommendationCard(lesson)));
-    recommendationTrack.replaceChildren(fragment);
-    recommendationStatus.textContent = lessons.length ? '' : allRecommendations.length ? 'По вашему запросу уроков не найдено.' : 'Пока нет опубликованных уроков, доступных для назначения.';
-    lessonPickerList.scrollTop = 0;
-    showChosenLesson();
+  function matchesSearch(lesson, query) {
+    return `${lesson.title} ${lesson.description} ${lesson.level} ${lesson.grammar_title ?? ''} ${lesson.topic ?? ''} ${lesson.season_label ?? ''}`.toLocaleLowerCase('ru').includes(query);
   }
 
-  function filterRecommendations() {
-    if (loadingRecommendations) return;
+  function renderPicks(lessons, query) {
+    const shown = showAllLessons || query ? lessons : lessons.slice(0, 4);
+    recommendationTrack.replaceChildren(...shown.map(createRecommendationCard));
+    allLessonsButton.hidden = shown.length === lessons.length;
+  }
+
+  // The open level, or every level with a match while searching.
+  function renderProgram(lessons, query) {
+    const levels = query ? [...new Set(grammar.map(point => point.level))] : [programLevel];
+    programList.replaceChildren(...levels.flatMap(level => {
+      const rows = ProgramView.rows({ lessons, grammar, level }).filter(row => row.lessons.length);
+      if (!rows.length) return [];
+      const list = document.createElement('ul');
+      list.className = 'program';
+      list.append(...rows.map(row => ProgramView.renderRow(row, { plan, matches: () => true, createPill: createLessonOption })));
+      if (!query) return [list];
+      const heading = document.createElement('h3');
+      heading.className = 'lesson-picker__level';
+      heading.textContent = level;
+      return [heading, list];
+    }));
+  }
+
+  function emptyText(query) {
+    if (!allRecommendations.length) return 'Пока нет опубликованных уроков, доступных для назначения.';
+    return query ? 'По вашему запросу уроков не найдено.' : `На уровне ${programLevel} пока нет уроков.`;
+  }
+
+  // Draws the lessons in the open view. Only that view holds lessons, the other one is empty and hidden.
+  function renderLessons() {
+    const isProgram = lessonView === 'program';
+    lessonViewSwitch.querySelectorAll('[data-view]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === lessonView));
+    });
+    recommendationTrack.hidden = isProgram;
+    programList.hidden = !isProgram;
+    recommendationTrack.replaceChildren();
+    programList.replaceChildren();
+    allLessonsButton.hidden = true;
     const query = lessonSearch.value.trim().toLocaleLowerCase('ru');
-    const filtered = allRecommendations.filter(lesson => `${lesson.title} ${lesson.description} ${lesson.level} ${lesson.grammar_title ?? ''} ${lesson.topic ?? ''} ${lesson.season_label ?? ''}`.toLocaleLowerCase('ru').includes(query));
-    renderRecommendations(showAllLessons || query ? filtered : filtered.slice(0, 4));
-    document.getElementById('class-all-lessons').hidden = showAllLessons || Boolean(query) || allRecommendations.length <= 4;
+    programLevelChoice.hidden = !isProgram || Boolean(query) || !allRecommendations.length;
+    showChosenLesson();
+    if (!plan) return; // The status says that the lessons are loading or failed to load.
+    const lessons = allRecommendations.filter(lesson => matchesSearch(lesson, query));
+    if (isProgram) renderProgram(lessons, query);
+    else renderPicks(lessons, query);
+    recommendationStatus.textContent = lessonOptions().length ? '' : emptyText(query);
+    lessonPickerList.scrollTop = 0;
+  }
+
+  // Shows the row to start from: the one of the chosen lesson, or the next one of the program.
+  function revealProgramRow() {
+    const row = programList.querySelector('[aria-checked="true"]')?.closest('.program-row') ?? programList.querySelector('.program-row--next');
+    row?.scrollIntoView({ block: 'nearest' });
+  }
+
+  // The program opens on the level of the chosen lesson. Without one it keeps the open level, at first the class level;
+  // a class without a level gets the first level with lessons.
+  function openLessonView() {
+    const lesson = chosenLesson();
+    const levelOf = item => ProgramView.levelOf(item, grammar);
+    if (lesson) programLevel = levelOf(lesson);
+    programLevel ??= plan?.profile?.level ?? allRecommendations.map(levelOf).sort()[0] ?? null;
+    Chips.pick(programLevelChoice, programLevel);
+    renderLessons();
+    revealProgramRow();
+  }
+
+  function setLessonView(view) {
+    if (view === lessonView) return;
+    lessonView = view;
+    try {
+      window.localStorage.setItem(LESSON_VIEW_STORAGE_KEY, view);
+    } catch {
+      // The choice still works until the page is reloaded.
+    }
+    openLessonView();
   }
 
   async function fetchJson(url) {
@@ -454,33 +549,34 @@
     const request = ++recommendationRequest;
     loadingRecommendations = true;
     allRecommendations = [];
-    recommendationTrack.replaceChildren();
+    plan = null;
+    programLevel = null;
     lessonPickerHint.textContent = defaultPickerHint;
-    document.getElementById('class-all-lessons').hidden = true;
-    document.getElementById('class-retry-lessons').hidden = true;
+    retryLessonsButton.hidden = true;
     recommendationStatus.textContent = 'Загружаем рекомендации…';
-    showChosenLesson();
+    renderLessons();
     try {
       const [library, program, plannedClass] = await Promise.all([fetchJson('/api/library'), loadProgram(), loadPlannedClass()]);
       if (request !== recommendationRequest) return;
       loadingRecommendations = false;
-      const { items } = window.ClassPlan.rank({
-        lessons: library.lessons.filter(lesson => lesson.is_published), grammar: program.grammar, profile: plannedClass.profile, history: plannedClass.history,
+      grammar = program.grammar;
+      plan = window.ClassPlan.rank({
+        lessons: library.lessons.filter(lesson => lesson.is_published), grammar, profile: plannedClass.profile, history: plannedClass.history,
       });
-      allRecommendations = items.map(({ lesson, state, at }) => ({ ...lesson, coverSrc: lesson.cover, planState: state, planAt: at }));
+      allRecommendations = plan.items.map(item => item.lesson);
       // The lesson picked in the library goes first, so it stays among the visible recommendations.
       allRecommendations.sort((a, b) => (b.id === preferredLessonId) - (a.id === preferredLessonId));
       showPickerHint(plannedClass.label);
-      filterRecommendations();
+      openLessonView();
     } catch {
       if (request !== recommendationRequest) return;
       loadingRecommendations = false;
-      renderRecommendations([]);
+      allRecommendations = [];
+      plan = null;
+      renderLessons();
       recommendationStatus.textContent = 'Не удалось загрузить уроки. Попробуйте ещё раз.';
-      document.getElementById('class-retry-lessons').hidden = false;
-      return;
+      retryLessonsButton.hidden = false;
     }
-    document.getElementById('class-retry-lessons').hidden = true;
   }
 
   function setSaving(value) {
@@ -602,21 +698,34 @@
     focusClassStep();
   });
   attachLessonButton.addEventListener('click', saveClass);
-  lessonSearch.addEventListener('input', filterRecommendations);
-  document.getElementById('class-all-lessons').addEventListener('click', () => { showAllLessons = true; filterRecommendations(); lessonSearch.focus(); });
-  document.getElementById('class-retry-lessons').addEventListener('click', loadRecommendations);
+  lessonViewSwitch.addEventListener('click', event => {
+    const button = event.target.closest('[data-view]');
+    if (button) setLessonView(button.dataset.view);
+  });
+  Chips.bind(programLevelChoice, () => {
+    programLevel = Chips.value(programLevelChoice);
+    renderLessons();
+    revealProgramRow();
+  });
+  lessonSearch.addEventListener('input', renderLessons);
+  allLessonsButton.addEventListener('click', () => { showAllLessons = true; renderLessons(); lessonSearch.focus(); });
+  retryLessonsButton.addEventListener('click', loadRecommendations);
   launchButton.addEventListener('click', () => { if (createdSession) window.location.href = createdSession.path; });
   copyClassLinkButton.addEventListener('click', copyClassInviteLink);
   completionDoneButton.addEventListener('click', closeClassModal);
-  recommendationTrack.addEventListener('keydown', event => {
+  lessonPickerList.addEventListener('click', event => {
+    const option = event.target.closest('[data-lesson-id]');
+    if (option) selectLesson(option.dataset.lessonId);
+  });
+  lessonPickerList.addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
-    const cards = [...recommendationTrack.querySelectorAll('.recommendation-card')];
-    if (!cards.length) return;
-    const currentIndex = cards.indexOf(event.target.closest('.recommendation-card'));
+    const focused = event.target.closest('[data-lesson-id]');
+    if (!focused) return;
+    // The lessons behind «Ещё N» are skipped until the teacher opens them.
+    const options = lessonOptions().filter(option => !option.hidden);
     const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-    const nextIndex = (currentIndex + direction + cards.length) % cards.length;
     event.preventDefault();
-    selectRecommendation(cards[nextIndex].dataset.lessonId, true);
+    selectLesson(options[(options.indexOf(focused) + direction + options.length) % options.length].dataset.lessonId, true);
   });
 
   window.ClassModal = Object.freeze({ open: openClassModal });

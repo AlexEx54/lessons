@@ -63,7 +63,7 @@
       <span class="lesson-pill__facts">${facts}</span></span>`;
   }
 
-  // Pills beyond the first ones wait behind «Ещё N»; it opens only its own row, until the next render.
+  // Pills beyond the first ones wait behind «Ещё N», except a chosen one; it opens only its own row, until the next render.
   function morePills(hiddenPills) {
     hiddenPills.forEach(pill => { pill.hidden = true; });
     const button = document.createElement('button');
@@ -107,7 +107,8 @@
       return pill;
     });
     container.append(...pills);
-    if (pills.length > VISIBLE_PILLS) container.append(morePills(pills.slice(VISIBLE_PILLS)));
+    const extraPills = pills.slice(VISIBLE_PILLS).filter(pill => pill.getAttribute('aria-checked') !== 'true');
+    if (extraPills.length) container.append(morePills(extraPills));
     return item;
   }
 
