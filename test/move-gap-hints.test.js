@@ -1,6 +1,11 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 const { openDatabase } = require('../lib/db.js');
 const { moveGapHints } = require('../scripts/move-gap-hints.js');
 
@@ -72,4 +77,21 @@ test('an exercise in another format is reported and left alone', t => {
   assert.deepEqual(run(true).map(total => total.unknown), [1, 0, 1]);
   assert.equal(read('library_lessons'), content);
   assert.match(lines[0], /Незнакомый формат.*library_lessons lesson «Урок», задание type-words/);
+});
+
+test('the report run leaves the database file as it is, pending migrations included', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'move-gap-hints-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'app.sqlite');
+  const database = new DatabaseSync(file);
+  // No schema_migrations table: every migration is pending here.
+  database.exec(`CREATE TABLE library_lessons (id TEXT, title TEXT, content_json TEXT);
+    CREATE TABLE lesson_drafts (id TEXT, topic TEXT, content_json TEXT);
+    CREATE TABLE class_sessions (id TEXT, title TEXT, content_json TEXT)`);
+  database.prepare("INSERT INTO library_lessons VALUES ('lesson', 'Урок', ?)").run(lesson(oldWords()));
+  database.close();
+  const before = fs.readFileSync(file);
+  const output = execFileSync(process.execPath, [path.join(__dirname, '../scripts/move-gap-hints.js'), file], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  assert.match(output, /Уроки библиотеки: заданий 1, записей 1 из 1/);
+  assert.deepEqual(fs.readFileSync(file), before);
 });

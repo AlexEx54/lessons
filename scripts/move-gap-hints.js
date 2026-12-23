@@ -9,6 +9,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 const { normalizeGapFill } = require('../assets/components/gap-fill.js');
 const { immediateTransaction, openDatabase } = require('../lib/db.js');
 
@@ -79,7 +80,9 @@ function main() {
   const [databasePath, ...rest] = args.filter(arg => arg !== '--apply');
   if (!databasePath || rest.length) throw new Error('Использование: node scripts/move-gap-hints.js <app.sqlite> [--apply]');
   if (!fs.existsSync(databasePath)) throw new Error(`Нет базы ${databasePath}.`);
-  const database = openDatabase(path.resolve(databasePath));
+  // openDatabase applies pending migrations, so the report opens the file read-only instead.
+  const file = path.resolve(databasePath);
+  const database = apply ? openDatabase(file) : new DatabaseSync(file, { readOnly: true });
   try { moveGapHints({ database, apply }); } finally { database.close(); }
 }
 
