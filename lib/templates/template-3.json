@@ -187,7 +187,7 @@
           },
           "chrome": {
             "title": "Task 2 · Type the Words",
-            "instruction": "Type the English word or phrase next to each Russian hint."
+            "instruction": "Type the English word or phrase for each Russian hint."
           },
           "instructions": "One sentence for each term of vocabularyItems; answer is the term.",
           "example": {

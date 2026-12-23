@@ -41,7 +41,8 @@ test('generated Template 2 Target Vocabulary builds stories, guess answers and a
   assert.ok(context.choices.every((choice, index) => choice.answer === GENERATED.contextChoices[index].answer
     && choice.options.includes(choice.answer)));
   assert.deepEqual(drag.words, ['campfire', 'shell', 'sunburn', 'sunscreen', 'tent', 'waves']);
-  assert.match(extra.text, /^1\. Last summer I saw \*\*перевод go camping\*\* \[\[extra-1\]\]/);
+  assert.match(extra.text, /^\*\*1\.\*\* Last summer I saw \[\[extra-1\]\]\n/);
+  assert.equal(extra.gaps[0].hint, 'перевод go camping');
   assert.equal(extra.gaps[9].answer, 'campfire');
   assert.equal(questions.items[0].id, 'question-1');
   assert.match(starters.text, /- \*\*Last summer I \.\.\.\*\*/);

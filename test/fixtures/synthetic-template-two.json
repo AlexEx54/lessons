@@ -455,48 +455,58 @@
           "type": "gapFill",
           "id": "target-vocabulary-type-words",
           "title": "Extra Task. Type the English words.",
-          "instruction": "Type the English word or phrase next to each Russian hint.",
-          "text": "1. Shadow Girl has got a black **маска** [[extra-1]]\n2. Her brother has got a long red **плащ** [[extra-2]]\n3. Thunder Boy has got yellow **сапоги** [[extra-3]]\n4. Ice Girl has got blue **перчатки** [[extra-4]]\n5. Robot Kid has got a silver **пояс** [[extra-5]]\n6. Star Girl has got a purple **костюм супергероя** [[extra-6]]\n7. Luna has got **кудрявые волосы** [[extra-7]]\n8. Max has got **прямые волосы** [[extra-8]]\n9. Owl Boy has got **большие глаза** [[extra-9]]\n10. Forest Girl has got **острые уши** [[extra-10]]",
+          "instruction": "Type the English word or phrase for each Russian hint.",
+          "text": "**1.** Shadow Girl has got a black [[extra-1]]\n**2.** Her brother has got a long red [[extra-2]]\n**3.** Thunder Boy has got yellow [[extra-3]]\n**4.** Ice Girl has got blue [[extra-4]]\n**5.** Robot Kid has got a silver [[extra-5]]\n**6.** Star Girl has got a purple [[extra-6]]\n**7.** Luna has got [[extra-7]]\n**8.** Max has got [[extra-8]]\n**9.** Owl Boy has got [[extra-9]]\n**10.** Forest Girl has got [[extra-10]]",
           "gaps": [
             {
               "id": "extra-1",
-              "answer": "mask"
+              "answer": "mask",
+              "hint": "маска"
             },
             {
               "id": "extra-2",
-              "answer": "cape"
+              "answer": "cape",
+              "hint": "плащ"
             },
             {
               "id": "extra-3",
-              "answer": "boots"
+              "answer": "boots",
+              "hint": "сапоги"
             },
             {
               "id": "extra-4",
-              "answer": "gloves"
+              "answer": "gloves",
+              "hint": "перчатки"
             },
             {
               "id": "extra-5",
-              "answer": "belt"
+              "answer": "belt",
+              "hint": "пояс"
             },
             {
               "id": "extra-6",
-              "answer": "superhero suit"
+              "answer": "superhero suit",
+              "hint": "костюм супергероя"
             },
             {
               "id": "extra-7",
-              "answer": "curly hair"
+              "answer": "curly hair",
+              "hint": "кудрявые волосы"
             },
             {
               "id": "extra-8",
-              "answer": "straight hair"
+              "answer": "straight hair",
+              "hint": "прямые волосы"
             },
             {
               "id": "extra-9",
-              "answer": "big eyes"
+              "answer": "big eyes",
+              "hint": "большие глаза"
             },
             {
               "id": "extra-10",
-              "answer": "pointed ears"
+              "answer": "pointed ears",
+              "hint": "острые уши"
             }
           ],
           "accentColor": "#17182D",

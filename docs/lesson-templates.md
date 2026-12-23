@@ -408,7 +408,7 @@ warm-up, watch-and-interact — без связей
 | `choiceQuestions` | multipleChoice или checkboxChoice (в шаблоне 2 — значения слов: без пояснений, компактный вид; Check the Rule в шаблонах 2 и 3 — один вопрос, верные предложения среди неверных) | |
 | `contextDropdown` | dropdownChoice (с пояснениями — и выбор формы в предложениях) | |
 | `dragSentences` | dragWordsInText (с лишними вариантами — и «Complete the Rule»; флажок «Одним абзацем» склеивает предложения в один связный текст, например пост) | |
-| `translationHints` | gapFill | |
+| `translationHints` | gapFill (русская подсказка под полем) | |
 | `personalizedQuestions` | personalizedQuestions | |
 | `quickRule` | markdownCard (sections) | |
 | `cueGaps` | gapFill (диалог или нумерованные предложения, подсказки — флажок) | |

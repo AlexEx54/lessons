@@ -445,6 +445,27 @@ test('Drag Sentences and Type the Words blocks take their words from their instr
   assert.deepEqual([CONTROL_CATALOG.get('dragSentences').inputs, CONTROL_CATALOG.get('translationHints').inputs], [{}, {}]);
 });
 
+test('a Translation Hints block puts the gap in the sentence and keeps the Russian hint with the gap', t => {
+  const warn = silentWarnings(t);
+  const control = CONTROL_CATALOG.get('translationHints');
+  const context = { id: 'typed', params: { items: 2 }, chrome: {} };
+  const sentences = [
+    { before: 'We found the way with a', hint: '**бумажная карта**', answer: 'paper map' },
+    { before: 'I packed my', hint: 'ручная кладь', answer: 'hand luggage' },
+  ];
+  const task = control.build({ sentences }, context);
+  assert.equal(task.text, '**1.** We found the way with a [[extra-1]]\n**2.** I packed my [[extra-2]]');
+  assert.deepEqual(task.gaps, [
+    { id: 'extra-1', answer: 'paper map', hint: 'бумажная карта' },
+    { id: 'extra-2', answer: 'hand luggage', hint: 'ручная кладь' },
+  ]);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.throws(
+    () => control.build({ sentences: [sentences[0], { ...sentences[1], hint: ' ' }] }, context),
+    /не заполнено: подсказка в предложении 2/,
+  );
+});
+
 test('a Drag Sentences block with distractors asks for them, adds them to the word bank and keys only the gaps', () => {
   const control = CONTROL_CATALOG.get('dragSentences');
   const definition = singleBlockTemplate(control, { sentences: 2, distractors: 1 });

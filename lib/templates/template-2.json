@@ -385,7 +385,7 @@
           },
           "chrome": {
             "title": "Extra Task. Type the English words.",
-            "instruction": "Type the English word or phrase next to each Russian hint.",
+            "instruction": "Type the English word or phrase for each Russian hint.",
             "studentVisibility": "controlled"
           },
           "instructions": "One sentence for each term of vocabularyItems; answer is the term.\nStyle example for translationSentences: before \"Shadow Girl has got a black\", hint \"маска\", answer \"mask\""
