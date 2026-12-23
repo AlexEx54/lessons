@@ -333,6 +333,7 @@
     function close() {
       if (board.hidden) return;
       tools?.leavePage();
+      sync.flush();
       requestedPage = null;
       mode = 'task';
       applyLayout();
@@ -353,8 +354,12 @@
     }
     toggle.hidden = !teacher;
     toggle.addEventListener('click', () => board.hidden ? open() : close());
+    // A hidden page may be put to sleep or closed without another word.
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sync.flush(); });
     window.addEventListener('beforeunload', event => {
-      if (!teacher || !sync.unsaved()) return;
+      if (!teacher) return;
+      sync.flush();
+      if (!sync.unsaved()) return;
       event.preventDefault();
       event.returnValue = '';
     });

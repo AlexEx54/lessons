@@ -71,6 +71,68 @@ test('the pen shows the line while it is drawn and saves it once, a long line fi
   assert.deepEqual(f.changes()[0].object.points, [0, 0]);
 });
 
+test('lines finished within a second are saved together, until then the class sees them as a draft', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = await open(t);
+  f.collect();
+  const line = y => f.drag([[100, y], [300, y]]);
+  const ys = changes => changes.map(change => change.object.y);
+  f.pick('pen');
+  line(100);
+  t.mock.timers.tick(600);
+  line(200);
+  t.mock.timers.tick(399);
+  assert.deepEqual([f.sent.length, ys(f.drafts.at(-1).changes)], [0, [100, 200]]);
+  assert.equal(f.mayLeave(), false);
+  assert.equal(f.sent.length, 1);
+  assert.deepEqual(ys(f.changes()), [100, 200]);
+
+  // The next line waits on its own, and the class is not told again about the lines on their way.
+  line(300);
+  t.mock.timers.tick(200);
+  assert.deepEqual(ys(f.drafts.at(-1).changes), [300]);
+  f.ack();
+  assert.equal(f.sent.length, 1);
+  t.mock.timers.tick(800);
+  assert.deepEqual(ys(f.changes()), [300]);
+  f.ack();
+  assert.equal(f.mayLeave(), true);
+
+  // A line taken back before it is saved disappears for the class as well.
+  line(400);
+  t.mock.timers.tick(100);
+  assert.deepEqual(ys(f.drafts.at(-1).changes), [400]);
+  f.click('undo');
+  t.mock.timers.runAll();
+  assert.deepEqual([f.drafts.at(-1).changes, f.sent.length], [[], 2]);
+});
+
+test('collected lines are saved early when there are many of them or the board goes away', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = await open(t);
+  f.collect();
+  const line = () => f.drag(Array.from({ length: 80 }, (_, step) => [100 + step * 10, 100 + step % 7 * 30]));
+  f.pick('pen');
+  let lines = 0;
+  while (!f.sent.length) { line(); lines++; }
+  assert.ok(lines > 1);
+  assert.equal(f.changes().length, lines);
+  f.ack();
+  const savesTheLine = leave => {
+    const { length } = f.sent;
+    line();
+    assert.equal(f.sent.length, length);
+    leave();
+    assert.equal(f.sent.length, length + 1);
+    assert.equal(f.changes().filter(change => change.kind === 'put').length, 1);
+    f.ack();
+  };
+  savesTheLine(() => f.click('add'));
+  savesTheLine(() => f.click('toggle'));
+  f.click('toggle');
+  savesTheLine(() => f.hide());
+});
+
 test('an interrupted line leaves nothing: neither here nor for the class', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = await open(t);

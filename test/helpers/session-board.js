@@ -9,7 +9,10 @@ const words = batch => batch.changes.map(change => change.object?.text ?? change
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const snapshot = object => ({ revision: 1, pages: [{ id: 'first', objects: [object] }] });
 
+const SAVE_DELAY_MS = 1000;
+
 // `joined` is what the server says about the board when the page connects, `saved` is the board itself.
+// Finished changes are saved at once until a test calls `collect`.
 function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
   const { window } = new JSDOM(html, { runScripts: 'outside-only' });
   t.after(() => window.close());
@@ -19,10 +22,14 @@ function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
   const sent = [], views = [], drafts = [], requests = [], notices = [];
   const wide = new window.EventTarget();
   wide.matches = true;
-  let server = saved, resizeFrame;
+  let server = saved, resizeFrame, collecting = false;
   Object.assign(window, {
     ResizeObserver: class { constructor(callback) { resizeFrame = callback; } observe() {} },
-    TextEncoder, setTimeout, clearTimeout,
+    TextEncoder, clearTimeout,
+    setTimeout(run, delay) {
+      if (delay === SAVE_DELAY_MS && !collecting) return void run();
+      return setTimeout(run, delay);
+    },
     matchMedia: () => wide,
     scrollTo(_x, y) { window.scrollY = y; },
     fetch: async url => {
@@ -72,6 +79,12 @@ function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
     },
     // Open the words of the first label for typing.
     edit() { this.label().dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true })); },
+    // From here on the page collects changes before saving, as it does for real.
+    collect() { collecting = true; },
+    hide() {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new window.Event('visibilitychange'));
+    },
     mayLeave() { return window.dispatchEvent(new window.Event('beforeunload', { cancelable: true })); },
   };
 }

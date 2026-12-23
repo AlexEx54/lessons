@@ -1,13 +1,18 @@
 /* Keeps the board of one lesson in step with the server.
    `saved` is the last confirmed state, `flight` is the batch waiting for its answer and `pages` is the state
    to be saved. Whatever differs between them is still to be sent, so there is no separate queue.
-   `draft` lies on top: a line being drawn or an object being dragged. The class sees it at once, nobody keeps it. */
+   `draft` lies on top: a line being drawn or an object being dragged. The class sees it at once, nobody keeps it.
+   Finished changes are collected for a moment and saved together, until then the class sees them as a draft too. */
 (() => {
   'use strict';
 
   const { apply, advance, diff, validObject } = window.SessionBoardScene;
   // The lesson socket closes on a longer message.
   const MAX_MESSAGE_BYTES = 8192;
+  // The server writes the whole board every time, so a few strokes cost as much as one.
+  const SAVE_DELAY_MS = 1000;
+  // Save earlier when a draft would have little room left for the line being drawn.
+  const MAX_WAITING_BYTES = MAX_MESSAGE_BYTES / 2;
   // The class sees the teacher's hand about 20 times a second, a heavy line less often.
   const DRAFT_INTERVAL_MS = 50, DRAFT_BYTES_PER_MS = 50;
   // A viewer drops a draft that was never finished, for example when the teacher lost the connection.
@@ -15,13 +20,14 @@
   const encoder = new TextEncoder();
   const bytes = value => encoder.encode(JSON.stringify(value)).length;
 
+  const isPageChange = change => ['add-page', 'remove-page'].includes(change.kind);
   const targetId = change => change.objectId ?? change.object?.id;
 
   // `beforeLoad` lets the page put unfinished work into the board, `onChange` redraws it.
   function create({ sessionId, role, send, beforeLoad, onChange }) {
     const teacher = role === 'teacher';
     let connected = false, loading = null, conflict = false, readError = null, writeError = null;
-    let saved = null, flight = null, pages = [];
+    let saved = null, flight = null, pages = [], saveTimer = null;
     let draft = [], draftTimer = null, draftSize = 0, draftShown = false;
 
     const editable = () => Boolean(teacher && connected && saved && !loading && !readError && !conflict);
@@ -29,10 +35,14 @@
     const visible = () => apply(pages, draft);
     // A new label without words is not worth saving or showing yet.
     const sendable = change => change.kind !== 'put' || validObject(change.object);
-    const pendingDraft = () => saved ? diff(saved.pages, visible()).filter(sendable) : [];
-    const unsaved = () => Boolean(flight || pendingDraft().length);
+    // What the server has not been told yet.
+    const waiting = state => saved ? diff((flight ?? saved).pages, state).filter(sendable) : [];
+    const unsaved = () => Boolean(flight || waiting(visible()).length);
 
+    // Save now, or right after the answer to the batch on its way.
     function flush() {
+      window.clearTimeout(saveTimer);
+      saveTimer = null;
       if (!editable() || writeError || flight) return;
       const batch = { type: 'board-edit', id: crypto.randomUUID(), expectedRevision: saved.revision, changes: [] };
       let size = bytes(batch);
@@ -45,24 +55,26 @@
       if (batch.changes.length && send(batch)) flight = { id: batch.id, pages: apply(saved.pages, batch.changes) };
     }
 
+    // The class can open a new sheet only after it is saved, so sheets do not wait.
+    function scheduleSave() {
+      const changes = waiting(pages);
+      if (changes.some(isPageChange) || bytes(changes) > MAX_WAITING_BYTES) flush();
+      else saveTimer ??= window.setTimeout(flush, SAVE_DELAY_MS);
+    }
+
     function edit(changes) {
       pages = apply(pages, changes);
       draft = [];
       writeError = null;
-      flush();
-      if (flight && !diff(flight.pages, pages).length) {
-        // The class gets everything with the batch itself.
-        window.clearTimeout(draftTimer);
-        draftTimer = null;
-        draftShown = false;
-      } else scheduleDraft();
+      scheduleSave();
+      scheduleDraft();
       onChange();
     }
 
     function sendDraft() {
       draftTimer = null;
       if (!connected || !saved) return;
-      const changes = pendingDraft().filter(change => !['add-page', 'remove-page'].includes(change.kind) && isSaved(change.pageId));
+      const changes = waiting(visible()).filter(change => !isPageChange(change) && isSaved(change.pageId));
       if (!changes.length && !draftShown) return;
       const message = { type: 'board-draft', changes };
       draftSize = bytes(message);
@@ -90,7 +102,7 @@
     function receiveSaved({ revision }) {
       saved = { revision, pages: flight.pages };
       flight = null;
-      flush();
+      if (!saveTimer) flush();
       onChange();
     }
 
@@ -167,7 +179,7 @@
     }
 
     return {
-      edit, preview, receive, load, editable, unsaved, isSaved,
+      edit, preview, flush, receive, load, editable, unsaved, isSaved,
       get pages() { return pages; },
       get visible() { return visible(); },
       get ready() { return Boolean(saved); },
