@@ -73,6 +73,7 @@ body.modal-open {
   border-radius: 25px;
   background: #fff;
   box-shadow: 0 28px 80px rgba(47, 31, 115, 0.2);
+  scroll-padding-bottom: 130px; /* What is focused from the keyboard stops above the sticky footer, not under it. */
   transition: transform 200ms ease;
 }
 
@@ -344,10 +345,56 @@ body.modal-open {
 
 .class-list {
   display: grid;
-  max-height: 232px;
-  padding: 2px;
+  padding: 2px 2px 22px;
   gap: 8px;
-  overflow-y: auto;
+}
+
+.class-new {
+  padding-bottom: 22px;
+}
+
+/* Tall enough windows scroll only the classes, or the fields of a new class when they do not fit; in shorter ones the whole window scrolls under the footer. */
+@media (min-width: 721px) and (min-height: 620px) {
+  .class-dialog:has(.class-step--class:not([hidden])),
+  .class-step--class,
+  .class-step--class .class-dialog__content,
+  .class-existing {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .class-step--class,
+  .class-step--class .class-dialog__content,
+  .class-existing,
+  .class-list,
+  .class-new {
+    min-height: 0;
+  }
+
+  .class-step--class .class-dialog__grid {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .class-step--class .class-dialog__content {
+    align-self: stretch;
+  }
+
+  .class-step--class .class-mode {
+    align-self: flex-start;
+  }
+
+  .class-list {
+    max-height: 436px;
+    overflow-y: auto;
+  }
+
+  /* The side padding leaves room for the focus rings of the fields. */
+  .class-new {
+    margin-inline: -6px;
+    padding-inline: 6px;
+    overflow-y: auto;
+  }
 }
 
 .class-option {
@@ -427,57 +474,6 @@ body.modal-open {
   font-size: 13px;
 }
 
-.class-link-preview {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  align-items: start;
-  margin-top: 22px;
-  gap: 10px;
-}
-
-.class-link-preview__icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  color: var(--purple);
-  background: #f0ecff;
-}
-
-.class-link-preview__icon svg {
-  width: 23px;
-  height: 23px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.class-link-preview > div {
-  display: flex;
-  flex-wrap: wrap;
-  padding-top: 7px;
-  gap: 4px 7px;
-  min-width: 0;
-  font-size: 13px;
-}
-
-.class-link-preview strong {
-  min-width: 0;
-  color: var(--purple);
-  word-break: break-all;
-  user-select: all;
-}
-
-.class-link-preview small {
-  flex-basis: 100%;
-  margin-top: 6px;
-  color: #898ba8;
-  font-size: 11px;
-}
-
 .class-dialog__visual {
   min-width: 0;
 }
@@ -489,13 +485,20 @@ body.modal-open {
   filter: drop-shadow(0 16px 20px rgba(91, 54, 204, 0.11));
 }
 
+/* The buttons stay in view while the content scrolls. The footer covers the side and bottom padding of the window, so nothing shows around it. */
 .class-dialog__footer {
+  position: sticky;
+  bottom: -26px;
+  z-index: 2;
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  margin-top: 30px;
-  padding-top: 22px;
+  margin: 0 -54px -26px;
+  padding: 18px 54px 26px;
+  gap: 20px;
   border-top: 1px solid #eceaf5;
+  background: #fff;
 }
 
 .class-dialog__cancel {
@@ -764,25 +767,8 @@ body.modal-open {
   font-size: 20px;
 }
 
-/* The buttons stay in view while the lessons scroll. The footer covers the side and bottom padding of the window, so nothing shows around it. */
-.class-dialog__footer--picker {
-  position: sticky;
-  bottom: -26px;
-  z-index: 2;
-  flex: none;
-  margin: 0 -54px -26px;
-  padding: 18px 54px 26px;
-  gap: 20px;
-  background: #fff;
-}
-
 .class-dialog__footer--picker .class-dialog__next {
   min-width: 220px;
-}
-
-/* A card focused from the keyboard stops above the footer, not under it. */
-.class-dialog:has(.class-step--picker:not([hidden])) {
-  scroll-padding-bottom: 130px;
 }
 
 .lesson-picker__chosen {
@@ -1138,16 +1124,16 @@ body.modal-open {
   }
 
   .class-dialog__footer {
+    bottom: -20px;
     align-items: stretch;
-    margin-top: 22px;
+    margin: 0 -22px -20px;
+    padding: 14px 22px 20px;
+    gap: 12px;
   }
 
   .class-dialog__footer--picker {
-    bottom: -20px;
     flex-wrap: wrap;
-    margin: 18px -22px -20px;
-    padding: 14px 22px 20px;
-    gap: 12px;
+    margin-top: 18px;
   }
 
   .class-dialog__footer--picker .class-dialog__next {

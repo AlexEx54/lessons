@@ -252,10 +252,10 @@ test('the lesson preview gets the class modal, while live lessons keep the plain
 
   assert.doesNotMatch(player, /id="class-modal"|class-modal\.(?:css|js)/);
   assert.match(preview, /href="\/assets\/class-modal\.css" \/>\n  <link rel="stylesheet" href="\/assets\/class-plan\.css" \/>\n  <link rel="stylesheet" href="\/assets\/lesson-program-view\.css" \/>\n<\/head>/);
-  assert.deepEqual(scripts.slice(-7), ['/assets/class-invite.js', '/assets/schedule-calendar.js', '/assets/week-grid.js', '/assets/slot-picker.js', '/assets/class-plan.js', '/assets/lesson-program-view.js', '/assets/class-modal.js']);
+  assert.deepEqual(scripts.slice(-6), ['/assets/schedule-calendar.js', '/assets/week-grid.js', '/assets/slot-picker.js', '/assets/class-plan.js', '/assets/lesson-program-view.js', '/assets/class-modal.js']);
   assert.equal((preview.match(/id="class-modal"/g) || []).length, 1);
   assert.equal((preview.match(/id="slot-picker"/g) || []).length, 1);
-  assert.match(preview, /id="slot-picker"[\s\S]*src="\/assets\/class-invite\.js"[\s\S]*<\/body>/);
+  assert.match(preview, /id="slot-picker"[\s\S]*src="\/assets\/schedule-calendar\.js"[\s\S]*<\/body>/);
 });
 
 test('teacher sees tariff link with trial gift icon or inactive label in both profile menus', async () => {

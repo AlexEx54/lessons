@@ -386,7 +386,7 @@ test('expired trial blocks new sessions while allowing idempotent retries, resch
 });
 
 test('invite names transliterate Russian, normalize punctuation and have a bounded fallback', () => {
-  const { slug } = require('../assets/class-invite.js');
+  const { slug } = require('../lib/class-invite.js');
   assert.equal(slug(' Анна English! '), 'anna-english');
   assert.equal(slug('Группа B1 — Пётр'), 'gruppa-b1-petr');
   assert.equal(slug('Café / English'), 'cafe-english');

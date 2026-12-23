@@ -12,8 +12,6 @@
   const levelChoice = document.getElementById('class-level-choice');
   const ageChoice = document.getElementById('class-age-choice');
   const profileChoices = [levelChoice, ageChoice];
-  const classLinkPreview = document.getElementById('class-link-preview');
-  const classLinkValue = document.getElementById('class-link-value');
   const classListStatus = document.getElementById('class-list-status');
   const classListRetry = document.getElementById('class-list-retry');
   const classModeTabs = document.getElementById('class-mode');
@@ -99,14 +97,6 @@
     return false;
   }
 
-  function updateClassLink() {
-    const link = classMode === 'new'
-      ? `${window.location.origin}/join/${window.ClassInvite.slug(classNameInput.value)}-…`
-      : selectedClass() && new URL(selectedClass().invitePath, window.location.origin).href;
-    classLinkPreview.hidden = !classesLoaded || !link;
-    classLinkValue.textContent = link || '';
-  }
-
   function setClassMode(mode) {
     classMode = mode;
     classError.textContent = '';
@@ -117,7 +107,6 @@
     });
     classExistingPanel.hidden = !classesLoaded || mode !== 'existing';
     classNewPanel.hidden = !classesLoaded || mode !== 'new';
-    updateClassLink();
   }
 
   function focusClassStep() {
@@ -185,7 +174,6 @@
       option.setAttribute('aria-checked', String(isSelected));
       if (isSelected && shouldFocus) option.focus();
     });
-    updateClassLink();
   }
 
   // Existing classes are offered first; a teacher without classes only sees the new-class form.
@@ -651,10 +639,7 @@
   classModal.querySelectorAll('[data-close-class-modal]').forEach(button => {
     button.addEventListener('click', closeClassModal);
   });
-  classNameInput.addEventListener('input', () => {
-    classError.textContent = '';
-    updateClassLink();
-  });
+  classNameInput.addEventListener('input', () => { classError.textContent = ''; });
   profileChoices.forEach(group => Chips.bind(group, () => { classError.textContent = ''; }));
   classSearch.addEventListener('input', renderClassList);
   classListRetry.addEventListener('click', () => { classesLoading = loadClasses(); });

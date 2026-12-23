@@ -5,7 +5,7 @@ const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const { renderClassModalKit } = require('../lib/class-modal-kit.js');
 
-const SCRIPTS = ['choice-chips', 'class-invite', 'schedule-calendar', 'class-plan', 'lesson-program-view', 'class-modal']
+const SCRIPTS = ['choice-chips', 'schedule-calendar', 'class-plan', 'lesson-program-view', 'class-modal']
   .map(name => fs.readFileSync(require.resolve(`../assets/${name}.js`), 'utf8'));
 const GRAMMAR = [
   { key: 'to-be', level: 'A1', title: 'to be', hint: '' },
