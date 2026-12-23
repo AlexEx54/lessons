@@ -33,11 +33,14 @@
     return taken;
   }
 
-  // rank({ lessons, grammar, profile: { level, age }, history }) → { nextPoint, items: [{ lesson, state, at }] }
+  // rank({ lessons, grammar, profile: { level, age }, history })
+  //   → { profile, nextPoint, heldPoints, items: [{ lesson, state, at }], marks }
   // lessons: library cards in the library order; grammar: the program points in program order;
   // history: the class sessions with library_lesson_id, grammar_point, held and scheduled_at.
   // state is 'next', 'planned', 'held' or null; at is the date of a planned or held lesson.
-  // A class without a level and age (created before they existed) gets only the planned and held marks.
+  // A class without a level and age (created before they existed) gets only the planned and held marks, and its profile is null.
+  // heldPoints: keys of the grammar points the class has had a held session on, whichever lesson taught them.
+  // marks: the items that have a state, by lesson id.
   function rank({ lessons, grammar, profile, history }) {
     const points = new Map(grammar.map((point, index) => [point.key, { point, index }]));
     const levels = [...new Set(grammar.map(point => point.level))];
@@ -74,7 +77,13 @@
       const mark = taken.get(lesson.id);
       return { lesson, state: mark?.state ?? null, at: mark?.at ?? null };
     });
-    return { nextPoint, items };
+    return {
+      profile: known ? { level: profile.level, age: profile.age } : null,
+      nextPoint,
+      heldPoints: new Set(history.filter(session => session.held && session.grammar_point).map(session => session.grammar_point)),
+      items,
+      marks: new Map(items.filter(item => item.state).map(item => [item.lesson.id, item])),
+    };
   }
 
   // «Дальше по программе», «Проводили 9 ноября» or «Запланировано на 1 декабря»: one wording on every page.

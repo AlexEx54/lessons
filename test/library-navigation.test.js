@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 const { createDocument } = require('./helpers/lesson-dom.js');
 const ClassPlan = require('../assets/class-plan.js');
-const source = fs.readFileSync(require.resolve('../assets/library.js'), 'utf8');
+const sources = ['../assets/lesson-program-view.js', '../assets/library.js'].map(file => fs.readFileSync(require.resolve(file), 'utf8'));
 
 async function openLibrary(search = '', saved = null) {
   const document = createDocument();
@@ -40,11 +40,12 @@ async function openLibrary(search = '', saved = null) {
     history: { replaceState: (_, title, url) => { window.location = url; } },
     localStorage: { getItem: () => JSON.stringify(saved), setItem: (_, value) => { saved = JSON.parse(value); } },
   };
-  vm.runInNewContext(source, {
+  const context = vm.createContext({
     window, document, URL, URLSearchParams, Option: function Option() {},
     fetch: async url => ({ ok: true, json: async () => responses[url] }),
     getComputedStyle: () => ({ gridTemplateColumns: '300px' }), requestAnimationFrame: fn => fn(),
   });
+  sources.forEach(source => vm.runInContext(source, context));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(byId('library-error').hidden, true);
   return {

@@ -110,3 +110,13 @@ test('the marks read the same on every page', () => {
   assert.equal(markText({ state: 'held', at: '2026-11-09T12:00:00.000Z' }), 'Проводили 9 ноября');
   assert.equal(markText({ state: 'planned', at: '2026-12-01T12:00:00.000Z' }), 'Запланировано на 1 декабря');
 });
+
+test('the result names the held points and marks only the lessons that have a state', () => {
+  const past = lesson('a2-past', 'past-simple'), goingTo = lesson('a2-going-to', 'going-to'), will = lesson('a2-will', 'will');
+  const history = [held(past, '2026-11-01T10:00:00.000Z'), planned(goingTo, '2099-12-01T10:00:00.000Z')];
+  const result = rank({ lessons: [past, goingTo, will], grammar, profile: { ...a2Teens, name: 'Club' }, history });
+  assert.deepEqual(result.profile, a2Teens);
+  assert.deepEqual([...result.heldPoints], ['past-simple']);
+  assert.deepEqual([...result.marks].map(([id, item]) => [id, item.state]).sort(), [['a2-going-to', 'planned'], ['a2-past', 'held'], ['a2-will', 'next']]);
+  assert.equal(rank({ lessons: [past], grammar, profile: { level: null, age: null }, history }).profile, null);
+});

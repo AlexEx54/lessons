@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const ProgramView = window.LessonProgramView;
   const PAGE_SIZE = 8;
   let libraryLessons = [];
   let filtered = [];
@@ -15,25 +16,12 @@
     Grammar: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4h10M7 9h10M7 14h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M5 20h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z" stroke="currentColor" stroke-width="1.7"/></svg>',
   };
 
-  // Format icons of the program view, keyed by the card's format: one stroke and size, bigger than the skill icons.
-  const formatIcon = paths => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-  const formatIcons = {
-    caseFiles: formatIcon('<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6M7.5 10h5"/>'),
-    reading: formatIcon('<path d="M12 6.8C10.2 5.5 7.8 5 4 5v12.6c3.8 0 6.2.5 8 1.9 1.8-1.4 4.2-1.9 8-1.9V5c-3.8 0-6.2.5-8 1.8Z"/><path d="M12 6.8v12.7"/>'),
-    video: formatIcon('<circle cx="12" cy="12" r="9"/><path d="M10.2 8.9v6.2a.5.5 0 0 0 .77.42l4.8-3.1a.5.5 0 0 0 0-.84l-4.8-3.1a.5.5 0 0 0-.77.42Z" fill="currentColor" stroke-width="1"/>'),
-    debate: formatIcon('<path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h7.5A2.5 2.5 0 0 1 16 6.5v3.5a2.5 2.5 0 0 1-2.5 2.5H9l-3.5 3v-3A2.5 2.5 0 0 1 3.5 10V6.5Z"/><path d="M19.5 9.6A2.4 2.4 0 0 1 20.5 11.5V15a2.5 2.5 0 0 1-2 2.45V20l-3-2.5H12a2.5 2.5 0 0 1-2.2-1.3"/>'),
-    situation: formatIcon('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>'),
-    lesson: formatIcon('<path d="M14 3.5H7A2 2 0 0 0 5 5.5v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5l-5-5Z"/><path d="M14 3.5v5h5M8.5 13h7M8.5 16.5h4.5"/>'),
-  };
-  const AGES = ['9-11', '12-14', '15-18', 'adults'];
-  const VISIBLE_PILLS = 5;
   const VIEW_STORAGE_KEY = 'easyclass.libraryView';
 
   // view: «По программе» or «Все уроки»; tab: the level open in the program view, never 'all'.
   const state = { view: 'all', tab: null, age: 'all', level: 'all', category: 'all', query: '' };
   let viewChosen = false;
   let program = null;
-  let grammarPoints = new Map();
   const programList = document.getElementById('program');
   const levelChips = [...document.querySelectorAll('[data-filter="level"] .chip')];
   const grid = document.getElementById('lesson-grid');
@@ -45,7 +33,7 @@
   let classes = [];
   // The class chosen in «Для класса» with its sessions, and what ClassPlan makes of them for the current render.
   let chosenClass = null;
-  let ranking = null;
+  let plan = null;
   let classRequest = 0;
 
   function showToast(message) {
@@ -201,9 +189,9 @@
   }
 
   // «Дальше по программе», «Проводили 9 ноября»: where the lesson stands for the chosen class.
-  function classMark(lesson, variant = '') {
-    const mark = ranking?.marks.get(lesson.id);
-    return mark ? `<span class="plan-mark plan-mark--${mark.state} ${variant}">${escapeHtml(window.ClassPlan.markText(mark))}</span>` : '';
+  function classMark(lesson) {
+    const mark = plan?.marks.get(lesson.id);
+    return mark ? `<span class="plan-mark plan-mark--${mark.state} plan-mark--cover">${escapeHtml(window.ClassPlan.markText(mark))}</span>` : '';
   }
 
   function lessonCard(source) {
@@ -211,7 +199,7 @@
     const article = document.createElement('article');
     article.className = 'lesson-card';
     article.innerHTML = `
-      <div class="lesson-cover"><img src="${lesson.cover}" alt="" loading="lazy" decoding="async" />${classMark(source, 'plan-mark--cover')}</div>
+      <div class="lesson-cover"><img src="${lesson.cover}" alt="" loading="lazy" decoding="async" />${classMark(source)}</div>
       <div class="lesson-body">
         <h3>${lesson.title}</h3>
         <p class="lesson-facts">${lesson.age_label} <span>•</span> ${lesson.level}${lesson.season_label ? ` <span>•</span> ${lesson.season_label}` : ''}</p>
@@ -263,102 +251,24 @@
 
   // Full rebuild — only when the lesson set or filters change. A chosen class puts its lessons in the program order.
   function resetList() {
-    filtered = (ranking?.lessons ?? libraryLessons).filter(lesson => (state.level === 'all' || lesson.level === state.level) && matchesFilters(lesson));
+    filtered = (plan?.items.map(item => item.lesson) ?? libraryLessons).filter(lesson => (state.level === 'all' || lesson.level === state.level) && matchesFilters(lesson));
     shown = 0;
     grid.replaceChildren();
     grid.hidden = false; // A hidden grid has no tracks to measure.
     appendPage();
   }
 
-  // A lesson sits under its grammar point's level; a lesson without grammar sits under its own level.
-  function programLevel(lesson) {
-    return grammarPoints.get(lesson.grammar_point)?.level ?? lesson.level;
-  }
-
-  function byLevelAgeTitle(a, b) {
-    return a.level.localeCompare(b.level) || AGES.indexOf(a.age) - AGES.indexOf(b.age) || a.title.localeCompare(b.title, 'en');
-  }
-
-  // Grammar rows of one level in program order, then the lessons of that level without grammar.
-  function programRows(level) {
-    const rows = program.grammar.filter(point => point.level === level).map((point, index) => ({
-      key: point.key, number: index + 1, title: point.title, hint: point.hint,
-      lessons: libraryLessons.filter(lesson => lesson.grammar_point === point.key),
-    }));
-    rows.push({ number: null, title: 'Без грамматики', hint: 'уроки на тему, без отдельной грамматики',
-      lessons: libraryLessons.filter(lesson => !grammarPoints.has(lesson.grammar_point) && lesson.level === level) });
-    return rows;
-  }
-
-  // «Family · 12–14 лет · B1 · Хэллоуин»: the level is shown only when it differs from the grammar point's.
-  function lessonPill(lesson, level) {
-    const pill = document.createElement('a');
-    pill.className = 'lesson-pill';
-    pill.href = `/library/${encodeURIComponent(lesson.id)}`;
-    const format = lesson.format_label ? `role="img" aria-label="${escapeHtml(lesson.format_label)}" title="${escapeHtml(lesson.format_label)}"` : 'aria-hidden="true"';
-    const age = lesson.level === level ? escapeHtml(lesson.age_label) : `<b>${escapeHtml(lesson.level)}</b> ${escapeHtml(lesson.age_label)}`;
-    const facts = [isNextLesson(lesson) ? '' : classMark(lesson), age, escapeHtml(lesson.season_label ?? '')].filter(Boolean).join(' · ');
-    pill.classList.toggle('lesson-pill--next', isNextLesson(lesson));
-    pill.innerHTML = `<span class="lesson-pill__icon" ${format}>${formatIcons[lesson.format] ?? formatIcons.lesson}</span>
-      <span class="lesson-pill__text"><span class="lesson-pill__title">${escapeHtml(lesson.title)}</span>
-      <span class="lesson-pill__facts">${facts}</span></span>`;
-    return pill;
-  }
-
-  // Pills beyond the first ones wait behind «Ещё N»; it opens only its own row, until the next render.
-  function morePills(hiddenPills) {
-    hiddenPills.forEach(pill => { pill.hidden = true; });
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'lesson-pill lesson-pill--more';
-    button.textContent = `Ещё ${hiddenPills.length}`;
-    button.addEventListener('click', () => {
-      hiddenPills.forEach(pill => { pill.hidden = false; });
-      hiddenPills[0].focus();
-      button.remove();
-    });
-    return button;
-  }
-
-  const isNextLesson = lesson => ranking?.marks.get(lesson.id)?.state === 'next';
-
-  // A class with a level and age dims the lessons for other ages, except the ones it took or takes next.
-  function fitsClass(lesson) {
-    const age = ranking?.profileKnown && chosenClass.item.age;
-    return !age || lesson.age === age || ranking.marks.has(lesson.id);
-  }
-
-  // Filters dim the lessons that miss them instead of hiding them, so rows stay put; the matching ones go first.
-  function programRow(row, level) {
-    const item = document.createElement('li');
-    const isNext = Boolean(row.key) && row.key === ranking?.nextPoint?.key;
-    const isHeld = Boolean(row.key) && Boolean(ranking?.heldPoints.has(row.key));
-    item.className = ['program-row', !row.number && 'program-row--free', isNext && 'program-row--next', isHeld && 'program-row--held']
-      .filter(Boolean).join(' ');
-    item.innerHTML = `<div class="program-row__point"><span class="program-row__number" aria-hidden="true">${row.number ?? ''}</span>
-      <div>${isNext ? '<span class="program-row__next">Дальше</span>' : ''}<h3>${escapeHtml(row.title)}</h3>
-      <p>${escapeHtml(row.hint)}${isHeld ? '<span class="visually-hidden"> — пройдено</span>' : ''}</p></div></div>
-      <div class="program-row__lessons"></div>`;
-    const lessons = item.querySelector('.program-row__lessons');
-    if (!row.lessons.length) {
-      lessons.innerHTML = '<span class="program-row__none">нет уроков</span>';
-      return item;
-    }
-    const matching = new Set(row.lessons.filter(lesson => matchesFilters(lesson) && fitsClass(lesson)));
-    const pills = row.lessons.sort((a, b) => matching.has(b) - matching.has(a) || isNextLesson(b) - isNextLesson(a) || byLevelAgeTitle(a, b)).map(lesson => {
-      const pill = lessonPill(lesson, level);
-      pill.classList.toggle('lesson-pill--dimmed', !matching.has(lesson));
-      return pill;
-    });
-    lessons.append(...pills);
-    if (pills.length > VISIBLE_PILLS) lessons.append(morePills(pills.slice(VISIBLE_PILLS)));
-    return item;
+  function previewLink(lesson) {
+    const link = document.createElement('a');
+    link.href = `/library/${encodeURIComponent(lesson.id)}`;
+    return link;
   }
 
   // Admins see every grammar point of the level, so the gaps of the library show; teachers see points with lessons.
   function renderProgram() {
-    const rows = programRows(state.tab).filter(row => row.lessons.length || (isAdmin && row.number));
-    programList.replaceChildren(...rows.map(row => programRow(row, state.tab)));
+    const rows = ProgramView.rows({ lessons: libraryLessons, grammar: program.grammar, level: state.tab })
+      .filter(row => row.lessons.length || (isAdmin && row.number));
+    programList.replaceChildren(...rows.map(row => ProgramView.renderRow(row, { plan, matches: matchesFilters, createPill: previewLink })));
     programList.hidden = rows.length === 0;
     setEmptyText(`На уровне ${state.tab} пока нет уроков`);
     empty.hidden = rows.length > 0;
@@ -402,36 +312,25 @@
     levelChips.forEach(chip => chip.classList.toggle('chip--active', chip.dataset.value === level));
   }
 
-  function rankForClass() {
-    const { item, history } = chosenClass;
-    const { nextPoint, items } = window.ClassPlan.rank({ lessons: libraryLessons, grammar: program.grammar, profile: item, history });
-    return {
-      profileKnown: Boolean(item.level && item.age),
-      nextPoint,
-      lessons: items.map(entry => entry.lesson),
-      // Grammar points the class has had a held session on, whichever lesson taught them.
-      heldPoints: new Set(history.filter(session => session.held && session.grammar_point).map(session => session.grammar_point)),
-      marks: new Map(items.filter(entry => entry.state).map(entry => [entry.lesson.id, entry])),
-    };
-  }
-
   function renderClassHint() {
     classHint.hidden = !chosenClass;
     if (!chosenClass) return;
     const { item } = chosenClass;
-    if (!ranking.profileKnown) {
+    if (!plan.profile) {
       classHint.innerHTML = 'У класса не указаны уровень и возраст. <a href="/classes">Укажите их</a>, и уроки подберутся по программе.';
       return;
     }
-    const next = ranking.nextPoint
-      ? `Дальше по программе: <b>${escapeHtml(ranking.nextPoint.title)}</b>.`
+    const next = plan.nextPoint
+      ? `Дальше по программе: <b>${escapeHtml(plan.nextPoint.title)}</b>.`
       : `На уровне ${escapeHtml(item.level)} не осталось уроков на новые темы.`;
     classHint.innerHTML = `Программа для ${escapeHtml(item.level)} · ${escapeHtml(item.age_label)}. ${next}`;
   }
 
   function render() {
     const isProgram = state.view === 'program';
-    ranking = chosenClass ? rankForClass() : null;
+    plan = chosenClass && window.ClassPlan.rank({
+      lessons: libraryLessons, grammar: program.grammar, profile: chosenClass.item, history: chosenClass.history,
+    });
     renderClassHint();
     markControls();
     programList.hidden = !isProgram;
@@ -531,7 +430,7 @@
     }
     writeClassToUrl(item?.id);
     render();
-    if (reveal && state.view === 'program' && ranking?.nextPoint) {
+    if (reveal && state.view === 'program' && plan?.nextPoint) {
       // Measure after the loading message above the program has disappeared.
       const next = programList.querySelector('.program-row--next');
       if (next) requestAnimationFrame(() => next.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
@@ -558,9 +457,8 @@
       if (!Array.isArray(payload.lessons)) throw new Error('Не удалось загрузить библиотеку.');
       libraryLessons = payload.lessons;
       program = programData;
-      grammarPoints = new Map(program.grammar.map(point => [point.key, point]));
       // The program view opens on the first level that has lessons.
-      state.tab ??= levelChips.map(chip => chip.dataset.value).find(level => libraryLessons.some(lesson => programLevel(lesson) === level)) ?? levelChips[0].dataset.value;
+      state.tab ??= levelChips.map(chip => chip.dataset.value).find(level => libraryLessons.some(lesson => ProgramView.levelOf(lesson, program.grammar) === level)) ?? levelChips[0].dataset.value;
       const params = new URLSearchParams(window.location.search);
       const classId = params.get('class');
       if (classId) await chooseClass(classId, { reveal: true, linkedView: params.get('view') === 'all' ? 'all' : 'program' });
