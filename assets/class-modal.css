@@ -734,8 +734,85 @@ body.modal-open {
   font-size: 20px;
 }
 
+/* The buttons stay in view while the lessons scroll. The footer covers the side and bottom padding of the window, so nothing shows around it. */
 .class-dialog__footer--picker {
-  margin-top: 15px;
+  position: sticky;
+  bottom: -26px;
+  z-index: 2;
+  flex: none;
+  margin: 0 -54px -26px;
+  padding: 18px 54px 26px;
+  gap: 20px;
+  background: #fff;
+}
+
+.class-dialog__footer--picker .class-dialog__next {
+  min-width: 220px;
+}
+
+/* A card focused from the keyboard stops above the footer, not under it. */
+.class-dialog:has(.class-step--picker:not([hidden])) {
+  scroll-padding-bottom: 130px;
+}
+
+.lesson-picker__chosen {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  justify-content: start;
+  flex: 1;
+  min-width: 0;
+  gap: 3px 12px;
+}
+
+.lesson-picker__chosen small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.lesson-picker__chosen strong {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lesson-picker__chosen .lesson-picker__chosen-title--empty {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.lesson-picker__chosen a {
+  align-self: center;
+  color: #4b20e8;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Tall enough windows scroll only the lessons; in shorter ones the whole window scrolls under the footer.
+   The side padding leaves room for the shadows and focus rings of the cards. */
+@media (min-width: 721px) and (min-height: 700px) {
+  .class-dialog:has(.class-step--picker:not([hidden])),
+  .class-step--picker {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .class-step--picker {
+    min-height: 0;
+  }
+
+  .lesson-picker__list {
+    min-height: 0;
+    margin: 0 -14px;
+    padding: 4px 14px 18px;
+    overflow-y: auto;
+  }
+
+  .recommendation-track {
+    margin-top: 0;
+  }
 }
 
 .class-step--completion {
@@ -1031,6 +1108,23 @@ body.modal-open {
   .class-dialog__footer {
     align-items: stretch;
     margin-top: 22px;
+  }
+
+  .class-dialog__footer--picker {
+    bottom: -20px;
+    flex-wrap: wrap;
+    margin: 18px -22px -20px;
+    padding: 14px 22px 20px;
+    gap: 12px;
+  }
+
+  .class-dialog__footer--picker .class-dialog__next {
+    min-width: 0;
+  }
+
+  .lesson-picker__chosen {
+    flex-basis: 100%;
+    order: -1;
   }
 
   .class-dialog__cancel {

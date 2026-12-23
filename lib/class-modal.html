@@ -97,7 +97,7 @@
       </footer>
     </div>
 
-    <div class="class-step" data-class-step="2" hidden>
+    <div class="class-step class-step--picker" data-class-step="2" hidden>
       <header class="lesson-picker__heading">
         <div>
           <span>Шаг 2 из 3</span>
@@ -119,16 +119,23 @@
           <small id="class-time-zone"></small>
         </label>
       </div>
-      <button id="class-retry-lessons" type="button" hidden>Попробовать ещё раз</button>
-      <div class="recommendation-status" id="recommendation-status" role="status">Загружаем рекомендации…</div>
-      <div class="recommendation-track" id="recommendation-track" role="radiogroup" aria-labelledby="lesson-picker-title"></div>
+      <div class="lesson-picker__list" id="lesson-picker-list">
+        <button id="class-retry-lessons" type="button" hidden>Попробовать ещё раз</button>
+        <div class="recommendation-status" id="recommendation-status" role="status">Загружаем рекомендации…</div>
+        <div class="recommendation-track" id="recommendation-track" role="radiogroup" aria-labelledby="lesson-picker-title"></div>
 
-      <button class="lesson-picker__library" type="button" id="class-all-lessons">
-        Не нашли подходящий? Открыть всю библиотеку <span aria-hidden="true">→</span>
-      </button>
+        <button class="lesson-picker__library" type="button" id="class-all-lessons">
+          Не нашли подходящий? Открыть всю библиотеку <span aria-hidden="true">→</span>
+        </button>
+      </div>
 
       <footer class="class-dialog__footer class-dialog__footer--picker">
         <button class="class-dialog__cancel" id="class-back-button" type="button">Назад</button>
+        <div class="lesson-picker__chosen" id="chosen-lesson" hidden>
+          <small>Выбранный урок</small>
+          <strong id="chosen-lesson-title"></strong>
+          <a id="chosen-lesson-link" target="_blank" rel="noopener">Посмотреть<span class="visually-hidden"> урок в новой вкладке</span></a>
+        </div>
         <button class="class-dialog__next" id="attach-lesson-button" type="button" disabled>
           Прикрепить урок
           <span aria-hidden="true">→</span>

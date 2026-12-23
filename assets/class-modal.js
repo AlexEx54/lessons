@@ -23,6 +23,10 @@
   const classBackButton = document.getElementById('class-back-button');
   const attachLessonButton = document.getElementById('attach-lesson-button');
   const classProgress = document.getElementById('class-progress');
+  const lessonPickerList = document.getElementById('lesson-picker-list');
+  const chosenLessonBox = document.getElementById('chosen-lesson');
+  const chosenLessonTitle = document.getElementById('chosen-lesson-title');
+  const chosenLessonLink = document.getElementById('chosen-lesson-link');
   const recommendationTrack = document.getElementById('recommendation-track');
   const recommendationStatus = document.getElementById('recommendation-status');
   const lessonPickerHint = document.getElementById('lesson-picker-hint');
@@ -49,8 +53,7 @@
   let classRequest = 0;
   let classMode = 'existing';
   let selectedClassId = null;
-  let recommendationLessons = [];
-  let selectedRecommendationId = null;
+  let selectedLessonId = null;
   let preferredLessonId = null;
   let allRecommendations = [];
   let showAllLessons = false;
@@ -225,7 +228,7 @@
       return;
     }
     createdSession = null;
-    selectedRecommendationId = lessonId;
+    selectedLessonId = lessonId;
     preferredLessonId = lessonId;
     selectedClassId = classId;
     classMode = 'existing';
@@ -313,7 +316,7 @@
     card.type = 'button';
     card.dataset.lessonId = lesson.id;
     card.setAttribute('role', 'radio');
-    card.setAttribute('aria-checked', String(lesson.id === selectedRecommendationId));
+    card.setAttribute('aria-checked', String(lesson.id === selectedLessonId));
     card.setAttribute('aria-label', [lesson.title, `уровень ${lesson.level}`, lesson.planState && planMark(lesson)].filter(Boolean).join(', '));
 
     const cover = document.createElement('span');
@@ -369,24 +372,36 @@
     return card;
   }
 
+  // The choice belongs to the window, not to the shown cards: a search or another view may hide the chosen lesson.
+  const chosenLesson = () => allRecommendations.find(lesson => lesson.id === selectedLessonId);
+
+  function showChosenLesson() {
+    const lesson = chosenLesson();
+    chosenLessonBox.hidden = loadingRecommendations;
+    chosenLessonTitle.textContent = lesson?.title ?? 'Пока не выбран';
+    chosenLessonTitle.classList.toggle('lesson-picker__chosen-title--empty', !lesson);
+    chosenLessonLink.hidden = !lesson;
+    if (lesson) chosenLessonLink.href = `/library/${encodeURIComponent(lesson.id)}`;
+    attachLessonButton.disabled = savingClass || loadingRecommendations || !lesson;
+  }
+
   function selectRecommendation(lessonId, shouldFocus = false) {
-    selectedRecommendationId = lessonId;
+    selectedLessonId = lessonId;
     recommendationTrack.querySelectorAll('.recommendation-card').forEach(card => {
       const isSelected = card.dataset.lessonId === lessonId;
       card.setAttribute('aria-checked', String(isSelected));
       if (isSelected && shouldFocus) card.focus();
     });
-    attachLessonButton.disabled = savingClass || loadingRecommendations || !selectedRecommendationId;
+    showChosenLesson();
   }
 
   function renderRecommendations(lessons) {
-    recommendationLessons = lessons;
-    selectedRecommendationId = lessons.some(lesson => lesson.id === selectedRecommendationId) ? selectedRecommendationId : null;
     const fragment = document.createDocumentFragment();
     lessons.forEach(lesson => fragment.append(createRecommendationCard(lesson)));
     recommendationTrack.replaceChildren(fragment);
     recommendationStatus.textContent = lessons.length ? '' : allRecommendations.length ? 'По вашему запросу уроков не найдено.' : 'Пока нет опубликованных уроков, доступных для назначения.';
-    attachLessonButton.disabled = savingClass || loadingRecommendations || !selectedRecommendationId;
+    lessonPickerList.scrollTop = 0;
+    showChosenLesson();
   }
 
   function filterRecommendations() {
@@ -438,13 +453,13 @@
   async function loadRecommendations() {
     const request = ++recommendationRequest;
     loadingRecommendations = true;
-    recommendationLessons = [];
+    allRecommendations = [];
     recommendationTrack.replaceChildren();
     lessonPickerHint.textContent = defaultPickerHint;
     document.getElementById('class-all-lessons').hidden = true;
     document.getElementById('class-retry-lessons').hidden = true;
     recommendationStatus.textContent = 'Загружаем рекомендации…';
-    attachLessonButton.disabled = true;
+    showChosenLesson();
     try {
       const [library, program, plannedClass] = await Promise.all([fetchJson('/api/library'), loadProgram(), loadPlannedClass()]);
       if (request !== recommendationRequest) return;
@@ -460,7 +475,6 @@
     } catch {
       if (request !== recommendationRequest) return;
       loadingRecommendations = false;
-      allRecommendations = [];
       renderRecommendations([]);
       recommendationStatus.textContent = 'Не удалось загрузить уроки. Попробуйте ещё раз.';
       document.getElementById('class-retry-lessons').hidden = false;
@@ -473,13 +487,13 @@
     savingClass = value;
     classDialog.setAttribute('aria-busy', String(value));
     classDialog.querySelectorAll('button, input').forEach(element => { element.disabled = value; });
-    attachLessonButton.disabled = value || !selectedRecommendationId;
+    attachLessonButton.disabled = value || !chosenLesson();
     attachLessonButton.querySelector('span').textContent = value ? '…' : '→';
   }
 
   async function saveClass() {
     if (savingClass) return;
-    const lesson = recommendationLessons.find(item => item.id === selectedRecommendationId);
+    const lesson = chosenLesson();
     if (!lesson) return;
     classError.textContent = '';
     if (!classTimeInput.checkValidity()) { classTimeInput.reportValidity(); return; }
@@ -507,7 +521,7 @@
           return;
         }
         if (response.status === 409) {
-          selectedRecommendationId = null;
+          selectedLessonId = null;
           await loadRecommendations();
         }
         throw new Error(result.error || 'Не удалось запланировать занятие.');
@@ -526,6 +540,7 @@
       window.requestAnimationFrame(() => copyClassLinkButton.focus());
     } catch (error) {
       classError.textContent = error.message || 'Не удалось запланировать занятие. Попробуйте ещё раз.';
+      classError.scrollIntoView({ block: 'nearest' });
     } finally { setSaving(false); }
   }
 
@@ -597,7 +612,7 @@
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     const cards = [...recommendationTrack.querySelectorAll('.recommendation-card')];
     if (!cards.length) return;
-    const currentIndex = cards.findIndex(card => card.dataset.lessonId === selectedRecommendationId);
+    const currentIndex = cards.indexOf(event.target.closest('.recommendation-card'));
     const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
     const nextIndex = (currentIndex + direction + cards.length) % cards.length;
     event.preventDefault();
