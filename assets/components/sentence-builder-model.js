@@ -112,7 +112,9 @@
       if (action.type === 'return-token' && index < 0) conflict('Карточка уже в наборе.');
       if (index >= 0) placed.splice(index, 1);
       if (action.type === 'move-token') {
-        if (!Number.isInteger(action.toIndex) || action.toIndex < 0 || action.toIndex > placed.length) fail('Некорректная позиция карточки.');
+        if (!Number.isInteger(action.toIndex) || action.toIndex < 0 || action.toIndex >= item.tokens.length) fail('Некорректная позиция карточки.');
+        // Somebody has returned a card meanwhile, so the sentence is shorter.
+        if (action.toIndex > placed.length) conflict('Предложение уже изменилось.');
         placed.splice(action.toIndex, 0, token.id);
       }
       return { ...save({ placedIds: placed, feedback: null }), motion: motion(token.id) };

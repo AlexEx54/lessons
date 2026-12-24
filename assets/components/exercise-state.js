@@ -178,7 +178,9 @@
       if (action.type === 'move-line') {
         const free = order.filter(id => !locked.includes(id) && id !== action.itemId);
         if (!order.includes(action.itemId) || locked.includes(action.itemId)) conflict('Строку нельзя передвинуть.');
-        if (!Number.isInteger(action.toIndex) || action.toIndex < 0 || action.toIndex > free.length) fail('Некорректная позиция строки.');
+        if (!Number.isInteger(action.toIndex) || action.toIndex < 0 || action.toIndex >= order.length) fail('Некорректная позиция строки.');
+        // A check has locked some lines meanwhile, so there are fewer free places.
+        if (action.toIndex > free.length) conflict('Порядок уже изменился.');
         // Locked lines keep their places; the others fill the free places in their new order.
         free.splice(action.toIndex, 0, action.itemId);
         return { ...previous, order: order.map(id => (locked.includes(id) ? id : free.shift())),

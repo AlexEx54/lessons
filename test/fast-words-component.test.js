@@ -216,4 +216,7 @@ test('a live class gives the game its clock and forgets a queued press that came
   const before = state.exercises['fast-words'];
   preview({ type: 'pick-picture', game: 1, index: 5, itemId: 'word-1' });
   assert.equal(state.exercises['fast-words'], before);
+  // Only a late action is expected: any other error of a model must not be hidden.
+  assert.throws(() => preview({ type: 'jump', game: 1 }), /Неизвестное действие/);
+  assert.equal(state.exercises['fast-words'], before);
 });

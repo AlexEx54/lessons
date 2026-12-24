@@ -86,8 +86,9 @@ test('reorder/return preserve uniqueness and reject forged positions, disabled h
     command(component, 'check-sentence'), command(component, 'unknown')]) {
     assert.throws(() => model.apply(component, state, action), { statusCode: 400 });
   }
-  // A card already back in the set or a sentence moved on reads as someone else's move.
-  for (const action of [command(component, 'return-token', { tokenId: c }), { type: 'request-hint', itemId: 'sentence-2' }]) {
+  // A card already back in the set, a place gone with it or a sentence moved on reads as someone else's move.
+  for (const action of [command(component, 'return-token', { tokenId: c }),
+    command(component, 'move-token', { tokenId: a, toIndex: 2 }), { type: 'request-hint', itemId: 'sentence-2' }]) {
     assert.throws(() => model.apply(component, state, action), { statusCode: 409 });
   }
   assert.throws(() => model.apply({ ...component, hintsEnabled: false }, state, command(component, 'request-hint')));

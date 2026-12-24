@@ -111,11 +111,11 @@ test('the rules move lines around the locked ones, lock lines on check and finis
   state = model.apply(projected, state, move('d2', 0));
   assert.deepEqual(state.order, ['d1', 'd2', 'd3', 'd4']);
   assert.deepEqual(state.locked, ['d1', 'd3']);
-  // A locked or unknown line reads as moved by someone else; a malformed move is an error.
-  for (const action of [move('d1', 0), move('d3', 1), move('missing', 0)]) {
+  // A locked or unknown line and a place taken by the lock read as changed by someone else; a malformed move is an error.
+  for (const action of [move('d1', 0), move('d3', 1), move('missing', 0), move('d2', 2)]) {
     assert.throws(() => model.apply(projected, state, action), { statusCode: 409 }, JSON.stringify(action));
   }
-  for (const action of [move('d2', 2), move('d2', -1), move('d2', 0.5), move('d2', '1'), { ...move('d2', 1), type: 'match-word' }]) {
+  for (const action of [move('d2', 4), move('d2', -1), move('d2', 0.5), move('d2', '1'), { ...move('d2', 1), type: 'match-word' }]) {
     assert.throws(() => model.apply(projected, state, action), { statusCode: 400 }, JSON.stringify(action));
   }
   state = model.apply(projected, state, check('c3'));

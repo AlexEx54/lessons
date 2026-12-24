@@ -151,11 +151,14 @@
         let next = previous;
         // Reapply queued actions with the same rules as the component and server.
         if (type === 'sentenceBuilder' || type === 'anagrams' || type === 'spinWheel' || type === 'taskCards' || type === 'fastWords' || type === 'sentenceCorrection' || type === 'gapFill' || type === 'miniSituation' || type === 'dragWordsInText' || type === 'dropdownChoice' || type === 'matchWords' || type === 'sentenceMatching' || type === 'categorySort' || type === 'lineOrder' || type === 'multipleChoice' || type === 'oddOneOut' || type === 'factOrMyth' || type === 'checkboxChoice') {
-          // An action the newer state no longer allows shows nothing; the server rejects it too.
           try {
             next = window.ExerciseState.apply(component.presentation, previous, action);
-            state.exercises = { ...state.exercises, [action.componentId]: next };
-          } catch {}
+          } catch (error) {
+            // An action the newer state no longer allows shows nothing; the server rejects it too.
+            if (error.statusCode === 409) return;
+            throw error;
+          }
+          state.exercises = { ...state.exercises, [action.componentId]: next };
           return;
         }
         if (action.type === 'select-word') next = { ...previous, selectedId: action.itemId };
