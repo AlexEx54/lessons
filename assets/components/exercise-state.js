@@ -4,6 +4,7 @@
   const sentenceBuilder = () => root.SentenceBuilderModel || (typeof require === 'function' ? require('./sentence-builder-model.js') : null);
   const anagrams = () => root.AnagramsModel || (typeof require === 'function' ? require('./anagrams-model.js') : null);
   const spinWheel = () => root.SpinWheelModel || (typeof require === 'function' ? require('./spin-wheel-model.js') : null);
+  const taskCards = () => root.TaskCardsModel || (typeof require === 'function' ? require('./task-cards-model.js') : null);
   function fail(message) { throw Object.assign(new Error(message), { statusCode: 400 }); }
   // Another participant got there first: the page shows the fresh state instead of an error.
   function conflict(message) { throw Object.assign(new Error(message), { statusCode: 409 }); }
@@ -90,6 +91,7 @@
     if (component.type === 'sentenceBuilder') return sentenceBuilder().apply(component, previous, action, layout);
     if (component.type === 'anagrams') return anagrams().apply(component, previous, action, layout);
     if (component.type === 'spinWheel') return spinWheel().apply(component, previous, action, layout);
+    if (component.type === 'taskCards') return taskCards().apply(component, previous, action);
     if (component.type === 'sentenceMatching') {
       const task = layout ? presentation(component, layout) : component;
       const matches = previous.matches || {};

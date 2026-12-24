@@ -18,7 +18,7 @@
     if (!['teacher', 'student'].includes(role)) fail('Нет доступа к ответам.', 403);
   }
 
-  const exerciseTypes = new Set(['dragWordsInText', 'matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'sentenceMatching', 'categorySort', 'lineOrder', 'dropdownChoice', 'fillInBlanks', 'describeAndGuess', 'multipleChoice', 'oddOneOut', 'factOrMyth', 'checkboxChoice', 'gapFill', 'miniSituation', 'sentenceCorrection']);
+  const exerciseTypes = new Set(['dragWordsInText', 'matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'taskCards', 'sentenceMatching', 'categorySort', 'lineOrder', 'dropdownChoice', 'fillInBlanks', 'describeAndGuess', 'multipleChoice', 'oddOneOut', 'factOrMyth', 'checkboxChoice', 'gapFill', 'miniSituation', 'sentenceCorrection']);
   function hasControlledExerciseVisibility(component) {
     return component.type === 'describeAndGuess'
       || (component.type === 'gapFill' && component.studentVisibility === 'controlled');
