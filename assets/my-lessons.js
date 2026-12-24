@@ -54,7 +54,7 @@
         { label: 'Предпросмотр', look: 'quiet', onSelect: open(pageOf(lesson)) },
       ],
     });
-    menu.addButton(card, () => [
+    menu.addButton(card.querySelector('.lesson-cover'), () => [
       { label: 'Переименовать', onSelect: () => openRename(lesson) },
       { label: 'Сделать копию', onSelect: () => duplicate(lesson) },
       'separator',

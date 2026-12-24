@@ -93,11 +93,11 @@
       return button;
     }
 
-    function addButton(article, items) {
+    function addButton(cover, items, label = 'Действия с уроком') {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'lesson-menu-button';
-      button.setAttribute('aria-label', 'Действия с уроком');
+      button.setAttribute('aria-label', label);
       button.setAttribute('aria-haspopup', 'menu');
       button.innerHTML = DOTS_ICON;
       button.popoverTargetElement = menu;
@@ -113,7 +113,7 @@
         place();
         (menu.querySelector('[aria-checked="true"]') ?? menu.querySelector('button')).focus({ preventScroll: true });
       });
-      article.querySelector('.lesson-cover').append(button);
+      cover.append(button);
     }
 
     return { addButton };

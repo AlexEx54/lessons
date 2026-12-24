@@ -1155,6 +1155,13 @@ p { margin: 0; }
   }
 }
 
+/* All sections stay in sight on a laptop's low screen, down to the sidebar's own minimum height. */
+@media (max-height: 900px) {
+  .brand { min-height: 70px; }
+  .main-nav { margin-top: 20px; gap: 6px; }
+  .nav-item { min-height: 48px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

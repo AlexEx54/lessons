@@ -115,7 +115,7 @@
     });
     article.querySelector('.lesson-actions').append(takeButton(lesson));
     renderBadge(article, lesson.badge);
-    if (isAdmin) lessonMenu.addButton(article, () => lessonMenuItems(lesson, article));
+    if (isAdmin) lessonMenu.addButton(article.querySelector('.lesson-cover'), () => lessonMenuItems(lesson, article));
     return article;
   }
 

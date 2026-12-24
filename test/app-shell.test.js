@@ -139,7 +139,7 @@ test('classes page sits after schedule in the sidebar and shares the level and a
   const navigation = [...html.matchAll(/<a class="nav-item[^"]*" href="([^"]+)"/g)].map(match => match[1]);
 
   assert.match(html, /<title>Классы — EasyClass<\/title>/);
-  assert.deepEqual(navigation, ['/app', '/library.html', '/my-lessons', '/schedule', '/classes', '/video-calls', '/settings']);
+  assert.deepEqual(navigation, ['/app', '/library.html', '/my-lessons', '/boards', '/schedule', '/classes', '/video-calls', '/settings']);
   assert.deepEqual(activeNavigationItems(html), ['/classes']);
   assert.ok(scripts.indexOf('/assets/choice-chips.js') < scripts.indexOf('/assets/class-modal.js'));
   assert.equal(scripts.at(-1), '/assets/classes.js');

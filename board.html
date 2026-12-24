@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex" />
+  <title>Доска — EasyClass</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/free-board.css" />
+  <link rel="stylesheet" href="/assets/board.css" />
+</head>
+<body>
+  <header class="board-header">
+    <a class="board-brand" id="board-exit" href="/" aria-label="EasyClass — главная">
+      <img src="/assets/images/easyclass-mark-cropped.png" alt="" width="29" height="25" />
+      <span id="board-exit-label" hidden>Мои доски</span>
+    </a>
+    <h1 id="board-title"></h1>
+    <p class="board-presence" id="board-presence" role="status" hidden></p>
+    <button class="board-share" id="board-share" type="button" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.4l1.2-1.2"/></svg>
+      <span>Скопировать ссылку</span>
+    </button>
+  </header>
+  <main>
+    <p class="board-notice" id="board-notice" role="status">Открываем доску…</p>
+    <!-- board -->
+  </main>
+  <div class="board-toast" id="board-toast" role="status"></div>
+
+  <script src="/assets/copy-text.js" defer></script>
+  <script src="/assets/call-chat-links.js" defer></script>
+  <script src="/assets/class-socket-liveness.js" defer></script>
+  <!-- board scripts -->
+  <script src="/assets/free-board.js" defer></script>
+</body>
+</html>
