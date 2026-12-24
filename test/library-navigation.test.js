@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 const { createDocument } = require('./helpers/lesson-dom.js');
 const ClassPlan = require('../assets/class-plan.js');
-const sources = ['../assets/lesson-program-view.js', '../assets/library.js'].map(file => fs.readFileSync(require.resolve(file), 'utf8'));
+const sources = ['../assets/lesson-card.js', '../assets/take-lesson.js', '../assets/lesson-program-view.js', '../assets/library.js'].map(file => fs.readFileSync(require.resolve(file), 'utf8'));
 
 async function openLibrary(search = '', saved = null) {
   const document = createDocument();
@@ -31,6 +31,7 @@ async function openLibrary(search = '', saved = null) {
   const lessons = grammar.map(point => ({ id: point.key, title: point.title, level: 'B1', age: 'adults', grammar_point: point.key, skills: [] }));
   const responses = {
     '/api/library': { lessons },
+    '/api/teacher-lessons': { lessons: [] },
     '/api/classes': { classes: [{ id: 'club', name: 'Club', level: 'B1', age: 'adults' }] },
     '/api/classes/club/sessions': { sessions: [{ library_lesson_id: 'First', grammar_point: 'First', held: false, scheduled_at: '2099-01-01' }] },
   };

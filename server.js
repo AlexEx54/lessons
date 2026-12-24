@@ -1390,6 +1390,13 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && pathname === '/my-lessons') {
+    const user = getAuthenticatedUser(req, database);
+    if (!user) { redirect(res, loginRedirect(pathname)); return; }
+    await serveAppPage('myLessons', res, { user });
+    return;
+  }
+
   if (req.method === 'GET' && pathname === '/health') {
     json(res, 200, { ok: true });
     return;

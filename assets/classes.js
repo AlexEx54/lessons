@@ -109,14 +109,14 @@
     const history = element('div', 'class-card__history');
     history.id = `class-history-${item.id}`;
     history.hidden = true;
-    const toggle = button('classes-action classes-action--quiet class-card__history-toggle', 'История', 'history');
+    const toggle = button('page-action page-action--quiet class-card__history-toggle', 'История', 'history');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', history.id);
     toggle.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>');
     const actions = element('div', 'class-card__actions');
     // A phone row says only «Запланировать», so «История» fits beside it. One label span keeps the words
     // a single flex item of the button.
-    const plan = button('classes-action classes-action--soft', '', 'plan');
+    const plan = button('page-action page-action--soft', '', 'plan');
     const planLabel = element('span', '', 'Запланировать');
     planLabel.append(element('span', 'class-card__plan-object', ' занятие'));
     plan.append(planLabel);

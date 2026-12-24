@@ -2,19 +2,11 @@
   'use strict';
 
   const ProgramView = window.LessonProgramView;
+  const { escapeHtml } = window.LessonCard;
   const PAGE_SIZE = 8;
   let libraryLessons = [];
   let filtered = [];
   let shown = 0;
-
-  const skillIcons = {
-    Vocabulary: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z" stroke="currentColor" stroke-width="1.7"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5V5.5Z" stroke="currentColor" stroke-width="1.7"/></svg>',
-    Speaking: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7.5h8a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H9l-3.5 3v-3H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M18 9.5c.9.6 1.5 1.6 1.5 2.7s-.6 2.1-1.5 2.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-    Listening: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4 13v3.5A2.5 2.5 0 0 0 6.5 19H8v-6H4zM20 13v3.5A2.5 2.5 0 0 1 17.5 19H16v-6h4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-    Watching: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="m10 9.2 4.8 2.8-4.8 2.8V9.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-    Writing: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16v4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m13 7 4 4" stroke="currentColor" stroke-width="1.7"/></svg>',
-    Grammar: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4h10M7 9h10M7 14h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M5 20h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z" stroke="currentColor" stroke-width="1.7"/></svg>',
-  };
 
   const VIEW_STORAGE_KEY = 'easyclass.libraryView';
 
@@ -40,20 +32,10 @@
     window.AppShell.showToast(message);
   }
 
-  function escapeHtml(value) {
-    return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
-  }
-
-  function skillLabel(skill) {
-    const icon = skillIcons[skill] || skillIcons.Vocabulary;
-    return `<span class="skill-tag">${icon}${escapeHtml(skill)}</span>`;
-  }
-
   const BADGE_LABELS = { new: 'NEW', popular: 'Популярное' };
   const BADGE_OPTIONS = [['new', 'Новый'], ['popular', 'Популярный'], [null, 'Без отметки']];
   const isAdmin = document.body.dataset.userRole === 'admin';
-  const lessonMenu = isAdmin ? createLessonMenu() : null;
-  let lessonMenuOwner = null;
+  const lessonMenu = isAdmin ? window.LessonCard.createMenu() : null;
 
   function renderBadge(article, badge) {
     article.querySelector('.cover-badge')?.remove();
@@ -106,116 +88,43 @@
     showToast('Урок обновлён.');
   }
 
-  // One admin menu for all cards: it lives in the top layer, so the card's overflow does not clip it.
-  function createLessonMenu() {
-    const menu = document.createElement('div');
-    menu.className = 'lesson-menu';
-    menu.popover = 'auto';
-    menu.setAttribute('role', 'menu');
-    const hide = () => menu.hidePopover();
-    menu.addEventListener('toggle', event => {
-      if (event.newState === 'open') document.addEventListener('scroll', hide, { capture: true });
-      else document.removeEventListener('scroll', hide, { capture: true });
-    });
-    document.body.append(menu);
-    return menu;
-  }
-
-  function placeLessonMenu() {
-    const box = lessonMenuOwner.getBoundingClientRect();
-    const gap = 8;
-    const below = box.bottom + 6;
-    lessonMenu.style.left = `${Math.max(gap, Math.min(box.left, innerWidth - lessonMenu.offsetWidth - gap))}px`;
-    lessonMenu.style.top = `${below + lessonMenu.offsetHeight <= innerHeight - gap ? below : Math.max(gap, box.top - lessonMenu.offsetHeight - 6)}px`;
-  }
-
-  function menuItem(label, role, onSelect) {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.setAttribute('role', role);
-    item.textContent = label;
-    item.addEventListener('click', () => { lessonMenu.hidePopover(); onSelect(); });
-    return item;
-  }
-
-  function menuSeparator() {
-    const separator = document.createElement('hr');
-    separator.setAttribute('role', 'separator');
-    return separator;
-  }
-
   function lessonMenuItems(lesson, article) {
-    const items = BADGE_OPTIONS.map(([badge, label]) => {
-      const item = menuItem(label, 'menuitemradio', () => { if (lesson.badge !== badge) changeBadge(lesson, article, badge); });
-      item.setAttribute('aria-checked', String(lesson.badge === badge));
-      return item;
-    });
-    items.push(menuSeparator(), menuItem('Грамматика и тема…', 'menuitem', () => editProgram(lesson, article)));
-    if (lesson.can_unpublish) {
-      const unpublish = menuItem('Снять с публикации', 'menuitem', () => unpublishLesson(lesson, article));
-      unpublish.classList.add('lesson-menu__danger');
-      items.push(menuSeparator(), unpublish);
-    }
+    const items = BADGE_OPTIONS.map(([badge, label]) => ({
+      label, checked: lesson.badge === badge, onSelect: () => { if (lesson.badge !== badge) changeBadge(lesson, article, badge); },
+    }));
+    items.push('separator', { label: 'Грамматика и тема…', onSelect: () => editProgram(lesson, article) });
+    if (lesson.can_unpublish) items.push('separator', { label: 'Снять с публикации', danger: true, onSelect: () => unpublishLesson(lesson, article) });
     return items;
-  }
-
-  function addLessonMenuButton(lesson, article) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'lesson-menu-button';
-    button.setAttribute('aria-label', 'Действия с уроком');
-    button.setAttribute('aria-haspopup', 'menu');
-    button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
-    button.popoverTargetElement = lessonMenu;
-    // As the menu's invoker the button does not light-dismiss it; a second click closes it natively.
-    button.addEventListener('click', event => {
-      const isOpen = lessonMenu.matches(':popover-open');
-      if (isOpen && lessonMenuOwner === button) return;
-      // Opening here instead of natively places the menu before the first paint and moves an open menu between cards.
-      event.preventDefault();
-      lessonMenuOwner = button;
-      lessonMenu.replaceChildren(...lessonMenuItems(lesson, article));
-      if (!isOpen) lessonMenu.showPopover();
-      placeLessonMenu();
-      lessonMenu.querySelector('[aria-checked="true"]').focus({ preventScroll: true });
-    });
-    article.querySelector('.lesson-cover').append(button);
-  }
-
-  // «Present Simple · Распорядок дня»: what the lesson teaches, for lessons marked up by the program.
-  function programLine(lesson) {
-    const parts = [lesson.grammar_title, lesson.topic].filter(Boolean);
-    return parts.length ? `<p class="lesson-program">${parts.join(' <span>·</span> ')}</p>` : '';
   }
 
   // «Дальше по программе», «Проводили 9 ноября»: where the lesson stands for the chosen class.
   function classMark(lesson) {
     const mark = plan?.marks.get(lesson.id);
-    return mark ? `<span class="plan-mark plan-mark--${mark.state} plan-mark--cover">${escapeHtml(window.ClassPlan.markText(mark))}</span>` : '';
+    return mark && { state: mark.state, text: window.ClassPlan.markText(mark) };
   }
 
-  function lessonCard(source) {
-    const lesson = Object.fromEntries(Object.entries(source).map(([key, value]) => [key, typeof value === 'string' ? escapeHtml(value) : value]));
-    const article = document.createElement('article');
-    article.className = 'lesson-card';
-    article.innerHTML = `
-      <div class="lesson-cover"><img src="${lesson.cover}" alt="" loading="lazy" decoding="async" />${classMark(source)}</div>
-      <div class="lesson-body">
-        <h3>${lesson.title}</h3>
-        <p class="lesson-facts">${lesson.age_label} <span>•</span> ${lesson.level}${lesson.season_label ? ` <span>•</span> ${lesson.season_label}` : ''}</p>
-        ${programLine(lesson)}
-        <p class="lesson-description">${lesson.description}</p>
-        <div class="lesson-skills">${source.skills.map(skillLabel).join('')}</div>
-        <p class="lesson-duration"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.25" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v4.5l2.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>${lesson.duration}</p>
-        <div class="lesson-actions"><button type="button" data-action="preview">Предпросмотр</button><button type="button" data-action="schedule">Запланировать</button></div>
-      </div>`;
-    renderBadge(article, source.badge);
-    article.querySelector('[data-action="preview"]').addEventListener('click', () => { window.location.href = `/library/${encodeURIComponent(source.id)}`; });
-    article.querySelector('[data-action="schedule"]').addEventListener('click', () => window.ClassModal.open({
-      lessonId: source.id, classId: chosenClass?.item.id ?? null, onCreated: refreshClasses,
-    }));
-    if (isAdmin) addLessonMenuButton(source, article);
+  function lessonCard(lesson) {
+    const article = window.LessonCard.create(lesson, {
+      mark: classMark(lesson),
+      actions: [
+        { label: 'Предпросмотр', onSelect: () => { window.location.href = `/library/${encodeURIComponent(lesson.id)}`; } },
+        { label: 'Запланировать', primary: true, onSelect: () => window.ClassModal.open({
+          lessonId: lesson.id, classId: chosenClass?.item.id ?? null, onCreated: refreshClasses,
+        }) },
+      ],
+    });
+    article.querySelector('.lesson-actions').append(takeButton(lesson));
+    renderBadge(article, lesson.badge);
+    if (isAdmin) lessonMenu.addButton(article, () => lessonMenuItems(lesson, article));
     return article;
+  }
+
+  function takeButton(lesson) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'lesson-action--take';
+    window.TakeLesson.bind(button, lesson.id, { notify: showToast });
+    return button;
   }
 
   // Age, category and search; the level is a filter of the list and a tab of the program view.
@@ -453,7 +362,7 @@
     programList.hidden = true;
     showMore.hidden = true;
     try {
-      const [payload, programData] = await Promise.all([fetchJson('/api/library'), window.LessonPublication.loadProgram(), loadClasses()]);
+      const [payload, programData] = await Promise.all([fetchJson('/api/library'), window.LessonPublication.loadProgram(), loadClasses(), window.TakeLesson.load()]);
       if (!Array.isArray(payload.lessons)) throw new Error('Не удалось загрузить библиотеку.');
       libraryLessons = payload.lessons;
       program = programData;

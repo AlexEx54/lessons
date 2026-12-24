@@ -1,0 +1,46 @@
+<section class="my-lessons" aria-labelledby="my-lessons-title">
+  <header class="my-lessons-heading">
+    <div>
+      <h2 id="my-lessons-title">Мои материалы</h2>
+      <p>Ваши копии уроков из библиотеки. Правки видите только вы и ученики на ваших занятиях</p>
+    </div>
+    <label class="search" id="my-lessons-search-field" hidden><span class="search-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.9" /><path d="M16.2 16.2 20 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" /></svg></span><span class="visually-hidden">Поиск в моих материалах</span><input id="my-lessons-search" type="search" placeholder="Найти урок" autocomplete="off" /></label>
+  </header>
+
+  <p class="my-lessons-status" id="my-lessons-status" role="status">Загружаем материалы…</p>
+  <button class="page-action" id="my-lessons-retry" type="button" hidden>Попробовать ещё раз</button>
+
+  <div class="my-lessons-empty" id="my-lessons-empty" hidden>
+    <h3>Здесь появятся ваши уроки</h3>
+    <p>Откройте библиотеку и нажмите «В мои материалы» на любом уроке. У вас появится своя копия: в ней можно менять тексты, задания, ответы, картинки и аудио.</p>
+    <a class="page-action page-action--primary" href="/library.html">Выбрать урок в библиотеке</a>
+  </div>
+
+  <div class="lesson-grid" id="my-lessons-grid" hidden></div>
+
+  <dialog class="page-dialog" id="my-lessons-rename-dialog" aria-labelledby="my-lessons-rename-title">
+    <form method="dialog" novalidate>
+      <h3 id="my-lessons-rename-title">Переименовать урок</h3>
+      <label class="page-field">Название
+        <input id="my-lessons-rename-input" name="title" type="text" maxlength="120" autocomplete="off" required />
+      </label>
+      <p class="page-dialog__error" id="my-lessons-rename-error" role="alert"></p>
+      <div class="page-dialog__actions">
+        <button class="page-action" type="button" data-close>Отмена</button>
+        <button class="page-action page-action--primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="page-dialog" id="my-lessons-delete-dialog" aria-labelledby="my-lessons-delete-title" aria-describedby="my-lessons-delete-text">
+    <h3 id="my-lessons-delete-title">Удалить урок?</h3>
+    <div class="page-dialog__text" id="my-lessons-delete-text">
+      <p>Ваши правки пропадут, отменить удаление нельзя. Занятия, которые уже запланированы или проведены с этим уроком, останутся.</p>
+    </div>
+    <p class="page-dialog__error" id="my-lessons-delete-error" role="alert"></p>
+    <div class="page-dialog__actions">
+      <button class="page-action" type="button" data-close>Отмена</button>
+      <button class="page-action page-action--destructive" id="my-lessons-delete-confirm" type="button">Удалить урок</button>
+    </div>
+  </dialog>
+</section>

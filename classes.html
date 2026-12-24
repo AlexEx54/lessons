@@ -14,20 +14,20 @@
   </header>
 
   <p id="classes-status" role="status">Загружаем классы…</p>
-  <button class="classes-action" id="classes-retry" type="button" hidden>Попробовать ещё раз</button>
+  <button class="page-action" id="classes-retry" type="button" hidden>Попробовать ещё раз</button>
 
   <div class="classes-empty" id="classes-empty" hidden>
     <p>Классов пока нет. Запланируйте первое занятие — класс появится здесь.</p>
-    <button class="classes-action classes-action--primary" id="classes-create" type="button">Запланировать занятие</button>
+    <button class="page-action page-action--primary" id="classes-create" type="button">Запланировать занятие</button>
   </div>
 
   <div class="classes-list" id="classes-list"></div>
   <p class="classes-no-match" id="classes-no-match" hidden></p>
 
-  <dialog class="classes-dialog" id="classes-edit-dialog" aria-labelledby="classes-edit-title">
+  <dialog class="page-dialog" id="classes-edit-dialog" aria-labelledby="classes-edit-title">
     <form method="dialog" novalidate>
       <h3 id="classes-edit-title">Изменить класс</h3>
-      <label class="classes-field">Название
+      <label class="page-field">Название
         <input id="classes-edit-name" name="name" type="text" maxlength="80" autocomplete="off" required />
       </label>
       <div class="class-choice">
@@ -50,22 +50,22 @@
           <button type="button" role="radio" aria-checked="false" data-value="adults">Взрослые</button>
         </div>
       </div>
-      <p class="classes-dialog__error" id="classes-edit-error" role="alert"></p>
-      <div class="classes-dialog__actions">
-        <button class="classes-action classes-action--danger" id="classes-delete" type="button">Удалить класс</button>
-        <button class="classes-action" type="button" data-close>Отмена</button>
-        <button class="classes-action classes-action--primary" type="submit">Сохранить</button>
+      <p class="page-dialog__error" id="classes-edit-error" role="alert"></p>
+      <div class="page-dialog__actions">
+        <button class="page-action page-action--danger" id="classes-delete" type="button">Удалить класс</button>
+        <button class="page-action" type="button" data-close>Отмена</button>
+        <button class="page-action page-action--primary" type="submit">Сохранить</button>
       </div>
     </form>
   </dialog>
 
-  <dialog class="classes-dialog" id="classes-delete-dialog" aria-labelledby="classes-delete-title" aria-describedby="classes-delete-text">
+  <dialog class="page-dialog" id="classes-delete-dialog" aria-labelledby="classes-delete-title" aria-describedby="classes-delete-text">
     <h3 id="classes-delete-title">Удалить класс?</h3>
-    <div class="classes-dialog__text" id="classes-delete-text"></div>
-    <p class="classes-dialog__error" id="classes-delete-error" role="alert"></p>
-    <div class="classes-dialog__actions">
-      <button class="classes-action" type="button" data-close>Отмена</button>
-      <button class="classes-action classes-action--destructive" id="classes-delete-confirm" type="button">Удалить класс</button>
+    <div class="page-dialog__text" id="classes-delete-text"></div>
+    <p class="page-dialog__error" id="classes-delete-error" role="alert"></p>
+    <div class="page-dialog__actions">
+      <button class="page-action" type="button" data-close>Отмена</button>
+      <button class="page-action page-action--destructive" id="classes-delete-confirm" type="button">Удалить класс</button>
     </div>
   </dialog>
 </section>

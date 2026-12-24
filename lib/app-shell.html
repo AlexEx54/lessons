@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
 {{CLASS_MODAL_STYLESHEETS}}
-  <link rel="stylesheet" href="{{PAGE_STYLESHEET}}" />
+{{PAGE_STYLESHEETS}}
   <link rel="stylesheet" href="/assets/app-shell.css" />
   <link rel="stylesheet" href="/assets/lesson-publication.css" />
   <link rel="stylesheet" href="/assets/support-chat.css" />
@@ -32,6 +32,10 @@
         <a class="nav-item{{LIBRARY_ACTIVE_CLASS}}" href="/library.html"{{LIBRARY_ARIA_CURRENT}}>
           <img class="nav-item__icon" src="/assets/images/nav/library-open-book.png" alt="" width="32" height="32" aria-hidden="true" />
           <span>Библиотека уроков</span>
+        </a>
+        <a class="nav-item{{MY_LESSONS_ACTIVE_CLASS}}" href="/my-lessons"{{MY_LESSONS_ARIA_CURRENT}}>
+          <img class="nav-item__icon" src="/assets/images/nav/my-lessons.png" alt="" width="32" height="32" aria-hidden="true" />
+          <span>Мои материалы</span>
         </a>
         <a class="nav-item{{SCHEDULE_ACTIVE_CLASS}}" href="/schedule"{{SCHEDULE_ARIA_CURRENT}}>
           <img class="nav-item__icon" src="/assets/images/nav/schedule.png" alt="" width="32" height="32" aria-hidden="true" />

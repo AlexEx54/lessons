@@ -139,12 +139,23 @@ test('classes page sits after schedule in the sidebar and shares the level and a
   const navigation = [...html.matchAll(/<a class="nav-item[^"]*" href="([^"]+)"/g)].map(match => match[1]);
 
   assert.match(html, /<title>Классы — EasyClass<\/title>/);
-  assert.deepEqual(navigation, ['/app', '/library.html', '/schedule', '/classes', '/video-calls', '/settings']);
+  assert.deepEqual(navigation, ['/app', '/library.html', '/my-lessons', '/schedule', '/classes', '/video-calls', '/settings']);
   assert.deepEqual(activeNavigationItems(html), ['/classes']);
   assert.ok(scripts.indexOf('/assets/choice-chips.js') < scripts.indexOf('/assets/class-modal.js'));
   assert.equal(scripts.at(-1), '/assets/classes.js');
   assert.match(html, /id="classes-level-choice" role="radiogroup"/);
   assert.match(html, /id="classes-age-choice" role="radiogroup"/);
+});
+
+test('my lessons render with the shared lesson card and their own navigation item', async () => {
+  const html = await renderAppPage('myLessons', {
+    user: { displayName: 'Анна', email: 'anna@example.com', role: 'teacher' },
+  });
+  assert.match(html, /<title>Мои материалы — EasyClass<\/title>/);
+  assert.deepEqual(activeNavigationItems(html), ['/my-lessons']);
+  assert.match(html, /href="\/assets\/lesson-card\.css"[\s\S]*href="\/assets\/my-lessons\.css"/);
+  assert.match(html, /src="\/assets\/lesson-card\.js"[\s\S]*src="\/assets\/my-lessons\.js"/);
+  assert.match(html, /id="my-lessons-grid"/);
 });
 
 test('guest does not see create lesson', async () => {
