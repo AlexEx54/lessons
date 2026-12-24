@@ -18,17 +18,19 @@
   });
 
   // The state of each lesson the class took: planned (the nearest date) wins over held (the latest date),
-  // so the teacher sees what is already booked.
-  function takenLessons(history) {
+  // so the teacher sees what is already booked. `key` names the lesson of a session: library_lesson_id, or
+  // teacher_lesson_id for the teacher's own lessons.
+  function takenLessons(history, key) {
     const taken = new Map();
     for (const session of history) {
-      if (!session.library_lesson_id) continue;
+      const id = session[key];
+      if (!id) continue;
       const state = session.held ? 'held' : 'planned';
-      const current = taken.get(session.library_lesson_id);
+      const current = taken.get(id);
       const better = !current
         || (state === 'planned' && (current.state === 'held' || session.scheduled_at < current.at))
         || (state === 'held' && current.state === 'held' && session.scheduled_at > current.at);
-      if (better) taken.set(session.library_lesson_id, { state, at: session.scheduled_at });
+      if (better) taken.set(id, { state, at: session.scheduled_at });
     }
     return taken;
   }
@@ -44,7 +46,7 @@
   function rank({ lessons, grammar, profile, history }) {
     const points = new Map(grammar.map((point, index) => [point.key, { point, index }]));
     const levels = [...new Set(grammar.map(point => point.level))];
-    const taken = takenLessons(history);
+    const taken = takenLessons(history, 'library_lesson_id');
     const covered = new Set(history.map(session => session.grammar_point).filter(Boolean));
     const known = Boolean(profile?.level && profile?.age);
 
@@ -93,7 +95,7 @@
     return `${state === 'held' ? 'Проводили' : 'Запланировано на'} ${markDate.format(new Date(at))}`;
   }
 
-  const api = { rank, markText };
+  const api = { rank, takenLessons, markText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.ClassPlan = api;
 })(typeof window !== 'undefined' ? window : globalThis);

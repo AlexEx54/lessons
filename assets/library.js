@@ -108,7 +108,7 @@
       mark: classMark(lesson),
       actions: [
         { label: 'Предпросмотр', onSelect: () => { window.location.href = `/library/${encodeURIComponent(lesson.id)}`; } },
-        { label: 'Запланировать', primary: true, onSelect: () => window.ClassModal.open({
+        { label: 'Запланировать', look: 'primary', onSelect: () => window.ClassModal.open({
           lessonId: lesson.id, classId: chosenClass?.item.id ?? null, onCreated: refreshClasses,
         }) },
       ],
@@ -122,7 +122,7 @@
   function takeButton(lesson) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'lesson-action--take';
+    button.className = 'lesson-action--quiet';
     window.TakeLesson.bind(button, lesson.id, { notify: showToast });
     return button;
   }

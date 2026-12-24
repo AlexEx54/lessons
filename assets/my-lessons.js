@@ -49,8 +49,9 @@
       mark: lesson.next_session_at && { state: 'planned', text: `Занятие ${formatDay(lesson.next_session_at)}` },
       note: `Изменён ${formatDay(lesson.updated_at)}`,
       actions: [
-        { label: 'Предпросмотр', onSelect: open(pageOf(lesson)) },
-        { label: 'Редактировать', primary: true, onSelect: open(`${pageOf(lesson)}/edit`) },
+        { label: 'Редактировать', onSelect: open(`${pageOf(lesson)}/edit`) },
+        { label: 'Запланировать', look: 'primary', onSelect: () => window.ClassModal.open({ teacherLessonId: lesson.id, onCreated: load }) },
+        { label: 'Предпросмотр', look: 'quiet', onSelect: open(pageOf(lesson)) },
       ],
     });
     menu.addButton(card, () => [

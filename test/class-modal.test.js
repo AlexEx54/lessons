@@ -29,7 +29,7 @@ const HELD = [{ library_lesson_id: 'past trip', grammar_point: 'past-simple', he
 const SESSION = { title: 'One', classInvitePath: '/join/club', path: '/session/1', scheduled_at: '2026-12-24T10:00:00Z' };
 
 // Opens the window on its second step, for a class that has a level and age.
-async function openPicker(t, options = {}, respond = () => ({ status: 201, body: { session: SESSION } }), { lessons = LESSONS, sessions = [], profile = { level: 'A2', age: '12-14', age_label: '12–14 лет' }, view = null, listScrolls = true } = {}) {
+async function openPicker(t, options = {}, respond = () => ({ status: 201, body: { session: SESSION } }), { lessons = LESSONS, own = [], sessions = [], profile = { level: 'A2', age: '12-14', age_label: '12–14 лет' }, view = null, listScrolls = true } = {}) {
   const { markup } = await renderClassModalKit();
   const dom = new JSDOM(`<body>${markup}</body>`, { url: 'http://localhost/schedule', runScripts: 'outside-only', pretendToBeVisual: true });
   t.after(() => dom.window.close());
@@ -41,6 +41,7 @@ async function openPicker(t, options = {}, respond = () => ({ status: 201, body:
     '/api/classes': () => ({ classes: [{ id: 'club', name: 'Club', ...profile, invitePath: '/join/club' }] }),
     '/api/classes/club/sessions': () => ({ sessions }),
     '/api/library': () => ({ lessons }),
+    '/api/teacher-lessons': () => ({ lessons: [...own] }),
     '/assets/lesson-program.json': () => ({ grammar: GRAMMAR }),
   };
   window.fetch = async (url, init) => {
@@ -275,4 +276,53 @@ test('a failed load keeps its message and the retry button in both views', async
   page.byId('class-retry-lessons').click();
   await page.settle();
   assert.deepEqual(page.titles(), ['Two']);
+});
+
+const OWN = ['Mine', 'Yours'].map(title => ({ ...LESSONS[0], id: `own-${title}`, title, level: 'B1', revision: undefined, is_published: undefined }));
+
+test('an own lesson is chosen in «Мои материалы» and planned as such', async t => {
+  const page = await openPicker(t, {}, undefined, {
+    own: OWN, sessions: [{ library_lesson_id: 'lesson-1', teacher_lesson_id: 'own-Mine', grammar_point: null, held: true, scheduled_at: '2026-11-09T10:00:00Z' }],
+  });
+  const { byId } = page;
+  assert.equal(page.titles().includes('Mine'), false, 'the picks hold library lessons only');
+  page.setView('own');
+  assert.deepEqual(page.titles(), ['Mine', 'Yours']);
+  assert.deepEqual(page.cards().map(card => card.querySelector('.plan-mark')?.textContent), ['Проводили 9 ноября', undefined]);
+  assert.match(byId('lesson-picker-hint').textContent, /^Ваши уроки/);
+  assert.equal(byId('class-all-lessons').hidden, true);
+  assert.equal(byId('lesson-program-level').hidden, true);
+
+  page.cards()[1].click();
+  assert.equal(byId('chosen-lesson-link').getAttribute('href'), '/my-lessons/own-Yours');
+  page.search('mine');
+  assert.deepEqual(page.titles(), ['Mine']);
+  page.search('nothing');
+  assert.equal(byId('recommendation-status').textContent, 'По вашему запросу уроков не найдено.');
+  page.setView('picks');
+  assert.match(byId('lesson-picker-hint').textContent, /^Подобрали по программе/);
+  assert.equal(byId('chosen-lesson-title').textContent, 'Yours', 'the choice survives another view');
+
+  byId('attach-lesson-button').click();
+  await page.settle();
+  assert.equal(page.posted[0].teacherLessonId, 'own-Yours');
+  assert.equal('lessonId' in page.posted[0] || 'expectedRevision' in page.posted[0], false);
+});
+
+test('the window opens in the view of the lesson it was called with', async t => {
+  const own = await openPicker(t, { teacherLessonId: 'own-Yours' }, undefined, { own: OWN, view: 'program' });
+  assert.deepEqual(own.titles(), ['Yours', 'Mine']);
+  assert.equal(own.cards()[0].getAttribute('aria-checked'), 'true');
+  assert.equal(own.window.localStorage.getItem('easyclass.classLessonView'), 'program', 'the usual view is not replaced');
+  const library = await openPicker(t, { lessonId: 'lesson-6' }, undefined, { own: OWN, view: 'own' });
+  assert.equal(library.titles()[0], 'Six');
+  const remembered = await openPicker(t, {}, undefined, { own: OWN, view: 'own' });
+  assert.deepEqual(remembered.titles(), ['Mine', 'Yours']);
+});
+
+test('a teacher without own lessons is told how to get them', async t => {
+  const page = await openPicker(t, {}, undefined, { view: 'own' });
+  assert.match(page.byId('recommendation-status').textContent, /нажмите «В мои материалы»/);
+  page.setView('picks');
+  assert.equal(page.byId('recommendation-status').textContent, '');
 });

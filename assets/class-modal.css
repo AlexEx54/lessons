@@ -597,6 +597,21 @@ body.modal-open {
   margin-top: 0;
 }
 
+/* Three views do not fit a phone at their full width. */
+@media (max-width: 480px) {
+  .lesson-picker__views .class-mode {
+    width: 100%;
+  }
+
+  .lesson-picker__views .class-mode__tab {
+    flex: 1 1 auto;
+    padding-inline: 4px;
+    font-size: 13px;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+}
+
 /* A search looks at every level, so its rows stand under level headings. */
 .lesson-picker__level {
   margin: 16px 0 8px;

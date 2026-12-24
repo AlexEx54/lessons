@@ -5,6 +5,7 @@
   const Chips = window.ChoiceChips;
   const ProgramView = window.LessonProgramView;
   const LESSON_VIEW_STORAGE_KEY = 'easyclass.classLessonView';
+  const LESSON_VIEWS = ['picks', 'program', 'own'];
   const classModal = document.getElementById('class-modal');
   const classDialog = classModal.querySelector('.class-dialog');
   const classNameInput = document.getElementById('class-name-input');
@@ -60,11 +61,16 @@
   let selectedClassId = null;
   let selectedLessonId = null;
   let preferredLessonId = null;
+  // The library lessons in the order of the plan, and the teacher's own lessons («Мои материалы»), last changed first.
   let allRecommendations = [];
-  // What ClassPlan made of the lessons for the class (null until they are loaded), and the grammar program it was made with.
+  let ownLessons = [];
+  // What ClassPlan made of the library lessons for the class (null until they are loaded), and the grammar program it was made with.
   let plan = null;
   let grammar = [];
-  // «Подборка» ('picks') or «По программе» ('program'), and the level open in the program.
+  // The class the lessons are picked for, and its planned and held lessons of both kinds, by lesson id.
+  let plannedClass = null;
+  let marks = new Map();
+  // «Подборка» ('picks'), «По программе» ('program') or «Мои материалы» ('own'), and the level open in the program.
   let lessonView = savedLessonView();
   let programLevel = null;
   let showAllLessons = false;
@@ -82,7 +88,8 @@
 
   function savedLessonView() {
     try {
-      return window.localStorage.getItem(LESSON_VIEW_STORAGE_KEY) === 'program' ? 'program' : 'picks';
+      const view = window.localStorage.getItem(LESSON_VIEW_STORAGE_KEY);
+      return LESSON_VIEWS.includes(view) ? view : 'picks';
     } catch {
       return 'picks';
     }
@@ -225,9 +232,9 @@
   }
 
   // `time` prefills the datetime-local field (the next full hour by default) and `classId` preselects a class, skipping the first step.
-  // `lessonId` preselects a library lesson and shows it first among the recommendations.
+  // `lessonId` preselects a library lesson and `teacherLessonId` one of the teacher's own; it is shown first in its view.
   // `onCreated` receives the session right after it is saved.
-  function openClassModal({ time = '', classId = null, lessonId = null, onCreated: createdCallback = null } = {}) {
+  function openClassModal({ time = '', classId = null, lessonId = null, teacherLessonId = null, onCreated: createdCallback = null } = {}) {
     if (savingClass) return;
     onCreated = createdCallback;
     classModal.showModal();
@@ -237,8 +244,12 @@
       return;
     }
     createdSession = null;
-    selectedLessonId = lessonId;
-    preferredLessonId = lessonId;
+    selectedLessonId = lessonId ?? teacherLessonId;
+    preferredLessonId = selectedLessonId;
+    // The window opens where the chosen lesson is, whatever view was used last.
+    lessonView = savedLessonView();
+    if (teacherLessonId) lessonView = 'own';
+    else if (lessonId && lessonView === 'own') lessonView = 'picks';
     selectedClassId = classId;
     classMode = 'existing';
     requestKey = null;
@@ -328,8 +339,8 @@
     return option;
   }
 
-  function createRecommendationCard(lesson) {
-    const mark = plan.marks.get(lesson.id);
+  function createLessonCard(lesson) {
+    const mark = marks.get(lesson.id);
     const markText = mark && window.ClassPlan.markText(mark);
     const card = createLessonOption(lesson);
     card.className = 'recommendation-card';
@@ -388,7 +399,8 @@
   }
 
   // The choice belongs to the window, not to the shown cards: a search or another view may hide the chosen lesson.
-  const chosenLesson = () => allRecommendations.find(lesson => lesson.id === selectedLessonId);
+  const chosenLesson = () => [...allRecommendations, ...ownLessons].find(lesson => lesson.id === selectedLessonId);
+  const isOwn = lesson => ownLessons.includes(lesson);
 
   function showChosenLesson() {
     const lesson = chosenLesson();
@@ -396,7 +408,7 @@
     chosenLessonTitle.textContent = lesson?.title ?? 'Пока не выбран';
     chosenLessonTitle.classList.toggle('lesson-picker__chosen-title--empty', !lesson);
     chosenLessonLink.hidden = !lesson;
-    if (lesson) chosenLessonLink.href = `/library/${encodeURIComponent(lesson.id)}`;
+    if (lesson) chosenLessonLink.href = `/${isOwn(lesson) ? 'my-lessons' : 'library'}/${encodeURIComponent(lesson.id)}`;
     attachLessonButton.disabled = savingClass || loadingRecommendations || !lesson;
   }
 
@@ -418,7 +430,7 @@
 
   function renderPicks(lessons, query) {
     const shown = showAllLessons || query ? lessons : lessons.slice(0, 4);
-    recommendationTrack.replaceChildren(...shown.map(createRecommendationCard));
+    recommendationTrack.replaceChildren(...shown.map(createLessonCard));
     allLessonsButton.hidden = shown.length === lessons.length;
   }
 
@@ -440,7 +452,8 @@
   }
 
   function emptyText(query) {
-    if (!allRecommendations.length) return 'Пока нет опубликованных уроков, доступных для назначения.';
+    if (lessonView === 'own' && !ownLessons.length) return 'Своих уроков пока нет. Откройте урок в библиотеке и нажмите «В мои материалы».';
+    if (lessonView !== 'own' && !allRecommendations.length) return 'Пока нет опубликованных уроков, доступных для назначения.';
     return query ? 'По вашему запросу уроков не найдено.' : `На уровне ${programLevel} пока нет уроков.`;
   }
 
@@ -459,9 +472,11 @@
     programLevelChoice.hidden = !isProgram || Boolean(query) || !allRecommendations.length;
     showChosenLesson();
     if (!plan) return; // The status says that the lessons are loading or failed to load.
-    const lessons = allRecommendations.filter(lesson => matchesSearch(lesson, query));
-    if (isProgram) renderProgram(lessons, query);
-    else renderPicks(lessons, query);
+    showPickerHint();
+    const matching = lessons => lessons.filter(lesson => matchesSearch(lesson, query));
+    if (isProgram) renderProgram(matching(allRecommendations), query);
+    else if (lessonView === 'own') recommendationTrack.replaceChildren(...matching(ownLessons).map(createLessonCard));
+    else renderPicks(matching(allRecommendations), query);
     recommendationStatus.textContent = lessonOptions().length ? '' : emptyText(query);
     lessonPickerList.scrollTop = 0;
   }
@@ -525,9 +540,13 @@
   }
 
   // Says what the order is based on, or asks for the level and age of a class that has none.
-  function showPickerHint(label) {
-    if (label) {
-      lessonPickerHint.textContent = `Подобрали по программе для ${label}.`;
+  function showPickerHint() {
+    if (lessonView === 'own') {
+      lessonPickerHint.textContent = 'Ваши уроки. В занятие попадёт урок в том виде, в каком он сейчас.';
+      return;
+    }
+    if (plannedClass.label) {
+      lessonPickerHint.textContent = `Подобрали по программе для ${plannedClass.label}.`;
       return;
     }
     const link = document.createElement('a');
@@ -536,36 +555,42 @@
     lessonPickerHint.replaceChildren('У класса не указаны уровень и возраст. ', link, ', и уроки подберутся по программе.');
   }
 
+  function clearLessons() {
+    allRecommendations = [];
+    ownLessons = [];
+    plan = null;
+  }
+
   async function loadRecommendations() {
     const request = ++recommendationRequest;
     loadingRecommendations = true;
-    allRecommendations = [];
-    plan = null;
+    clearLessons();
     programLevel = null;
     lessonPickerHint.textContent = defaultPickerHint;
     retryLessonsButton.hidden = true;
     recommendationStatus.textContent = 'Загружаем рекомендации…';
     renderLessons();
     try {
-      const [library, program, plannedClass] = await Promise.all([fetchJson('/api/library'), loadProgram(), loadPlannedClass()]);
+      const [library, own, program, loadedClass] = await Promise.all([fetchJson('/api/library'), fetchJson('/api/teacher-lessons'), loadProgram(), loadPlannedClass()]);
       if (request !== recommendationRequest) return;
       loadingRecommendations = false;
       grammar = program.grammar;
+      plannedClass = loadedClass;
       plan = window.ClassPlan.rank({
         lessons: library.lessons.filter(lesson => lesson.is_published), grammar, profile: plannedClass.profile, history: plannedClass.history,
       });
-      allRecommendations = plan.items.map(item => item.lesson);
-      // The lesson picked in the library goes first, so it stays among the visible recommendations.
-      allRecommendations.sort((a, b) => (b.id === preferredLessonId) - (a.id === preferredLessonId));
-      showPickerHint(plannedClass.label);
+      marks = new Map([...plan.marks, ...window.ClassPlan.takenLessons(plannedClass.history, 'teacher_lesson_id')]);
+      // The lesson the window was opened with goes first, so it stays among the visible ones.
+      const preferredFirst = (a, b) => (b.id === preferredLessonId) - (a.id === preferredLessonId);
+      allRecommendations = plan.items.map(item => item.lesson).sort(preferredFirst);
+      ownLessons = own.lessons.sort(preferredFirst);
       openLessonView();
       // Where the whole window scrolls it opens at its top, with the date and the levels in view.
       if (listScrollsAlone()) revealProgramStart();
     } catch {
       if (request !== recommendationRequest) return;
       loadingRecommendations = false;
-      allRecommendations = [];
-      plan = null;
+      clearLessons();
       renderLessons();
       recommendationStatus.textContent = 'Не удалось загрузить уроки. Попробуйте ещё раз.';
       retryLessonsButton.hidden = false;
@@ -596,7 +621,8 @@
     const target = classMode === 'new'
       ? { className: classNameInput.value.trim(), ...(classGroupInput.checked ? { isGroup: true } : {}), level: Chips.value(levelChoice), age: Chips.value(ageChoice) }
       : { classId: selectedClassId };
-    const input = { ...target, lessonId: lesson.id, expectedRevision: lesson.revision, scheduledAt, timeZone: classTimeZone };
+    const choice = isOwn(lesson) ? { teacherLessonId: lesson.id } : { lessonId: lesson.id, expectedRevision: lesson.revision };
+    const input = { ...target, ...choice, scheduledAt, timeZone: classTimeZone };
     const payload = JSON.stringify(input);
     if (payload !== requestPayload) { requestKey = crypto.randomUUID(); requestPayload = payload; }
     setSaving(true);

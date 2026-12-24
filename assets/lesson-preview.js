@@ -8,6 +8,7 @@
   const source = {
     library: {
       api: '/api/library',
+      planned: 'lessonId',
       exit: { href: '/library.html', label: 'В библиотеку' },
       async setUp({ id }) {
         const take = byId('take-lesson');
@@ -18,6 +19,7 @@
     },
     'my-lessons': {
       api: '/api/teacher-lessons',
+      planned: 'teacherLessonId',
       exit: { href: '/my-lessons', label: 'В мои материалы' },
       setUp({ id }) {
         const edit = byId('edit-lesson');
@@ -169,7 +171,7 @@
       source.setUp(payload.lesson);
       const schedule = byId('schedule-lesson');
       schedule.hidden = false;
-      schedule.addEventListener('click', () => window.ClassModal.open({ lessonId: payload.lesson.id }));
+      schedule.addEventListener('click', () => window.ClassModal.open({ [source.planned]: payload.lesson.id }));
       applyRole();
       view.render(project());
       window.LessonNotes.mount({ mode: 'library', content: lesson.notes });

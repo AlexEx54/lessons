@@ -21,17 +21,17 @@
   const skillTag = skill => `<span class="skill-tag">${SKILL_ICONS[skill] || SKILL_ICONS.Vocabulary}${escapeHtml(skill)}</span>`;
   const optional = (html, className) => (html ? `<p class="${className}">${html}</p>` : '');
 
-  function actionButton({ label, primary, onSelect }) {
+  function actionButton({ label, look, onSelect }) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
-    if (primary) button.className = 'lesson-action--primary';
+    if (look) button.className = `lesson-action--${look}`;
     button.addEventListener('click', onSelect);
     return button;
   }
 
   // mark: { state, text } puts a plan mark (class-plan.css) on the cover; note is a quiet line of the page's own;
-  // actions: [{ label, primary, onSelect }].
+  // actions: [{ label, look, onSelect }], look is 'primary', 'quiet' (a row of its own) or none.
   function create(lesson, { mark = null, note = '', actions = [] } = {}) {
     const article = document.createElement('article');
     article.className = 'lesson-card';

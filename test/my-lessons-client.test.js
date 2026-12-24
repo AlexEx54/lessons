@@ -69,6 +69,13 @@ test('lessons are searched, copied, renamed and deleted from their cards', async
   });
   assert.deepEqual(page.titles(), ['<i>Ёлка</i>', 'Heroes']);
   assert.match(page.document.querySelector('.plan-mark--planned').textContent, /^Занятие 3 января 2020/);
+  const planned = [];
+  page.window.ClassModal = { open: options => planned.push(options) };
+  page.document.querySelectorAll('.lesson-action--primary')[1].click();
+  assert.equal(planned[0].teacherLessonId, 'two');
+  planned[0].onCreated();
+  await settle();
+  assert.deepEqual(page.requests.at(-1), ['GET', '/api/teacher-lessons', undefined], 'the card gets the date of the new session');
   const search = text => { page.byId('search').value = text; page.byId('search').dispatchEvent(new page.window.Event('input')); };
   search('елка');
   assert.deepEqual(page.titles(), ['<i>Ёлка</i>']);
