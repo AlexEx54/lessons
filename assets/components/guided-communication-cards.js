@@ -2,6 +2,7 @@
   'use strict';
   const flip = root.FlipCardComponent || (typeof require === 'function' ? require('./flip-card.js') : null);
   const taskView = root.CommunicationTaskComponent || (typeof require === 'function' ? require('./communication-task.js') : null);
+  const studentHelp = root.StudentHelpComponent || (typeof require === 'function' ? require('./student-help.js') : null);
   const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
   function required(value, name) {
     if (typeof value !== 'string' || !value.trim()) throw new Error(`Заполните поле «${name}».`);
@@ -27,7 +28,7 @@
         backgroundColor: item.cover.backgroundColor.toUpperCase(),
       }, task: { title: required(task.title, 'Название задания'), questions: lines(task.questions, 'Questions'),
         miniTask: { text: required(task.miniTask.text, 'Mini-task'), example: task.miniTask.example.trim() },
-        help: Object.fromEntries(taskView.HELP.map(([key, title]) => [key, lines(task.help[key], title)])),
+        help: Object.fromEntries(studentHelp.COLUMNS.map(([key, title]) => [key, lines(task.help[key], title)])),
       } };
     });
     return { type: 'guidedCommunicationCards', id: data.id, items };
@@ -85,7 +86,7 @@
         const questions = field(group, 'Questions', item.task.questions.join('\n'), true);
         const text = field(group, 'Mini-task', item.task.miniTask.text, true);
         const example = field(group, 'Пример (необязательно)', item.task.miniTask.example, true);
-        const help = taskView.HELP.map(([key, caption]) => [key, field(group, caption, item.task.help[key].join('\n'), true)]);
+        const help = studentHelp.COLUMNS.map(([key, caption]) => [key, field(group, caption, item.task.help[key].join('\n'), true)]);
         const preview = make('div', 'guided-communication-cards__preview'); group.append(preview);
         const split = input => input.value.split('\n').map(line => line.trim()).filter(Boolean);
         const read = () => ({ id: item.id, cover: { emoji: emoji.value, title: title.value, backgroundColor: color.value },

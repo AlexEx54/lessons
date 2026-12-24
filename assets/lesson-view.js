@@ -10,6 +10,7 @@
     sentenceBuilder: ['SentenceBuilderComponent', 'renderSentenceBuilder'],
     anagrams: ['AnagramsComponent', 'renderAnagrams'],
     spinWheel: ['SpinWheelComponent', 'renderSpinWheel'],
+    taskCards: ['TaskCardsComponent', 'renderTaskCards'],
     sentenceMatching: ['SentenceMatchingComponent', 'renderSentenceMatching'],
     categorySort: ['CategorySortComponent', 'renderCategorySort'],
     lineOrder: ['LineOrderComponent', 'renderLineOrder'],

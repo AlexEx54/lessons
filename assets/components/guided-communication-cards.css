@@ -16,18 +16,12 @@
 .communication-task__body { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 10px; }
 .communication-task__tasks { display: grid; gap: 10px; }
 .communication-task__panel { padding: 10px; border: 1px solid #e6def9; border-radius: 7px; background: #f8f5ff; }
-.communication-task h4, .communication-task h5 { margin: 0 0 8px; color: #5830c4; font-size: 14px; }
+.communication-task__panel h4 { margin: 0 0 8px; color: #5830c4; font-size: 14px; }
 .communication-task p { margin: 0; }
 .communication-task__questions { margin: 0; padding-left: 20px; }
-.communication-task li + li { margin-top: 5px; }
+.communication-task__questions li + li { margin-top: 5px; }
 .communication-task__questions li::marker { color: #6545f5; font-weight: 700; }
 .communication-task__example { margin-top: 6px; font-style: italic; color: #737083; }
-.communication-task__support { padding: 10px; background: #f2fcf6; border: 1px solid #a9e6c2; border-radius: 7px; }
-.communication-task__support h4, .communication-task__support h5 { color: #168248; }
-.communication-task__help { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
-.communication-task__help-column { padding: 8px; border: 1px solid #d6f1e0; border-radius: 6px; background: #fbfffc; }
-.communication-task__help-column h5 { font-size: 12px; }
-.communication-task__help-column ul { list-style: none; margin: 0; padding: 0; }
 .guided-communication-cards__editor { display: grid; gap: 12px; }
 .guided-communication-cards__editor fieldset { min-width: 0; border: 1px solid #cbbdf1; border-radius: 12px; padding: 16px; }
 .guided-communication-cards__field { display: grid; gap: 5px; margin-bottom: 12px; font-weight: 600; }
@@ -35,6 +29,6 @@
 .guided-communication-cards__field input[type=color] { height: 40px; }
 .guided-communication-cards__field textarea { min-height: 90px; resize: vertical; }
 .guided-communication-cards__error { color: #b42318; }
-@media (max-width: 700px) { .communication-task__body, .communication-task__help { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .communication-task__body { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .communication-card__flipper { transition: none; } }
 .guided-communication-cards__edit, .guided-communication-cards__editor > button { padding: 8px 14px; border: 1px solid #cbbdf1; border-radius: 7px; color: #5830c4; background: #f8f5ff; font: inherit; }

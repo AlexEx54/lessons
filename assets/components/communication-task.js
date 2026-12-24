@@ -1,7 +1,7 @@
 (function initCommunicationTask(root) {
   'use strict';
   const markdown = root.SafeMarkdown || (typeof require === 'function' ? require('./safe-markdown.js') : null);
-  const HELP = [['vocabulary', 'Useful vocab'], ['phrases', 'Useful phrases'], ['sentenceStarters', 'Sentence starters']];
+  const studentHelp = root.StudentHelpComponent || (typeof require === 'function' ? require('./student-help.js') : null);
   function renderCommunicationTask(task, doc = root.document) {
     const make = (tag, className, text) => {
       const node = doc.createElement(tag); node.className = className;
@@ -28,19 +28,9 @@
       example.classList.add('communication-task__example'); mini.append(example);
     }
     tasks.append(questions, mini);
-    const help = make('section', 'communication-task__support');
-    help.append(make('h4', '', '✅ Student Help'));
-    const columns = make('div', 'communication-task__help');
-    HELP.forEach(([key, title]) => {
-      const column = make('section', 'communication-task__help-column');
-      column.append(make('h5', '', title));
-      const items = make('ul', '');
-      task.help[key].forEach(text => items.append(rich('li', text)));
-      column.append(items); columns.append(column);
-    });
-    help.append(columns); body.append(tasks, help); section.append(body); return section;
+    body.append(tasks, studentHelp.renderStudentHelp(task.help, doc)); section.append(body); return section;
   }
-  const api = { HELP, renderCommunicationTask };
+  const api = { renderCommunicationTask };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CommunicationTaskComponent = api;
 })(typeof window !== 'undefined' ? window : globalThis);
