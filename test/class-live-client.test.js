@@ -48,6 +48,8 @@ async function fixture(role = 'student', quiz = null, globals = {}, payload = {}
     ExerciseState: require('../assets/components/exercise-state.js'),
     MultipleChoiceComponent: { renderMultipleChoice() { return mounted.get('choice'); } },
     ThisOrThatComponent: { renderThisOrThat() { return mounted.get('choice'); } },
+    // The place hands its changes over, so a test moves the board itself.
+    BoardInLesson: { create: options => options },
     MarkdownCardComponent: { renderMarkdownCard() { return { updateStudentVisibility() {}, setVisibilityInteractive() {} }; } },
     ...globals,
   };
@@ -478,7 +480,7 @@ test('both roles mount the board, and board acknowledgements never advance the e
     return {
       connect() { events.push('connect'); },
       disconnect() { events.push('disconnect'); },
-      close() { events.push('close'); options.onModeChange('task'); },
+      close() { events.push('close'); options.place.onModeChange('task'); },
       receive(message) { events.push(message.type); },
     };
   } };
@@ -489,9 +491,9 @@ test('both roles mount the board, and board acknowledgements never advance the e
   assert.equal(board.role, 'teacher');
   const reset = teacher.document.getElementById('reset-stage-progress');
   socket.receive({ type: 'snapshot', state: teacher.initial });
-  board.onModeChange('board');
+  board.place.onModeChange('board');
   assert.equal(reset.disabled, true);
-  board.onModeChange('split');
+  board.place.onModeChange('split');
   assert.equal(reset.disabled, false);
   assert.equal(board.send({ type: 'board-edit' }), true);
   const { onAction } = teacher.settings.componentOptions({ type: 'thisOrThat', id: 'choice' });
@@ -511,7 +513,7 @@ test('student board follows teacher stage changes and live pointers, but not ans
   let open = false, snapshot;
   const messages = [];
   const f = await fixture('student', null, { Board: { create(options) {
-    function show(mode) { open = mode !== 'task'; options.onModeChange(mode); }
+    function show(mode) { open = mode !== 'task'; options.place.onModeChange(mode); }
     return {
       connect(info) { snapshot = info; },
       receive(message) { messages.push(message.type); if (message.type === 'board-view') show(message.mode); },

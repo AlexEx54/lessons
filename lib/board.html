@@ -1,0 +1,142 @@
+<section id="board" aria-label="Доска" hidden>
+  <div class="board-row board-pages">
+    <button type="button" id="board-prev" aria-label="Предыдущий лист">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong id="board-count" aria-live="polite"></strong>
+    <button type="button" id="board-next" aria-label="Следующий лист">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <button type="button" id="board-add" aria-label="Добавить лист" title="Добавить лист">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+    </button>
+    <button type="button" id="board-remove-page" aria-label="Удалить лист" title="Удалить лист">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>
+    </button>
+    <button type="button" id="board-lock" aria-label="Только учитель рисует на доске" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    </button>
+    <button type="button" id="board-zoom" aria-label="Увеличить лист" title="Увеличить лист">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5M7.5 10.5h6"/><path class="board-zoom-in" d="M10.5 7.5v6"/></svg>
+    </button>
+    <button type="button" id="board-mode" aria-label="Показать рядом с заданием">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="2" y="4" width="20" height="16" rx="3"/>
+        <path d="M14 4v16"/><path d="M14 4h5q3 0 3 3v10q0 3-3 3h-5Z" fill="currentColor" opacity=".3"/>
+      </svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+    </button>
+    <span id="board-teacher-page"></span>
+    <span id="board-status" role="status"></span>
+    <button id="board-retry" type="button" hidden>Повторить</button>
+    <button id="board-reload" type="button" hidden>Загрузить сохранённую версию</button>
+  </div>
+  <div class="board-paper">
+    <div class="board-canvas" id="board-canvas" tabindex="-1">
+      <div id="board-sheet" role="group" aria-label="Лист доски"></div>
+      <textarea id="board-editor" aria-label="Текст на доске" spellcheck="false" hidden></textarea>
+      <div id="board-marquee" hidden></div>
+      <div id="board-outline" hidden>
+        <i data-handle="top left"></i><i data-handle="top right"></i><i data-handle="bottom left"></i><i data-handle="bottom right"></i>
+        <i data-handle="side"></i>
+      </div>
+      <div id="board-point" hidden></div>
+      <div class="board-panel" id="board-selection" role="toolbar" aria-label="Выбранное" hidden>
+        <div class="board-colors" role="group" aria-label="Цвет"></div>
+        <div class="board-sizes" role="group" aria-label="Размер текста">
+          <button type="button" value="s" title="Мелкий текст" aria-label="Мелкий текст">A</button>
+          <button type="button" value="m" title="Обычный текст" aria-label="Обычный текст">A</button>
+          <button type="button" value="l" title="Крупный текст" aria-label="Крупный текст">A</button>
+        </div>
+        <div class="board-actions">
+          <button type="button" id="board-edit" title="Изменить текст (Enter)" aria-label="Изменить текст">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>
+          </button>
+          <button type="button" id="board-duplicate" title="Дублировать (Ctrl+D)" aria-label="Дублировать">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1"/></svg>
+          </button>
+          <button type="button" id="board-front" title="На передний план" aria-label="На передний план">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13V3M8 6.5l4-3.5 4 3.5M5 13l-2 1.5 9 5.5 9-5.5-2-1.5"/></svg>
+          </button>
+          <button type="button" id="board-back" title="На задний план" aria-label="На задний план">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v10M8 17.5l4 3.5 4-3.5M5 11L3 9.5 12 4l9 5.5-2 1.5"/></svg>
+          </button>
+          <button type="button" id="board-remove" title="Удалить (Delete)" aria-label="Удалить">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="board-row board-tools" id="board-tools" role="toolbar" aria-label="Инструменты доски">
+    <div class="board-group">
+      <button type="button" data-tool="select" title="Выбор и перемещение (V)" aria-label="Выбор и перемещение" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6.2 1.6L9.5 19z"/></svg>
+      </button>
+      <button type="button" id="board-tool-point" data-tool="point" title="Указка (L)" aria-label="Указка" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+      </button>
+      <button type="button" data-tool="pen" title="Ручка (P)" aria-label="Ручка" aria-pressed="false" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="board-tint" d="M4 20l1.2-4.6L16 4.6a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L8.6 18.8z"/><path d="M14 6.5l3.5 3.5"/></svg>
+      </button>
+      <button type="button" data-tool="marker" title="Маркер (H)" aria-label="Маркер" aria-pressed="false" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12l6.5-8 5 4.2L14 16H9z"/><path d="M9 12v4l-2.5 2"/><path class="board-tint board-tint--line" d="M3 21h15"/></svg>
+      </button>
+      <button type="button" data-tool="erase" title="Ластик (E)" aria-label="Ластик" aria-pressed="false" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 19L3.8 14.3a1.5 1.5 0 0 1 0-2.1l8-8a1.5 1.5 0 0 1 2.1 0l5.9 5.9a1.5 1.5 0 0 1 0 2.1L13 19zM8 8l8 8M8.5 19H20"/></svg>
+      </button>
+    </div>
+    <div class="board-group">
+      <button type="button" data-tool="text" title="Текст (T)" aria-label="Текст" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8V5h14v3M12 5v14M9 19h6"/></svg>
+      </button>
+      <button type="button" data-tool="card" title="Карточка со словом (C)" aria-label="Карточка со словом" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6.5" width="19" height="11" rx="3"/><path d="M7 12h10"/></svg>
+      </button>
+      <button type="button" data-tool="note" title="Заметка (N)" aria-label="Заметка" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM20 14h-5a1 1 0 0 0-1 1v5"/></svg>
+      </button>
+      <button type="button" data-tool="frame" title="Фрейм (F)" aria-label="Фрейм" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M17 3v18M3 7h18M3 17h18"/></svg>
+      </button>
+      <button type="button" data-tool="stick" title="Эмодзи и стикеры (S)" aria-label="Эмодзи и стикеры" aria-pressed="false" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13A8.6 8.6 0 1 1 11 3.5M20.5 13c-5 1-9-3-9.5-9.5M20.5 13L11 3.5"/><path d="M8.5 14.5a4.5 4.5 0 0 0 5 1.5M8 10h.01"/></svg>
+      </button>
+      <button type="button" id="board-image" title="Картинка" aria-label="Картинка">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/></svg>
+      </button>
+    </div>
+    <div class="board-group">
+      <button type="button" id="board-undo" title="Отменить (Ctrl+Z)" aria-label="Отменить">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/></svg>
+      </button>
+      <button type="button" id="board-redo" title="Вернуть (Ctrl+Shift+Z)" aria-label="Вернуть">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4.5 4.5L16 14M20 9.5H10a5.5 5.5 0 0 0 0 11h3"/></svg>
+      </button>
+    </div>
+    <input id="board-file" type="file" accept="image/*" multiple hidden>
+    <div class="board-popover" id="board-popover" popover="manual" hidden>
+      <div class="board-ink">
+        <div class="board-colors" role="group" aria-label="Цвет"></div>
+        <div class="board-widths" role="group" aria-label="Толщина">
+          <button type="button" title="Тонкая линия" aria-label="Тонкая линия"></button>
+          <button type="button" title="Средняя линия" aria-label="Средняя линия"></button>
+          <button type="button" title="Толстая линия" aria-label="Толстая линия"></button>
+        </div>
+      </div>
+      <div class="board-eraser">
+        <div class="board-eraser-modes" role="group" aria-label="Что стирать">
+          <button type="button" data-mode="part" title="Стирает ручку и маркер там, где проведёте">Часть линии</button>
+          <button type="button" data-mode="whole" title="Убирает линии, тексты и картинки целиком">Объект целиком</button>
+        </div>
+        <div class="board-eraser-sizes" role="group" aria-label="Размер ластика">
+          <button type="button" data-size="14" title="Маленький ластик" aria-label="Маленький ластик"></button>
+          <button type="button" data-size="32" title="Средний ластик" aria-label="Средний ластик"></button>
+          <button type="button" data-size="64" title="Большой ластик" aria-label="Большой ластик"></button>
+        </div>
+      </div>
+      <div class="board-stickers"></div>
+    </div>
+  </div>
+</section>

@@ -81,7 +81,7 @@ test('one committed revision per batch, scoped to the scheduled session and reta
   const { db, file, teacher, lesson, schedule, board, connect } = await fixture(t);
   const other = schedule(lesson.class_id);
   assert.deepEqual(await board(), blank);
-  assert.equal(db.prepare('SELECT 1 FROM session_boards').get(), undefined);
+  assert.equal(db.prepare('SELECT 1 FROM boards').get(), undefined);
   const first = await connect();
   const write = edit(add('second'), put('went', 'second'), put('go', 'second', 'infinitive'));
   first.send(write);
@@ -106,7 +106,7 @@ test('one committed revision per batch, scoped to the scheduled session and reta
   assert.equal((await cancelled)[0], 4004);
   assert.deepEqual(readBoard(lesson.id, db), saved);
   clearClassSessions(teacher.id, db);
-  assert.equal(db.prepare('SELECT 1 FROM session_boards').get(), undefined);
+  assert.equal(db.prepare('SELECT 1 FROM boards').get(), undefined);
 });
 
 test('remove targets one object on one page and rolls back an invalid batch', async t => {
@@ -206,7 +206,7 @@ test('only an explicit teacher open grants durable read access, even to a blank 
     assert.equal((await late.next()).type, 'board-error');
   }
   // Reject any additional board writes on navigation.
-  db.exec("CREATE TRIGGER forbid_write BEFORE UPDATE ON session_boards BEGIN SELECT RAISE(ABORT, 'unexpected write'); END");
+  db.exec("CREATE TRIGGER forbid_write BEFORE UPDATE ON boards BEGIN SELECT RAISE(ABORT, 'unexpected write'); END");
   for (const action of [split, task, show('first')]) {
     owner.send(action);
     assert.deepEqual(await owner.next(), action);
@@ -300,7 +300,7 @@ test('a sheet is removed with everything on it, the last one stays', t => {
   const db = openDatabase(':memory:');
   t.after(() => db.close());
   const { lesson } = setup(db);
-  const access = { role: 'teacher', sessionId: lesson.id };
+  const access = { role: 'teacher', sessionId: lesson.id, boardId: lesson.id };
   const remove = pageId => ({ kind: 'remove-page', pageId });
   const save = (...changes) => applyBoardEdit(access, edit(...changes), db);
   save(add('second'), put('went', 'second'));
@@ -316,7 +316,7 @@ test('the server writes changes by the same rules as the pages show them', t => 
   const db = openDatabase(':memory:');
   t.after(() => db.close());
   const { lesson } = setup(db);
-  const access = { role: 'teacher', sessionId: lesson.id };
+  const access = { role: 'teacher', sessionId: lesson.id, boardId: lesson.id };
   // The same long sequence in every run.
   let seed = 7;
   const pick = list => list[(seed = seed * 48271 % 2147483647) % list.length];
@@ -525,9 +525,9 @@ test('a picture is forgotten a day after it left the board', t => {
   const db = openDatabase(':memory:');
   t.after(() => db.close());
   const { lesson } = setup(db);
-  const access = { role: 'teacher', sessionId: lesson.id };
+  const access = { role: 'teacher', sessionId: lesson.id, boardId: lesson.id };
   const [kept, removed] = ['a', 'b'].map(letter => letter.repeat(64) + '.webp');
-  for (const name of [kept, removed]) addBoardImage(lesson.id, name, db);
+  for (const name of [kept, removed]) addBoardImage(access, name, db);
   const object = { id: 'image', kind: 'image', x: 0, y: 0, w: 60, h: 30, asset: kept };
   applyBoardEdit(access, edit({ kind: 'put', pageId: 'first', object }), db);
   forgetUnusedBoardImages(db);
@@ -566,7 +566,7 @@ test('limits reject growth but allow replacing content on a full page and shrink
   const db = openDatabase(':memory:');
   t.after(() => db.close());
   const { lesson } = setup(db);
-  const access = { role: 'teacher', sessionId: lesson.id };
+  const access = { role: 'teacher', sessionId: lesson.id, boardId: lesson.id };
   let revision = 0;
   function save(...changes) {
     revision = applyBoardEdit(access, edit(...changes), db);

@@ -314,7 +314,7 @@
       availableStageIds = payload.availableStageIds;
       isGroup = Boolean(payload.isGroup);
       panel = window.SessionPanel?.create({ sessionId, role, notify, group: isGroup });
-      board = window.Board?.create({ sessionId, role, send, notify, onModeChange: showBoard });
+      board = window.Board?.create({ api: `/api/sessions/${sessionId}`, role, send, notify, place: window.BoardInLesson.create({ onModeChange: showBoard }) });
       if (payload.classPath) showClassLinks(payload.classPath);
       view.render(payload.lesson.content);
       window.LessonNotes?.mount({ mode: 'class', id: sessionId, role });

@@ -1,7 +1,8 @@
 'use strict';
 const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
-const html = fs.readFileSync('lesson-editor.html', 'utf8');
+const { withBoard } = require('../../lib/board-kit.js');
+const html = withBoard(fs.readFileSync('lesson-editor.html', 'utf8'));
 // The scripts of the board exactly as the page loads them.
 const scripts = ['/assets/call-chat-links.js', ...html.match(/\/assets\/board[a-z-]*\.js/g)];
 const blank = { revision: 0, pages: [{ id: 'first', objects: [] }] };
@@ -50,8 +51,9 @@ function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
   };
   paper.setPointerCapture = el('canvas').setPointerCapture = () => {};
   paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
-  const board = window.Board.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
-    send(batch) { ({ 'board-view': views, 'board-draft': drafts }[batch.type] ?? sent).push(structuredClone(batch)); return true; }, onModeChange() {} });
+  const board = window.Board.create({ api: '/api/sessions/session', role, notify: msg => notices.push(msg),
+    send(batch) { ({ 'board-view': views, 'board-draft': drafts }[batch.type] ?? sent).push(structuredClone(batch)); return true; },
+    place: window.BoardInLesson.create({ onModeChange() {} }) });
   board.connect(joined);
   const click = id => el(id).click();
   // Like Enter on a focused button: there is no pointer.

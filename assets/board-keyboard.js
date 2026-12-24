@@ -5,15 +5,16 @@
   const { newId, validObject, WIDTH, HEIGHT } = window.BoardScene;
   const TOOL_KEYS = { KeyV: 'select', KeyL: 'point', KeyP: 'pen', KeyH: 'marker', KeyE: 'erase', KeyT: 'text', KeyC: 'card', KeyN: 'note', KeyF: 'frame', KeyS: 'stick' };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  // Copied objects keep their form between sheets and tabs of the same lesson.
+  // Copied objects keep their form between sheets, tabs and boards.
   const CLIPBOARD_TYPE = 'application/x-easyclass-board';
 
-  function create({ sessionId, board, toggle, desk, selection, toolbar, gestures, images }) {
+  // `origin` tells one board from another.
+  function create({ origin, board, desk, selection, toolbar, gestures, images }) {
     // Typing, the exercise next to the board and the other panels keep their own keys.
     function mine({ target }) {
       if (board.hidden || !desk.editable()) return false;
       if (target.closest?.('input, textarea, select, [contenteditable]')) return false;
-      return target === document.body || target === toggle || board.contains(target);
+      return target === document.body || target.id === 'board-toggle' || board.contains(target);
     }
 
     function command(event) {
@@ -58,7 +59,7 @@
     function copy(event) {
       if (!mine(event) || !selection.size) return;
       const objects = selection.withContents();
-      event.clipboardData.setData(CLIPBOARD_TYPE, JSON.stringify({ sessionId, objects }));
+      event.clipboardData.setData(CLIPBOARD_TYPE, JSON.stringify({ origin, objects }));
       event.clipboardData.setData('text/plain', objects.map(object => object.text).filter(Boolean).join('\n'));
       event.preventDefault();
       if (event.type === 'cut') selection.remove();
@@ -68,8 +69,8 @@
 
     function pasteObjects(json) {
       const copied = JSON.parse(json);
-      // Pictures belong to their lesson.
-      const objects = copied.objects.filter(object => validObject(object) && (object.kind !== 'image' || copied.sessionId === sessionId));
+      // Pictures belong to their board.
+      const objects = copied.objects.filter(object => validObject(object) && (object.kind !== 'image' || copied.origin === origin));
       if (!objects.length) return;
       toolbar.select('select');
       // The same place on another sheet, a little aside from the original and from every earlier copy.

@@ -1,4 +1,4 @@
-/* Keeps the board of one lesson in step with the server while several people change it.
+/* Keeps one board in step with the server while several people change it.
    `saved` is the last confirmed state, `flight` is the batch waiting for its answer and `pages` is the state
    to be saved. Whatever differs between them is still to be sent, so there is no separate queue.
    The server puts the batches of all authors in one order. A batch of another author goes under the changes made
@@ -10,7 +10,7 @@
   'use strict';
 
   const { apply, advance, diff, validObject } = window.BoardScene;
-  // The lesson socket closes on a longer message.
+  // The server closes the socket on a longer message.
   const MAX_MESSAGE_BYTES = 8192;
   // Quick strokes go together. What is still waiting here is lost when the teacher locks the board, so not for long.
   const SAVE_DELAY_MS = 300;
@@ -27,7 +27,7 @@
   const targetId = change => change.objectId ?? change.object?.id;
 
   // `beforeLoad` lets the page put unfinished work into the board, `onChange` redraws it.
-  function create({ sessionId, role, send, beforeLoad, onChange }) {
+  function create({ api, role, send, beforeLoad, onChange }) {
     let locked = false, connected = false, loading = null, readError = null, writeError = null;
     let saved = null, flight = null, pages = [], saveTimer = null;
     let draft = [], draftTimer = null, draftSize = 0, draftShown = false;
@@ -183,7 +183,7 @@
       readError = null;
       onChange();
       try {
-        const response = await fetch(`/api/sessions/${sessionId}/board?role=${role}`, { cache: 'no-store', signal: request.controller.signal });
+        const response = await fetch(`${api}/board?role=${role}`, { cache: 'no-store', signal: request.controller.signal });
         let snapshot = await response.json();
         if (request !== loading) return;
         if (!response.ok) throw new Error(snapshot.error);

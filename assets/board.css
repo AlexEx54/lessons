@@ -95,7 +95,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   --board-scale: calc(var(--board-fit) * var(--board-zoom));
   --width: calc(100cqw - 2px);
   /* Allow for the header, two rows of controls and their spacing. */
-  --height: max(320px, 100dvh - 208px - var(--image-generation-banner-height));
+  --height: max(320px, 100dvh - var(--page-header-height) - 120px - var(--image-generation-banner-height, 0px));
   position: relative;
   /* Exactly 5:3 around the whole sheet. Around an enlarged one it takes the free space of the window. */
   width: min(var(--width), var(--height) * 5 / 3 * var(--board-zoom));
@@ -441,7 +441,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   .board-tools { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
   .board-group { display: contents; }
   .board-group button { width: 100%; max-width: none; height: 40px; }
-  .board-paper { --height: max(320px, 100dvh - 260px - var(--image-generation-banner-height)); }
+  .board-paper { --height: max(320px, 100dvh - var(--page-header-height) - 172px - var(--image-generation-banner-height, 0px)); }
 }
 @media (max-width: 520px) {
   .lesson-header:has(#board-toggle:not([hidden])) { padding-inline: min(16px, 4%); }

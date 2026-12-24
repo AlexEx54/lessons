@@ -88,7 +88,7 @@ test('published lessons and their sessions share one file; the sweep removes onl
   db.prepare('DELETE FROM class_sessions WHERE id <> ?').run(first.id);
   assert.equal(sweepUnusedMedia(media, db), 0);
   // So does a picture from the board of a lesson.
-  addBoardImage(first.id, await saveMedia(media, Buffer.from('board'), 'webp'), db);
+  addBoardImage({ boardId: first.id, sessionId: first.id }, await saveMedia(media, Buffer.from('board'), 'webp'), db);
   assert.equal(sweepUnusedMedia(media, db), 0);
   db.prepare('DELETE FROM class_sessions').run();
   assert.equal(sweepUnusedMedia(media, db), 3);

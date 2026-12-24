@@ -1,4 +1,4 @@
-/* The board of a live lesson: opening it, its place next to the exercise, its sheets and what the class is shown.
+/* The board of a lesson or a free one: its sheets and what the others are shown.
    The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -zoom, -pointer,
    and for those who may change it -toolbar, -gestures, -eraser, -selection, -editor, -images, -keyboard and -history. */
 (() => {
@@ -8,30 +8,35 @@
   // Room for a few words.
   const LABEL = { w: 320, h: 80 };
 
-  function create({ sessionId, role, send, notify, onModeChange }) {
+  // `api` is the address of the lesson or the free board on the server, `send` passes a message to the others.
+  // `place` is where the board is on its page:
+  //   mode              — 'board', 'split' next to an exercise or 'task' while the board is closed;
+  //   show(mode)        — change it;
+  //   offer(available)  — whether this participant may open the board;
+  //   report(unsaved, message) — whether something waits for saving;
+  //   attach({ open, close, onLayout }) — what the place calls by its own buttons and after it moved the board.
+  // `canAddImages` is false for guests of a free board; `startsOnLast` opens the last sheet instead of the first.
+  function create({ api, role, send, notify, place, canAddImages = true, startsOnLast = false }) {
     const teacher = role === 'teacher';
     const byId = id => document.getElementById('board-' + id);
     const board = document.getElementById('board');
-    const lesson = document.getElementById('lesson-content');
-    const toggle = byId('toggle'), sheet = byId('sheet');
+    const sheet = byId('sheet');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
     const prev = byId('prev'), next = byId('next'), add = byId('add'), remove = byId('remove-page'), lock = byId('lock');
-    const modeButton = byId('mode'), zoomButton = byId('zoom');
+    const zoomButton = byId('zoom');
     const paper = board.querySelector('.board-paper');
-    const wide = window.matchMedia('(min-width: 981px)');
     // The open sheet by its ID and its current place among the others.
-    let openPage, index = 0;
-    let focus, scroll, focusTop;
+    let openPage, index = startsOnLast ? Infinity : 0;
     // What the viewer last heard from the teacher, for a student who looks at another sheet.
     let teacherPage = null;
-    let mode = 'task', presentedView, requestedPage, shownPage, viewError;
+    let presentedView, requestedPage, shownPage, viewError;
     // A page that has been connected knows its own view better than the server.
     let connectedBefore = false;
 
-    const sync = window.BoardSync.create({ sessionId, role, send,
+    const sync = window.BoardSync.create({ api, role, send,
       beforeLoad: () => tools.settle(), onChange: refresh });
     const page = () => sync.visible[index];
-    const imagesUrl = `/api/sessions/${sessionId}/board/images`;
+    const imagesUrl = `${api}/board/images`;
     const view = window.BoardView.create({ sheet, imageUrl: asset => `${imagesUrl}/${asset}?role=${role}` });
     const zoom = window.BoardZoom.create(paper, {
       onChange(enlarged) {
@@ -49,6 +54,7 @@
     // The sheets, the lock and the pointer stay with the teacher.
     board.classList.toggle('board-teacher', teacher);
     add.hidden = remove.hidden = lock.hidden = byId('tool-point').hidden = !teacher;
+    byId('image').hidden = !canAddImages;
     const tools = createTools();
 
     // Everything that changes a sheet.
@@ -122,8 +128,8 @@
         } });
       if (teacher) pointer.follow(canvas, { active: () => toolbar.tool.name === 'point' && sync.editable(), toSheet: zoom.toSheet });
       const gestures = window.BoardGestures.create({ canvas, zoom, view, desk, selection, editor, toolbar });
-      const images = window.BoardImages.create({ url: `${imagesUrl}?role=${role}`, button: byId('image'), input: byId('file'), desk });
-      window.BoardKeyboard.create({ sessionId, board, toggle, desk, selection, toolbar, gestures, images });
+      const images = window.BoardImages.create({ url: `${imagesUrl}?role=${role}`, button: byId('image'), input: byId('file'), desk, allowed: canAddImages });
+      window.BoardKeyboard.create({ origin: api, board, desk, selection, toolbar, gestures, images });
 
       byId('tools').addEventListener('click', event => {
         const name = event.target.closest('button[data-tool]')?.dataset.tool;
@@ -179,7 +185,7 @@
       const count = sync.pages.length;
       const title = count ? `Лист ${index + 1} из ${count}` : sync.loading ? 'Загрузка…' : 'Доска';
       if (byId('count').textContent !== title) byId('count').textContent = title;
-      prev.disabled = !index;
+      prev.disabled = !count || !index;
       next.disabled = index + 1 >= count;
       add.disabled = !sync.editable() || count >= MAX_PAGES;
       add.title = count >= MAX_PAGES ? 'Достигнут лимит листов' : 'Добавить лист';
@@ -204,15 +210,15 @@
       lock.title = sync.locked ? 'Разрешить ученикам рисовать' : 'Запретить ученикам рисовать';
       retry.hidden = !connected || loading || !error;
       reload.hidden = !connected || loading || !writeError;
-      toggle.toggleAttribute('data-unsaved', unsaved);
-      toggle.title = unsaved ? 'Доска — ' + (message || 'Сохраняем…') : 'Доска';
+      place.report(unsaved, message);
     }
 
     // Sheets before the open one may be gone. When it is gone itself, its place is taken by the next one or the last.
     function locate() {
+      if (!sync.pages.length) return;
       const found = sync.pages.findIndex(item => item.id === openPage);
       index = found < 0 ? Math.max(Math.min(index, sync.pages.length - 1), 0) : found;
-      openPage = sync.pages[index]?.id;
+      openPage = sync.pages[index].id;
     }
 
     function render() {
@@ -241,7 +247,7 @@
     function present(reconnect = false) {
       if (!teacher || !sync.connected) return;
       viewError = null;
-      if (mode === 'task') {
+      if (place.mode === 'task') {
         presentedView = null;
         send({ type: 'board-view', mode: 'task' });
         return;
@@ -249,6 +255,7 @@
       // The first sheet exists even before the board is read. New sheets wait until they are saved.
       const pageId = sync.ready ? page().id : 'first';
       if (sync.ready && !sync.isSaved(pageId)) return;
+      const { mode } = place;
       const message = { type: 'board-view', mode, pageId };
       if (reconnect && pageId === presentedView?.pageId && mode === presentedView.mode) message.restore = true;
       if (send(message)) presentedView = { mode, pageId };
@@ -264,7 +271,7 @@
         pointer.clear();
         if (message.mode === 'task') close();
         else {
-          toggle.hidden = false;
+          place.offer(true);
           open(message.mode, message.pageId);
         }
       } else if (message.type === 'board-point') {
@@ -319,56 +326,16 @@
       sync.discard();
     });
 
-    lesson.addEventListener('focusin', event => { focus = event.target; });
-    // Keep the requested view across resizes. Only explicit navigation goes to the class.
-    function applyLayout() {
-      const layout = mode === 'split' && !wide.matches ? 'board' : mode;
-      if (!lesson.hidden) {
-        scroll = window.scrollY;
-        // The same answer can be many lines higher after the column changes width.
-        const top = focus?.getBoundingClientRect().top;
-        focusTop = scroll && top > 0 && top < window.innerHeight ? top : null;
-      }
-      document.body.classList.toggle('lesson-board-split', layout === 'split');
-      board.hidden = layout === 'task';
-      lesson.hidden = layout === 'board';
-      toggle.setAttribute('aria-expanded', String(!board.hidden));
-      modeButton.setAttribute('aria-label', layout === 'split' ? 'Развернуть доску' : 'Показать рядом с заданием');
-      onModeChange(layout);
-      if (!board.hidden) {
-        // Hidden texts have no size.
-        view.fitNotes();
-        tools.refresh();
-      }
-      if (lesson.hidden) return window.scrollTo(0, 0);
-      const active = document.activeElement;
-      if (active === document.body || (board.hidden && (board.contains(active) || active === toggle))) {
-        const target = focus?.isConnected ? focus : board.hidden ? toggle : null;
-        target?.focus({ preventScroll: true });
-      }
-      window.scrollTo(0, focusTop !== null && focus?.isConnected
-        ? window.scrollY + focus.getBoundingClientRect().top - focusTop : scroll);
-    }
-    modeButton.hidden = !wide.matches;
-    wide.addEventListener('change', () => {
-      modeButton.hidden = !wide.matches;
-      if (mode === 'split') applyLayout();
-    });
-    modeButton.addEventListener('click', () => open(mode === 'split' ? 'board' : 'split'));
     function close() {
       if (board.hidden) return;
       tools.leavePage();
       sync.flush();
       requestedPage = null;
-      mode = 'task';
-      applyLayout();
+      place.show('task');
       present();
     }
-    function open(nextMode = 'board', pageId) {
-      if (mode !== nextMode) {
-        mode = nextMode;
-        applyLayout();
-      }
+    function open(mode, pageId) {
+      place.show(mode);
       if (pageId) {
         requestedPage = pageId;
         const target = sync.ready ? sync.pages.findIndex(item => item.id === pageId) : -1;
@@ -377,8 +344,13 @@
       if (sync.connected && !sync.loading && (!sync.ready || requestedPage || sync.readError)) sync.load();
       else update();
     }
-    toggle.hidden = !teacher;
-    toggle.addEventListener('click', () => board.hidden ? open() : close());
+    function onLayout() {
+      // Hidden texts have no size.
+      view.fitNotes();
+      tools.refresh();
+    }
+    place.attach({ open, close, onLayout });
+    place.offer(teacher);
     // A hidden page may be put to sleep or closed without another word.
     document.addEventListener('visibilitychange', () => { if (document.hidden) sync.flush(); });
     window.addEventListener('beforeunload', event => {
@@ -399,8 +371,9 @@
         const view = info?.view;
         if (!teacher) teacherPage = view?.pageId ?? null;
         sync.connect(Boolean(info?.locked));
-        toggle.hidden = !teacher && !info?.shared;
-        if (teacher && (!board.hidden || presentedView)) present(info?.shared);
+        place.offer(teacher || Boolean(info?.shared));
+        // A board that is not read yet shows its sheet to the others right after that.
+        if (teacher && sync.ready && (!board.hidden || presentedView)) present(info?.shared);
         if (sync.ready || !board.hidden) sync.load();
         if (view && !(teacher && connectedBefore)) {
           // The class already looks at it, there is nothing to present.

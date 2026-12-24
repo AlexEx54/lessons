@@ -26,7 +26,11 @@ const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLes
 const { listClasses, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
-const { readBoard, isBoardShared, canEditBoard, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('./lib/board-store.js');
+const { forgetUnusedBoardImages } = require('./lib/board-store.js');
+const { createBoardRoutes } = require('./lib/board-routes.js');
+const { createFreeBoardSignaling } = require('./lib/free-board-signaling.js');
+const { authorizeBoard, isTeacherAddress } = require('./lib/free-board-store.js');
+const { withBoard } = require('./lib/board-kit.js');
 const { hashPassword } = require('./lib/password.js');
 const { RESEND_SECONDS, createEmailCode, secondsUntilResend } = require('./lib/email-code.js');
 const { sendEmailCode, sendPasswordChanged } = require('./lib/mailer.js');
@@ -153,8 +157,18 @@ const teacherLessonRoutes = createTeacherLessonRoutes({
   database,
   mediaDirectory: MEDIA_DIR,
   requireUser: requireTeacherAuth,
-  sendMedia: (req, res, file) => sendFile(req, res, file, IMMUTABLE_MEDIA),
+  sendMedia,
 });
+const boardRoutes = createBoardRoutes({
+  database,
+  mediaDirectory: MEDIA_DIR,
+  requireUser: requireTeacherAuth,
+  sendMedia,
+  onAccessChange: boardId => freeBoardSignaling.recheck(boardId),
+});
+function sendMedia(req, res, file) {
+  sendFile(req, res, file, IMMUTABLE_MEDIA);
+}
 const generationControllers = new Map();
 const generationSubscribers = new Map();
 let videoCallSignaling = null;
@@ -445,6 +459,9 @@ function serveAppPage(pageId, res, context = {}) {
   return serveRenderedPage(res, `app page "${pageId}"`, () => renderAppPage(pageId, context));
 }
 
+const renderLessonPlayer = async () => withBoard(await fs.promises.readFile(path.join(ROOT, 'lesson-editor.html'), 'utf8'));
+const serveLessonPlayer = res => serveRenderedPage(res, 'the lesson player', renderLessonPlayer);
+
 // A library lesson or a teacher's own one opens in the lesson player plus the «Новое занятие» window,
 // so the teacher can schedule the lesson right there.
 function serveLessonPage(res, user) {
@@ -452,7 +469,7 @@ function serveLessonPage(res, user) {
     res,
     'the lesson page',
     async () => withClassModal(
-      await fs.promises.readFile(path.join(ROOT, 'lesson-editor.html'), 'utf8'),
+      await renderLessonPlayer(),
       { canSchedule: canScheduleLessons(user) },
     ),
   );
@@ -646,7 +663,7 @@ async function deliverResetCode(email, requestToken) {
 
 async function disconnectTeacher(userId) {
   const reason = 'Пароль изменён. Войдите заново.';
-  for (const signaling of [classLiveSignaling, notesSignaling, videoCallSignaling]) signaling.closeTeacher(userId, reason);
+  for (const signaling of [classLiveSignaling, notesSignaling, freeBoardSignaling, videoCallSignaling]) signaling.closeTeacher(userId, reason);
   await groupCall.disconnectTeacher(userId);
 }
 
@@ -738,6 +755,7 @@ async function handleRequest(req, res) {
 
   if (await draftEditRoutes.handle(req, res, pathname)) return;
   if (await teacherLessonRoutes.handle(req, res, pathname)) return;
+  if (await boardRoutes.handle(req, res, pathname)) return;
 
   if (req.method === 'GET' && LEGAL_PAGES.has(pathname)) {
     serveStatic(`${pathname}.html`, res);
@@ -1368,7 +1386,7 @@ async function handleRequest(req, res) {
       json(res, 404, { error: 'Черновик урока не найден.' });
       return;
     }
-    serveStatic('/lesson-editor.html', res);
+    await serveLessonPlayer(res);
     return;
   }
 
@@ -1388,6 +1406,27 @@ async function handleRequest(req, res) {
       return;
     }
     await serveAppPage('library', res, { user });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/boards') {
+    const user = getAuthenticatedUser(req, database);
+    if (!user) { redirect(res, loginRedirect(pathname)); return; }
+    await serveAppPage('boards', res, { user });
+    return;
+  }
+
+  // The teacher's own address of a board and the link for everyone else open the same page.
+  const boardPage = pathname.match(/^\/boards\/([a-z0-9-]+)\/?$/);
+  if (req.method === 'GET' && boardPage) {
+    if (isTeacherAddress(boardPage[1])) {
+      if (!getAuthenticatedUser(req, database)) { redirect(res, loginRedirect(pathname)); return; }
+    } else {
+      // The teacher who opens their own link gets the tools of the teacher.
+      const boardId = authorizeBoard(req, boardPage[1], database)?.boardId;
+      if (boardId && authorizeBoard(req, boardId, database)) { redirect(res, `/boards/${boardId}`); return; }
+    }
+    await serveRenderedPage(res, 'the board page', async () => withBoard(await fs.promises.readFile(path.join(ROOT, 'board.html'), 'utf8')));
     return;
   }
 
@@ -1578,7 +1617,7 @@ async function handleRequest(req, res) {
   const sessionPage = pathname.match(/^\/sessions\/([a-f0-9-]{36})\/?$/i);
   const sessionDetail = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})$/i);
   const studentPage = pathname.match(/^\/sessions\/([a-f0-9-]{36})\/student\/?$/i);
-  const liveDetail = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/(live|board)$/i);
+  const liveDetail = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/live$/i);
   const classInvite = pathname.match(CLASS_INVITE_PAGE);
   const classOverviewApi = pathname.match(CLASS_OVERVIEW_API);
   const classStudentApi = pathname.match(CLASS_STUDENT_API);
@@ -1606,40 +1645,14 @@ async function handleRequest(req, res) {
     const role = studentPage ? 'student' : new URL(req.url, 'http://localhost').searchParams.get('role');
     if (!['teacher', 'student'].includes(role)) { json(res, 400, { error: 'Укажите роль участника.' }); return; }
     const access = authorizeSession(req, (studentPage || liveDetail)[1], database, role);
-    const board = liveDetail?.[2].toLowerCase() === 'board';
-    if (!access || (board && access.role === 'student' && !isBoardShared(access.sessionId, database))) {
+    if (!access) {
       json(res, 403, { error: 'Откройте действующую ссылку на класс.' });
       return;
     }
     try {
-      if (studentPage) serveStatic('/lesson-editor.html', res);
-      else if (board) json(res, 200, readBoard(access.sessionId, database));
+      if (studentPage) await serveLessonPlayer(res);
       else json(res, 200, sessionPayload(access, database));
     } catch (error) { json(res, error.statusCode || 500, { error: error.message }); }
-    return;
-  }
-  const boardImages = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/board\/images$/i);
-  if (req.method === 'POST' && boardImages) {
-    const role = new URL(req.url, 'http://localhost').searchParams.get('role');
-    const access = ['teacher', 'student'].includes(role) && authorizeSession(req, boardImages[1], database, role);
-    if (!access || !canEditBoard(access, database)) { json(res, 403, { error: 'Сейчас доску меняет только преподаватель.' }); return; }
-    try {
-      const name = await saveMedia(MEDIA_DIR, await toWebp((await readImageBody(req)).buffer), 'webp');
-      addBoardImage(access.sessionId, name, database);
-      json(res, 201, { asset: name });
-    } catch (error) { json(res, error.statusCode || 500, { error: error.statusCode ? error.message : 'Не удалось сохранить картинку.' }); }
-    return;
-  }
-  const boardImage = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/board\/images\/([a-f0-9]{64}\.webp)$/);
-  if (['GET', 'HEAD'].includes(req.method) && boardImage) {
-    const role = new URL(req.url, 'http://localhost').searchParams.get('role');
-    const access = ['teacher', 'student'].includes(role) && authorizeSession(req, boardImage[1], database, role);
-    if (!access || (role === 'student' && !isBoardShared(access.sessionId, database))) {
-      json(res, 403, { error: 'Откройте действующую ссылку на класс.' });
-      return;
-    }
-    if (!hasBoardImage(access.sessionId, boardImage[2], database)) { json(res, 404, { error: 'Файл недоступен.' }); return; }
-    sendFile(req, res, mediaPath(MEDIA_DIR, boardImage[2]), IMMUTABLE_MEDIA);
     return;
   }
   // The student enters the session's call with the class cookie, as they enter the lesson itself.
@@ -1713,7 +1726,7 @@ async function handleRequest(req, res) {
     }
     const session = findClassSession((sessionPage || sessionDetail)[1], user.id, database);
     if (!session) { json(res, 404, { error: 'Занятие не найдено.' }); return; }
-    if (sessionPage) serveStatic('/lesson-editor.html', res);
+    if (sessionPage) await serveLessonPlayer(res);
     else json(res, 200, { session });
     return;
   }
@@ -2296,11 +2309,13 @@ const sessionChat = require('./lib/session-chat.js').createSessionChat({
   present: (sessionId, identity) => classLiveSignaling.present(sessionId, identity),
 });
 const notesSignaling = require('./lib/lesson-notes-signaling.js').createNotesSignaling({ database });
+const freeBoardSignaling = createFreeBoardSignaling({ database });
 server.on('upgrade', (req, socket, head) => {
   let pathname;
   try { pathname = new URL(req.url, 'http://localhost').pathname; }
   catch { socket.destroy(); return; }
   if (pathname.startsWith('/ws/notes/')) notesSignaling.handleUpgrade(req, socket, head);
+  else if (pathname.startsWith('/ws/boards/')) freeBoardSignaling.handleUpgrade(req, socket, head);
   else if (pathname.startsWith('/ws/sessions/')) classLiveSignaling.handleUpgrade(req, socket, head);
   else videoCallSignaling.handleUpgrade(req, socket, head);
 });

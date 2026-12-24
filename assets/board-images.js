@@ -36,7 +36,7 @@
     return { body, width, height };
   }
 
-  function create({ url, button, input, desk }) {
+  function create({ url, button, input, desk, allowed }) {
     let loading = 0;
 
     async function upload(file) {
@@ -54,6 +54,7 @@
     // The picture goes to the sheet that was open when it was chosen.
     // Without a point it takes a free place there.
     async function add(files, point) {
+      if (!allowed) { desk.notify('Картинки на эту доску добавляет преподаватель.'); return; }
       const pictures = [...files].filter(file => file.type.startsWith('image/'));
       if (!pictures.length) { desk.notify('Сюда можно добавить только картинки.'); return; }
       const pageId = desk.pageId();
