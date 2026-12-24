@@ -18,7 +18,7 @@
     if (!['teacher', 'student'].includes(role)) fail('Нет доступа к ответам.', 403);
   }
 
-  const exerciseTypes = new Set(['dragWordsInText', 'matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'taskCards', 'sentenceMatching', 'categorySort', 'lineOrder', 'dropdownChoice', 'fillInBlanks', 'describeAndGuess', 'multipleChoice', 'oddOneOut', 'factOrMyth', 'checkboxChoice', 'gapFill', 'miniSituation', 'sentenceCorrection']);
+  const exerciseTypes = new Set(['dragWordsInText', 'matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'taskCards', 'fastWords', 'sentenceMatching', 'categorySort', 'lineOrder', 'dropdownChoice', 'fillInBlanks', 'describeAndGuess', 'multipleChoice', 'oddOneOut', 'factOrMyth', 'checkboxChoice', 'gapFill', 'miniSituation', 'sentenceCorrection']);
   function hasControlledExerciseVisibility(component) {
     return component.type === 'describeAndGuess'
       || (component.type === 'gapFill' && component.studentVisibility === 'controlled');
@@ -177,6 +177,7 @@
       }
       assertCanAnswer(role);
       if (component.type === 'sentenceCorrection' && role !== 'student') fail('Ответ вводит ученик.', 403);
+      if (action.type === 'set-pace' && role !== 'teacher') fail('Темпом управляет преподаватель.', 403);
       if (role === 'student' && hasControlledExerciseVisibility(component) && !state.visibleCards?.[component.id]) fail('Упражнение скрыто.', 403);
       const next = exercises.apply(component, state.exercises?.[component.id], action, state._layouts?.[component.id]);
       state.exercises = { ...state.exercises, [component.id]: next };
@@ -193,7 +194,7 @@
     handlers.get(component.type)?.clearState?.(context);
   }
   const availableStageIds = content => content.stages.filter(stage => stage.content?.length).map(stage => stage.id);
-  const layoutTypes = new Set(['matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'sentenceMatching', 'categorySort', 'lineOrder', 'fillInBlanks']);
+  const layoutTypes = new Set(['matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'fastWords', 'sentenceMatching', 'categorySort', 'lineOrder', 'fillInBlanks']);
   function initialState(content) {
     const activeStageId = availableStageIds(content)[0];
     if (!activeStageId) fail('В классе нет доступных стадий.', 409);

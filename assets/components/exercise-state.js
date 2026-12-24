@@ -5,6 +5,7 @@
   const anagrams = () => root.AnagramsModel || (typeof require === 'function' ? require('./anagrams-model.js') : null);
   const spinWheel = () => root.SpinWheelModel || (typeof require === 'function' ? require('./spin-wheel-model.js') : null);
   const taskCards = () => root.TaskCardsModel || (typeof require === 'function' ? require('./task-cards-model.js') : null);
+  const fastWords = () => root.FastWordsModel || (typeof require === 'function' ? require('./fast-words-model.js') : null);
   function fail(message) { throw Object.assign(new Error(message), { statusCode: 400 }); }
   // Another participant got there first: the page shows the fresh state instead of an error.
   function conflict(message) { throw Object.assign(new Error(message), { statusCode: 409 }); }
@@ -39,6 +40,7 @@
     if (component.type === 'sentenceBuilder') return sentenceBuilder().createLayout(component, id, shuffle);
     if (component.type === 'anagrams') return anagrams().createLayout(component, id, shuffle);
     if (component.type === 'spinWheel') return spinWheel().createLayout(component, shuffle);
+    if (component.type === 'fastWords') return fastWords().createLayout();
     if (component.type === 'lineOrder') {
       const indexes = component.lines.map((_, index) => index);
       let order;
@@ -56,6 +58,7 @@
     if (component.type === 'sentenceBuilder') return sentenceBuilder().presentation(component, layout);
     if (component.type === 'anagrams') return anagrams().presentation(component, layout);
     if (component.type === 'spinWheel') return spinWheel().presentation(component);
+    if (component.type === 'fastWords') return fastWords().presentation(component, layout);
     const { type, id, title, instruction } = component;
     const base = { type, id, title, instruction };
     if (type === 'sentenceMatching') {
@@ -92,6 +95,7 @@
     if (component.type === 'anagrams') return anagrams().apply(component, previous, action, layout);
     if (component.type === 'spinWheel') return spinWheel().apply(component, previous, action, layout);
     if (component.type === 'taskCards') return taskCards().apply(component, previous, action);
+    if (component.type === 'fastWords') return fastWords().apply(component, previous, action, layout);
     if (component.type === 'sentenceMatching') {
       const task = layout ? presentation(component, layout) : component;
       const matches = previous.matches || {};

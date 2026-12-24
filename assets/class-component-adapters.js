@@ -124,7 +124,7 @@
       },
     }],
   ]);
-  for (const type of ['dragWordsInText', 'matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'taskCards', 'sentenceMatching', 'categorySort', 'lineOrder', 'dropdownChoice', 'fillInBlanks', 'describeAndGuess', 'multipleChoice', 'oddOneOut', 'factOrMyth', 'checkboxChoice', 'gapFill', 'miniSituation', 'sentenceCorrection']) {
+  for (const type of ['dragWordsInText', 'matchWords', 'sentenceBuilder', 'anagrams', 'spinWheel', 'taskCards', 'fastWords', 'sentenceMatching', 'categorySort', 'lineOrder', 'dropdownChoice', 'fillInBlanks', 'describeAndGuess', 'multipleChoice', 'oddOneOut', 'factOrMyth', 'checkboxChoice', 'gapFill', 'miniSituation', 'sentenceCorrection']) {
     adapters.set(type, {
       options(component, session) {
         return {
@@ -132,8 +132,8 @@
           exerciseState: session.state.exercises?.[component.id] || {},
           interactive: canAnswer(session) && (type !== 'sentenceCorrection' || session.role === 'student'),
           onAction: session.send,
-          // The stopwatch counts on the server's clock.
-          ...(type === 'anagrams' && session.now ? { now: session.now } : {}),
+          // Timed games count on the server's clock.
+          ...(['anagrams', 'fastWords'].includes(type) && session.now ? { now: session.now } : {}),
           ...((type === 'describeAndGuess' || (type === 'gapFill' && (component.presentation || component).studentVisibility === 'controlled')) ? {
             studentVisible: Boolean(session.state.visibleCards?.[component.id]),
             visibilityInteractive: session.role === 'teacher' && session.connected,
@@ -150,9 +150,12 @@
         const previous = state.exercises?.[action.componentId] || {};
         let next = previous;
         // Reapply queued actions with the same rules as the component and server.
-        if (type === 'sentenceBuilder' || type === 'anagrams' || type === 'spinWheel' || type === 'taskCards' || type === 'sentenceCorrection' || type === 'gapFill' || type === 'miniSituation' || type === 'dragWordsInText' || type === 'dropdownChoice' || type === 'matchWords' || type === 'sentenceMatching' || type === 'categorySort' || type === 'lineOrder' || type === 'multipleChoice' || type === 'oddOneOut' || type === 'factOrMyth' || type === 'checkboxChoice') {
-          next = window.ExerciseState.apply(component.presentation, previous, action);
-          state.exercises = { ...state.exercises, [action.componentId]: next };
+        if (type === 'sentenceBuilder' || type === 'anagrams' || type === 'spinWheel' || type === 'taskCards' || type === 'fastWords' || type === 'sentenceCorrection' || type === 'gapFill' || type === 'miniSituation' || type === 'dragWordsInText' || type === 'dropdownChoice' || type === 'matchWords' || type === 'sentenceMatching' || type === 'categorySort' || type === 'lineOrder' || type === 'multipleChoice' || type === 'oddOneOut' || type === 'factOrMyth' || type === 'checkboxChoice') {
+          // An action the newer state no longer allows shows nothing; the server rejects it too.
+          try {
+            next = window.ExerciseState.apply(component.presentation, previous, action);
+            state.exercises = { ...state.exercises, [action.componentId]: next };
+          } catch {}
           return;
         }
         if (action.type === 'select-word') next = { ...previous, selectedId: action.itemId };
