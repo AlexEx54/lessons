@@ -28,6 +28,10 @@ CREATE TABLE teacher_lesson_assets (
   PRIMARY KEY (lesson_id, file_name)
 ) STRICT;
 
--- A session made from a teacher's own lesson keeps library_lesson_id as well: the class has covered its grammar.
+-- A session made from a teacher's own lesson keeps library_lesson_id as well: the class has taken that lesson too.
 ALTER TABLE class_sessions ADD COLUMN teacher_lesson_id TEXT REFERENCES teacher_lessons(id) ON DELETE SET NULL;
 CREATE INDEX class_sessions_teacher_lesson_idx ON class_sessions(teacher_lesson_id) WHERE teacher_lesson_id IS NOT NULL;
+
+-- What a class has covered is a part of the session: later changes of a lesson do not rewrite its history.
+ALTER TABLE class_sessions ADD COLUMN grammar_point TEXT;
+UPDATE class_sessions SET grammar_point = (SELECT grammar_point FROM library_lessons WHERE id = class_sessions.library_lesson_id);

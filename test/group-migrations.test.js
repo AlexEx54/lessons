@@ -1,23 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const { DatabaseSync } = require('node:sqlite');
 const { applyMigrations } = require('../lib/db.js');
-
-// A database with the migrations before `first` applied, so a test can seed the old shape and then migrate.
-function migratedBefore(t, first) {
-  const db = new DatabaseSync(':memory:');
-  t.after(() => db.close());
-  db.exec('CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL) STRICT;');
-  const directory = path.join(__dirname, '..', 'migrations');
-  for (const name of fs.readdirSync(directory).filter(name => /^\d+.*\.sql$/.test(name) && name < first).sort()) {
-    db.exec(fs.readFileSync(path.join(directory, name), 'utf8'));
-    db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(name, '2026-11-23');
-  }
-  return db;
-}
+const { migratedBefore } = require('./helpers/migrations.js');
 
 test("an individual class's homework and self-assessment move under personal.student", t => {
   const db = migratedBefore(t, '028');

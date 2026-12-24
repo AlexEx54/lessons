@@ -102,11 +102,12 @@ test('class history lists held and upcoming sessions with their grammar, counts 
   const later = sameClass('2099-02-01T10:00:00.000Z');
   const next = sameClass('2099-01-15T10:00:00.000Z');
   updateClassSession(sameClass('2099-01-10T10:00:00.000Z').id, { status: 'cancelled' }, teacher.id, db);
-  // A session made from a lesson that later left the library keeps its place without a grammar point.
+  // The history stays as it was, even when a lesson leaves the library or gets another grammar point.
   db.prepare('UPDATE class_sessions SET library_lesson_id = NULL WHERE id = ?').run(second.id);
+  db.prepare("UPDATE library_lessons SET grammar_point = 'have-got' WHERE id = 'superhero'").run();
   const history = listClassHistory(first.class_id, teacher.id, db);
   assert.deepEqual(history.map(item => [item.id, item.held, item.grammar_title]), [
-    [later.id, false, 'to be: am / is / are'], [next.id, false, 'to be: am / is / are'], [second.id, true, null], [first.id, true, 'to be: am / is / are']]);
+    [later.id, false, 'to be: am / is / are'], [next.id, false, 'to be: am / is / are'], [second.id, true, 'to be: am / is / are'], [first.id, true, 'to be: am / is / are']]);
   assert.deepEqual(Object.keys(history[0]).sort(), ['grammar_point', 'grammar_title', 'held', 'id', 'level', 'library_lesson_id', 'path', 'scheduled_at', 'teacher_lesson_id', 'title']);
   assert.equal(history[0].path, `/sessions/${later.id}`);
   const [anna] = listClasses(teacher.id, db);

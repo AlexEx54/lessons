@@ -87,7 +87,7 @@ test('editing a lesson changes neither the library nor other copies and keeps th
   editTeacherLesson(lesson.id, teacher.id, content => editBlock(content, { type: 'markdownCard', componentId: 'rules', changes: { title: 'Rules', text: 'Be kind.' } }), db);
   const src = `${filesPrefix(lesson.id)}${fileName('d')}`;
   const { lesson: edited, result } = editTeacherLesson(lesson.id, teacher.id,
-    content => setPicture(content, { type: 'matchWords', componentId: 'words', itemId: 'cat' }, src), db);
+    content => setPicture(content, { type: 'matchWords', componentId: 'words', itemId: 'cat' }, src), db, src);
   assert.equal(block(edited, 0).text, 'Be kind.');
   assert.equal(block(edited, 1).items[0].imageSrc, src);
   assert.deepEqual(result, [`${filesPrefix(lesson.id)}${fileName('a')}`]);
@@ -105,6 +105,25 @@ test('editing a lesson changes neither the library nor other copies and keeps th
   for (const title of ['', '  ', 'x'.repeat(121), null]) assert.throws(() => renameTeacherLesson(lesson.id, teacher.id, title, db), /название урока/);
   const long = renameTeacherLesson(lesson.id, teacher.id, 'x'.repeat(120), db);
   assert.equal(duplicateTeacherLesson(long.id, teacher.id, db).title.length, 120);
+});
+
+test('the address of a file in a text gives no access to the file and does not break the lesson', t => {
+  const { db, teacher } = fixture(t);
+  const { lesson } = takeLibraryLesson('superhero', teacher.id, db);
+  const write = text => editTeacherLesson(lesson.id, teacher.id,
+    content => editBlock(content, { type: 'markdownCard', componentId: 'rules', changes: { title: 'Rules', text } }), db);
+  const files = filesOf(lesson.id, db);
+  for (const address of [`${filesPrefix(lesson.id)}${fileName('e')}`, `/api/library/another/assets/${fileName('e')}`]) {
+    write(address);
+    assert.deepEqual(filesOf(lesson.id, db), files);
+    assert.equal(block(duplicateTeacherLesson(lesson.id, teacher.id, db), 0).text, address);
+    assert.equal(block(createClassSession(sessionInput({ teacherLessonId: lesson.id }), teacher.id, db), 0).text, address);
+  }
+  // Nor can a picture show a file that was not uploaded to this lesson.
+  assert.throws(() => editTeacherLesson(lesson.id, teacher.id, content => {
+    block({ content }, 1).items[0].imageSrc = `${filesPrefix(lesson.id)}${fileName('e')}`;
+  }, db), error => error.statusCode === 409);
+  assert.deepEqual(filesOf(lesson.id, db), files);
 });
 
 test('notes of two tabs do not overwrite each other', t => {
@@ -152,6 +171,7 @@ test('a session is made from the latest own lesson, keeps it and counts for the 
   const { lesson } = takeLibraryLesson('superhero', teacher.id, db);
   const rename = text => editTeacherLesson(lesson.id, teacher.id, content => editBlock(content, { type: 'markdownCard', componentId: 'rules', changes: { title: 'Rules', text } }), db);
   rename('Мой текст');
+  db.prepare("UPDATE library_lessons SET grammar_point = 'to-be'").run();
   const input = sessionInput({ teacherLessonId: lesson.id });
   const session = createClassSession(input, teacher.id, db);
   assert.equal(createClassSession(input, teacher.id, db).id, session.id, 'a repeated request returns the same session');
@@ -163,7 +183,7 @@ test('a session is made from the latest own lesson, keeps it and counts for the 
   const [history] = listClassHistory(session.class_id, teacher.id, db);
   assert.equal(history.library_lesson_id, 'superhero');
   assert.equal(history.teacher_lesson_id, lesson.id);
-  assert.equal(history.grammar_title, 'have got / has got');
+  assert.equal(history.grammar_title, 'have got / has got', 'the grammar of the own lesson, as on its card');
   assert.equal(listClasses(teacher.id, db)[0].planned_count, 1);
 
   rename('Поздняя правка');
@@ -184,7 +204,8 @@ test('the sweep keeps the files of own lessons', async t => {
   t.after(() => fs.rmSync(media, { recursive: true, force: true }));
   const { lesson } = takeLibraryLesson('superhero', teacher.id, db);
   const [used, unused] = [await saveMedia(media, Buffer.from('used'), 'webp'), await saveMedia(media, Buffer.from('unused'), 'webp')];
-  editTeacherLesson(lesson.id, teacher.id, content => setPicture(content, { type: 'matchWords', componentId: 'words', itemId: 'cat' }, `${filesPrefix(lesson.id)}${used}`), db);
+  const src = `${filesPrefix(lesson.id)}${used}`;
+  editTeacherLesson(lesson.id, teacher.id, content => setPicture(content, { type: 'matchWords', componentId: 'words', itemId: 'cat' }, src), db, src);
   assert.equal(sweepUnusedMedia(media, db), 1);
   assert.equal(fs.existsSync(mediaPath(media, used)), true);
   assert.equal(fs.existsSync(mediaPath(media, unused)), false);
