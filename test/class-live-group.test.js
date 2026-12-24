@@ -141,7 +141,7 @@ test('group students cannot change or see the private board, including when join
   assert.ok(!JSON.stringify(await petya.next('snapshot')).includes('private-page'));
   const next = { ...edit, changes: [{ kind: 'add-page', pageId: 'extra' }] };
   masha.send(JSON.stringify({ ...next, id: 'student' }));
-  assert.deepEqual(await masha.next('board-error'), { type: 'board-error', id: 'student', error: 'Доску редактирует преподаватель.' });
+  assert.deepEqual(await masha.next('board-error'), { type: 'board-error', id: 'student', error: 'Сейчас доску меняет только преподаватель.' });
   teacher.send(JSON.stringify({ ...next, id: 'teacher' }));
   assert.equal((await teacher.next('board-saved')).revision, 2);
   teacher.send(JSON.stringify({ type: 'select-stage', stageId: 'reading' }));
@@ -170,7 +170,7 @@ test('teacher navigation and edits reach the group, late arrivals get the curren
     assert.deepEqual(await viewer.next('board-view'), { ...view, ...split });
   }
   const late = connect('sessions', student('Петя'));
-  assert.deepEqual((await late.next('snapshot')).board, { shared: true, view: split });
+  assert.deepEqual((await late.next('snapshot')).board, { shared: true, locked: false, view: split });
   const task = { type: 'board-view', mode: 'task' };
   late.send(JSON.stringify(task));
   await late.next('board-error');

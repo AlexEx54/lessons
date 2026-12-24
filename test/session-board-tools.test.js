@@ -10,9 +10,9 @@ const star = { id: 'star', kind: 'sticker', x: 1200, y: 600, w: 100, sticker: '�
 const board = (...objects) => ({ revision: 1, pages: [{ id: 'first', objects }] });
 
 // The sheet is shown one to one, so the screen is the sheet shifted by 30 and 100.
-async function open(t, ...objects) {
-  const f = fixture(t);
-  f.reply(board(...objects));
+const open = (t, ...objects) => openAs('teacher', t, ...objects);
+async function openAs(role, t, ...objects) {
+  const f = fixture(t, role, { saved: board(...objects), joined: { shared: true, locked: false, view: null } });
   await f.open();
   f.frame(1600, 960);
   f.paper.scrollLeft = f.paper.scrollTop = 0;
@@ -493,7 +493,7 @@ test('a class sees a draft until its result arrives, a lost draft disappears by 
   await tick();
   const at = () => f.label()?.style.left;
   const set = x => ({ kind: 'set', pageId: 'first', objectId: 'word', fields: { x } });
-  const draft = (...changes) => f.board.receive({ type: 'board-draft', changes });
+  const draft = (...changes) => f.board.receive({ type: 'board-draft', author: 1, changes });
   const label = f.label();
   draft(set(300), { kind: 'put', pageId: 'first', object: { ...star, id: 'next' } }, { ...set(1), objectId: 'gone' });
   assert.equal(at(), '300px');
@@ -510,4 +510,113 @@ test('a class sees a draft until its result arrives, a lost draft disappears by 
   draft();
   assert.equal(at(), '320px');
   assert.deepEqual([f.sent, f.drafts], [[], []]);
+});
+
+test('a student has the same tools except the pointer and the sheets', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = await openAs('student', t, word);
+  assert.ok(!f.el('tools').hidden);
+  for (const id of ['tool-point', 'add', 'remove-page', 'lock']) assert.ok(f.el(id).hidden, id);
+  f.board.receive({ type: 'board-point', pageId: 'first', x: 10, y: 20 });
+  f.key('KeyL');
+  f.pick('pen');
+  f.drag([[100, 100], [300, 100]]);
+  assert.equal(f.changes()[0].object.kind, 'stroke');
+  f.ack();
+  f.pick('select');
+  f.drag([[100, 100], [200, 150]], f.node('word'));
+  assert.deepEqual(f.changes(), [{ kind: 'set', pageId: 'first', objectId: 'word', fields: { x: 200, y: 150 } }]);
+  f.ack();
+  f.click('undo');
+  assert.deepEqual(f.changes()[0].fields, { x: 100, y: 100 });
+  f.ack();
+  t.mock.timers.runAll();
+  assert.ok(f.sent.every(message => message.type === 'board-edit'));
+  assert.equal(f.el('point').hidden, false, 'the pointer of the teacher stays');
+  assert.equal(f.el('status').textContent, '');
+});
+
+test('the lock takes the tools away in the middle of a line together with everything not saved', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = await openAs('student', t, word);
+  f.collect();
+  const lock = locked => f.board.receive({ type: 'board-lock', locked });
+  f.pick('pen');
+  f.drag([[100, 300], [300, 300]]);
+  f.press('pointerdown', [100, 400]);
+  f.press('pointermove', [200, 400], f.el('canvas'));
+  assert.equal(f.shown().length, 3);
+  lock(true);
+  f.press('pointerup', [300, 400], f.el('canvas'));
+  t.mock.timers.runAll();
+  assert.deepEqual([f.shown(), f.sent, f.el('tools').hidden, f.mayLeave()], [['word'], [], true, true]);
+  assert.equal(f.notices.length, 1);
+
+  lock(false);
+  f.drag([[100, 300], [300, 300]]);
+  t.mock.timers.runAll();
+  assert.equal(f.sent.length, 1);
+  // The batch on its way was too late as well. The refusal comes after the lock and needs no explanation.
+  lock(true);
+  f.board.receive({ type: 'board-error', id: f.sent[0].id, error: 'Сейчас доску меняет только преподаватель.' });
+  assert.deepEqual([f.shown(), f.el('status').textContent], [['word'], '']);
+});
+
+test('the lock that was closed while a student was offline drops the unsaved work on return', async t => {
+  const f = await openAs('student', t, word);
+  f.board.disconnect();
+  f.board.connect({ shared: true, locked: false, view: null });
+  await tick();
+  f.collect();
+  f.pick('pen');
+  f.drag([[100, 300], [300, 300]]);
+  f.board.disconnect();
+  assert.equal(f.shown().length, 2);
+  f.board.connect({ shared: true, locked: true, view: null });
+  await tick();
+  assert.deepEqual([f.shown(), f.sent, f.el('tools').hidden], [['word'], [], true]);
+});
+
+test('the teacher closes the lock and goes on drawing', async t => {
+  const f = await openAs('teacher', t, word);
+  f.click('lock');
+  assert.deepEqual(f.sent.pop(), { type: 'board-lock', locked: true });
+  assert.equal(f.el('lock').getAttribute('aria-pressed'), 'false', 'only the server knows whether it is closed');
+  f.board.receive({ type: 'board-lock', locked: true });
+  assert.equal(f.el('lock').getAttribute('aria-pressed'), 'true');
+  f.pick('pen');
+  f.drag([[100, 300], [300, 300]]);
+  assert.equal(f.changes()[0].object.kind, 'stroke');
+  f.ack();
+  f.click('lock');
+  assert.deepEqual(f.sent.at(-1), { type: 'board-lock', locked: false });
+  assert.deepEqual(f.notices, []);
+});
+
+test('everybody draws at once: unfinished work is seen by its author and left alone by the tools of the others', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = await open(t, word, star);
+  const draft = (author, ...changes) => f.board.receive({ type: 'board-draft', author, changes });
+  const line = id => ({ kind: 'put', pageId: 'first', object: { id, kind: 'stroke', x: 0, y: 700, points: [0, 0, 300, 0], color: 'ink', width: 8, z: 50 } });
+  f.pick('pen');
+  f.press('pointerdown', [100, 300]);
+  f.press('pointermove', [200, 300], f.el('canvas'));
+  draft(1, line('one'));
+  draft(2, line('two'), { kind: 'remove', pageId: 'first', objectId: 'star' });
+  assert.equal(f.shown().length, 4);
+  draft(1);
+  assert.ok(!f.shown().includes('one') && f.shown().includes('two'));
+  f.press('pointerup', [300, 300], f.el('canvas'));
+  assert.equal(f.changes().length, 1, 'only the own line is saved');
+  f.ack();
+
+  // The line of the other is not finished, and the star is being taken away.
+  f.key('KeyA', { ctrlKey: true });
+  f.key('Delete');
+  assert.deepEqual(f.changes().map(change => change.objectId).filter(id => ['two', 'star'].includes(id)), []);
+  f.ack();
+  f.others(line('two'));
+  f.key('KeyA', { ctrlKey: true });
+  f.key('Delete');
+  assert.ok(f.changes().some(change => change.objectId === 'two'));
 });

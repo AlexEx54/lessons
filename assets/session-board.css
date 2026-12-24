@@ -44,6 +44,8 @@ body:not(.lesson-board-split) .lesson-content:has(> #session-board:not([hidden])
 #board-status { color: #b45309; font-size: 12px; overflow-wrap: anywhere; }
 #board-teacher-page { color: var(--muted); font-size: 12px; }
 :is(#board-status, #board-teacher-page):empty { display: none; }
+#board-lock[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: white; }
+#board-lock[aria-pressed="false"] svg:last-child, #board-lock[aria-pressed="true"] svg:first-child { display: none; }
 #board-mode { position: relative; margin-left: 4px; color: var(--purple); }
 .board-zoomed .board-zoom-in { display: none; }
 body:not(.lesson-board-split) #board-mode svg:last-child,
@@ -185,7 +187,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 #board-sheet > svg { width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 #board-sheet > svg path { fill: none; stroke: var(--tone); stroke-linecap: round; stroke-linejoin: round; }
 #board-sheet > svg path:last-child { stroke: transparent; }
-.board-teacher #board-sheet > svg path:last-child { pointer-events: stroke; }
+.board-can-edit #board-sheet > svg path:last-child { pointer-events: stroke; }
 /* The highlighter tints what is under it like a real one and keeps the words readable. */
 #board-sheet > .board-marker { mix-blend-mode: multiply; opacity: .55; }
 #board-sheet > .board-marker path:first-child { stroke: var(--glow); }
@@ -212,24 +214,25 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 }
 .board-badge i { font-style: normal; }
 
-/* The class sees the teacher's hand in steps. Smooth them out. */
+/* The work of the others arrives in steps. Smooth them out, but never let an object lag behind the own hand. */
 @media (prefers-reduced-motion: no-preference) {
-  #session-board:not(.board-teacher) :is(#board-sheet > :not(svg), #board-point) { transition: left 90ms linear, top 90ms linear; }
+  .board-canvas:not(.board-dragged) #board-sheet > :not(svg, .board-editing),
+  #session-board:not(.board-teacher) #board-point { transition: left 90ms linear, top 90ms linear; }
 }
 
-/* The teacher's sheet: what the cursor and a finger do with each tool. */
-.board-teacher .board-canvas { user-select: none; -webkit-user-select: none; }
-.board-teacher #board-sheet > *, .board-teacher [data-handle] { touch-action: none; }
-.board-teacher:not([data-tool="select"]) .board-paper { touch-action: none; }
-.board-teacher[data-tool="select"]:not(.board-locked) #board-sheet > * { cursor: move; }
-.board-teacher[data-tool="select"] #board-sheet a { cursor: pointer; }
-.board-teacher:is([data-tool="pen"], [data-tool="marker"], [data-tool="note"], [data-tool="frame"]) .board-canvas { cursor: crosshair; }
-.board-teacher:is([data-tool="text"], [data-tool="card"]) .board-canvas { cursor: text; }
+/* The sheet of those who may change it: what the cursor and a finger do with each tool. */
+.board-can-edit .board-canvas { user-select: none; -webkit-user-select: none; }
+.board-can-edit #board-sheet > *, .board-can-edit [data-handle] { touch-action: none; }
+.board-can-edit:not([data-tool="select"]) .board-paper { touch-action: none; }
+.board-can-edit[data-tool="select"]:not(.board-waiting) #board-sheet > * { cursor: move; }
+.board-can-edit[data-tool="select"] #board-sheet a { cursor: pointer; }
+.board-can-edit:is([data-tool="pen"], [data-tool="marker"], [data-tool="note"], [data-tool="frame"]) .board-canvas { cursor: crosshair; }
+.board-can-edit:is([data-tool="text"], [data-tool="card"]) .board-canvas { cursor: text; }
 /* The spot itself is the cursor, so the teacher sees what the class sees. */
-.board-teacher[data-tool="point"]:not(.board-locked) :is(.board-canvas, #board-sheet a) { cursor: none; }
-.board-teacher[data-tool="stick"] .board-canvas { cursor: var(--sticker-cursor, copy); }
-.board-teacher[data-tool="erase"] .board-canvas { cursor: var(--eraser-cursor, crosshair); }
-.board-teacher #board-sheet:empty::after {
+.board-teacher[data-tool="point"]:not(.board-waiting) :is(.board-canvas, #board-sheet a) { cursor: none; }
+.board-can-edit[data-tool="stick"] .board-canvas { cursor: var(--sticker-cursor, copy); }
+.board-can-edit[data-tool="erase"] .board-canvas { cursor: var(--eraser-cursor, crosshair); }
+.board-can-edit #board-sheet:empty::after {
   content: "Дважды нажмите на лист, чтобы написать, или выберите инструмент внизу";
   position: absolute;
   inset: 0;

@@ -1,6 +1,6 @@
 /* The board of a live lesson: opening it, its place next to the exercise, its sheets and what the class is shown.
    The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -zoom, -pointer,
-   and for the teacher -toolbar, -gestures, -eraser, -selection, -editor, -images, -keyboard and -history. */
+   and for those who may change it -toolbar, -gestures, -eraser, -selection, -editor, -images, -keyboard and -history. */
 (() => {
   'use strict';
 
@@ -15,7 +15,7 @@
     const lesson = document.getElementById('lesson-content');
     const toggle = byId('toggle'), sheet = byId('sheet');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
-    const prev = byId('prev'), next = byId('next'), add = byId('add'), remove = byId('remove-page');
+    const prev = byId('prev'), next = byId('next'), add = byId('add'), remove = byId('remove-page'), lock = byId('lock');
     const modeButton = byId('mode'), zoomButton = byId('zoom');
     const paper = board.querySelector('.board-paper');
     const wide = window.matchMedia('(min-width: 981px)');
@@ -29,26 +29,29 @@
     let connectedBefore = false;
 
     const sync = window.SessionBoardSync.create({ sessionId, role, send,
-      beforeLoad: () => tools?.settle(), onChange: refresh });
+      beforeLoad: () => tools.settle(), onChange: refresh });
     const page = () => sync.visible[index];
-    const view = window.SessionBoardView.create({ sheet,
-      imageUrl: asset => `/api/sessions/${sessionId}/board/images/${asset}?role=${role}` });
+    const imagesUrl = `/api/sessions/${sessionId}/board/images`;
+    const view = window.SessionBoardView.create({ sheet, imageUrl: asset => `${imagesUrl}/${asset}?role=${role}` });
     const zoom = window.SessionBoardZoom.create(paper, {
       onChange(enlarged) {
         board.classList.toggle('board-zoomed', enlarged);
         zoomButton.title = enlarged ? 'Показать весь лист' : 'Увеличить лист';
         zoomButton.setAttribute('aria-label', zoomButton.title);
-        tools?.refresh();
+        tools.refresh();
       },
-      canDrag: event => !teacher || (board.dataset.tool === 'select' && !event.shiftKey),
+      canDrag: event => !sync.allowed() || (board.dataset.tool === 'select' && !event.shiftKey),
     });
     zoomButton.addEventListener('click', zoom.toggle);
     const pointer = window.SessionBoardPointer.create({ spot: byId('point'), send });
+    // A student only watches the teacher's pointer.
+    const hidePointer = () => { if (teacher) pointer.hide(); };
+    // The sheets, the lock and the pointer stay with the teacher.
     board.classList.toggle('board-teacher', teacher);
-    add.hidden = remove.hidden = byId('tools').hidden = !teacher;
-    const tools = teacher ? createTools() : null;
+    add.hidden = remove.hidden = lock.hidden = byId('tool-point').hidden = !teacher;
+    const tools = createTools();
 
-    // Everything only the teacher can do with a sheet.
+    // Everything that changes a sheet.
     function createTools() {
       const canvas = byId('canvas');
       const history = window.SessionBoardHistory.create();
@@ -115,11 +118,11 @@
           gestures?.cancel();
           editor.finish();
           if (name !== 'select') selection.clear();
-          pointer.hide();
+          hidePointer();
         } });
-      pointer.follow(canvas, { active: () => toolbar.tool.name === 'point' && sync.editable(), toSheet: zoom.toSheet });
+      if (teacher) pointer.follow(canvas, { active: () => toolbar.tool.name === 'point' && sync.editable(), toSheet: zoom.toSheet });
       const gestures = window.SessionBoardGestures.create({ canvas, zoom, view, desk, selection, editor, toolbar });
-      const images = window.SessionBoardImages.create({ sessionId, button: byId('image'), input: byId('file'), desk });
+      const images = window.SessionBoardImages.create({ url: `${imagesUrl}?role=${role}`, button: byId('image'), input: byId('file'), desk });
       window.SessionBoardKeyboard.create({ sessionId, board, toggle, desk, selection, toolbar, gestures, images });
 
       byId('tools').addEventListener('click', event => {
@@ -156,7 +159,10 @@
       }
       function refreshTools() {
         const editable = sync.editable(), id = page()?.id;
-        board.classList.toggle('board-locked', !editable);
+        // Without a connection the tools stay in their place and wait, under the lock there are none.
+        byId('tools').hidden = !sync.allowed();
+        board.classList.toggle('board-can-edit', sync.allowed());
+        board.classList.toggle('board-waiting', !editable);
         for (const button of byId('tools').querySelectorAll('button')) button.disabled = !editable;
         undo.disabled = !editable || !history.canUndo(id);
         redo.disabled = !editable || !history.canRedo(id);
@@ -164,7 +170,7 @@
         selection.refresh();
       }
       return { settle, refresh: refreshTools,
-        leavePage() { settle(); selection.clear(); toolbar.closePopover(); pointer.hide(); },
+        leavePage() { settle(); selection.clear(); toolbar.closePopover(); hidePointer(); },
         clearPage: () => desk.commit(objects().map(({ id }) => ({ kind: 'remove', objectId: id }))),
         forget: history.clear };
     }
@@ -185,7 +191,7 @@
       byId('teacher-page').textContent = teacherIndex < 0 || teacherIndex === index ? '' : `Учитель на листе ${teacherIndex + 1}`;
       const { connected, loading, readError, writeError } = sync;
       const error = readError || viewError || writeError;
-      const unsaved = teacher && sync.unsaved();
+      const unsaved = sync.unsaved();
       const message = !connected ? (unsaved ? 'Нет связи. Изменения не сохранены' : 'Нет связи')
         : loading ? '' : error || '';
       if (status.textContent !== message) {
@@ -193,6 +199,9 @@
         // A closed board has no status line in sight.
         if (message && connected && board.hidden && (unsaved || viewError)) notify(message);
       }
+      lock.disabled = !connected;
+      lock.setAttribute('aria-pressed', String(sync.locked));
+      lock.title = sync.locked ? 'Разрешить ученикам рисовать' : 'Запретить ученикам рисовать';
       retry.hidden = !connected || loading || !error;
       reload.hidden = !connected || loading || !writeError;
       toggle.toggleAttribute('data-unsaved', unsaved);
@@ -223,7 +232,7 @@
       locate();
       pointer.setPage(openPage);
       if (page()) render();
-      tools?.refresh();
+      tools.refresh();
       update();
       // The class follows to a new sheet as soon as the server knows it.
       if (teacher && !board.hidden && sync.isSaved(page()?.id) && page().id !== presentedView?.pageId) present();
@@ -260,17 +269,26 @@
         }
       } else if (message.type === 'board-point') {
         pointer.receive(message);
+      } else if (message.type === 'board-lock') {
+        changeLock(message.locked);
       } else if (message.type === 'board-error' && !message.id) {
         viewError = message.error;
         update();
       } else {
-        if (removesOpenPage(message)) tools?.leavePage();
+        if (removesOpenPage(message)) tools.leavePage();
         sync.receive(message);
       }
     }
 
+    function changeLock(locked) {
+      if (locked && !teacher) tools.leavePage();
+      sync.lock(locked);
+      if (!teacher && !board.hidden) notify(locked ? 'Теперь на доске рисует только учитель.' : 'Теперь на доске можно рисовать.');
+    }
+    lock.addEventListener('click', () => send({ type: 'board-lock', locked: !sync.locked }));
+
     function select(pageIndex) {
-      tools?.leavePage();
+      tools.leavePage();
       requestedPage = null;
       index = pageIndex;
       openPage = sync.pages[index].id;
@@ -320,7 +338,7 @@
       if (!board.hidden) {
         // Hidden texts have no size.
         view.fitNotes();
-        tools?.refresh();
+        tools.refresh();
       }
       if (lesson.hidden) return window.scrollTo(0, 0);
       const active = document.activeElement;
@@ -339,7 +357,7 @@
     modeButton.addEventListener('click', () => open(mode === 'split' ? 'board' : 'split'));
     function close() {
       if (board.hidden) return;
-      tools?.leavePage();
+      tools.leavePage();
       sync.flush();
       requestedPage = null;
       mode = 'task';
@@ -364,7 +382,6 @@
     // A hidden page may be put to sleep or closed without another word.
     document.addEventListener('visibilitychange', () => { if (document.hidden) sync.flush(); });
     window.addEventListener('beforeunload', event => {
-      if (!teacher) return;
       sync.flush();
       if (!sync.unsaved()) return;
       event.preventDefault();
@@ -381,7 +398,7 @@
       connect(info) {
         const view = info?.view;
         if (!teacher) teacherPage = view?.pageId ?? null;
-        sync.connect();
+        sync.connect(Boolean(info?.locked));
         toggle.hidden = !teacher && !info?.shared;
         if (teacher && (!board.hidden || presentedView)) present(info?.shared);
         if (sync.ready || !board.hidden) sync.load();
@@ -393,7 +410,7 @@
         connectedBefore = true;
       },
       disconnect() {
-        tools?.settle();
+        tools.settle();
         pointer.clear();
         sync.disconnect();
         refresh();

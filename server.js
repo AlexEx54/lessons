@@ -26,7 +26,7 @@ const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLes
 const { listClasses, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
-const { readBoard, isBoardShared, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('./lib/session-board-store.js');
+const { readBoard, isBoardShared, canEditBoard, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('./lib/session-board-store.js');
 const { hashPassword } = require('./lib/password.js');
 const { RESEND_SECONDS, createEmailCode, secondsUntilResend } = require('./lib/email-code.js');
 const { sendEmailCode, sendPasswordChanged } = require('./lib/mailer.js');
@@ -1620,8 +1620,9 @@ async function handleRequest(req, res) {
   }
   const boardImages = pathname.match(/^\/api\/sessions\/([a-f0-9-]{36})\/board\/images$/i);
   if (req.method === 'POST' && boardImages) {
-    const access = authorizeSession(req, boardImages[1], database, 'teacher');
-    if (!access) { json(res, 403, { error: 'Доску редактирует преподаватель.' }); return; }
+    const role = new URL(req.url, 'http://localhost').searchParams.get('role');
+    const access = ['teacher', 'student'].includes(role) && authorizeSession(req, boardImages[1], database, role);
+    if (!access || !canEditBoard(access, database)) { json(res, 403, { error: 'Сейчас доску меняет только преподаватель.' }); return; }
     try {
       const name = await saveMedia(MEDIA_DIR, await toWebp((await readImageBody(req)).buffer), 'webp');
       addBoardImage(access.sessionId, name, database);

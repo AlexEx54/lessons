@@ -36,14 +36,14 @@
     return { body, width, height };
   }
 
-  function create({ sessionId, button, input, desk }) {
+  function create({ url, button, input, desk }) {
     let loading = 0;
 
     async function upload(file) {
       const { body, width, height } = await prepare(file);
       let response;
       try {
-        response = await fetch(`/api/sessions/${sessionId}/board/images`, {
+        response = await fetch(url, {
           method: 'POST', headers: { 'Content-Type': body.type }, body });
       } catch { throw new Error('Картинка не отправлена: нет связи. Попробуйте ещё раз.'); }
       const { asset, error } = await response.json().catch(() => ({}));

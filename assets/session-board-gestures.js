@@ -238,7 +238,8 @@
     });
     // A drag that began on a link does not follow it, and other tools never do.
     canvas.addEventListener('click', event => {
-      if (event.target.closest('a') && (dragged || toolbar.tool.name !== 'select')) event.preventDefault();
+      const otherTool = desk.editable() && toolbar.tool.name !== 'select';
+      if (event.target.closest('a') && (dragged || otherTool)) event.preventDefault();
     }, true);
     canvas.addEventListener('dblclick', event => {
       if (toolbar.tool.name !== 'select' || !desk.editable() || event.target.closest('a, textarea, .board-panel')) return;

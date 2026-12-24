@@ -28,14 +28,15 @@
 
   // `beforeLoad` lets the page put unfinished work into the board, `onChange` redraws it.
   function create({ sessionId, role, send, beforeLoad, onChange }) {
-    const teacher = role === 'teacher';
-    let connected = false, loading = null, readError = null, writeError = null;
+    let locked = false, connected = false, loading = null, readError = null, writeError = null;
     let saved = null, flight = null, pages = [], saveTimer = null;
     let draft = [], draftTimer = null, draftSize = 0, draftShown = false;
     // By the author: the changes and the timer that drops them.
     const drafts = new Map();
 
-    const editable = () => Boolean(teacher && connected && saved && !loading && !readError);
+    // The lock is for the students only.
+    const allowed = () => role === 'teacher' || !locked;
+    const editable = () => Boolean(allowed() && connected && saved && !loading && !readError);
     const isSaved = pageId => Boolean(saved?.pages.some(page => page.id === pageId));
     // The board with the work of this page only, and as it looks with what the others are doing.
     const local = () => apply(pages, draft);
@@ -88,17 +89,23 @@
     }
 
     // Go back to what is saved.
-    function discard() {
+    function dropUnsaved() {
       flight = null;
       writeError = null;
       draft = [];
       if (saved) pages = saved.pages;
-      onChange();
+    }
+
+    // The server confirms every accepted batch before it tells about the lock, the rest is refused.
+    function setLocked(value) {
+      locked = value;
+      if (locked) forgetDrafts();
+      if (!allowed()) dropUnsaved();
     }
 
     function sendDraft() {
       draftTimer = null;
-      if (!connected || !saved) return;
+      if (!allowed() || !connected || !saved) return;
       const changes = waiting(local()).filter(change => !isPageChange(change) && isSaved(change.pageId));
       if (!changes.length && !draftShown) return;
       const message = { type: 'board-draft', changes };
@@ -197,7 +204,8 @@
     }
 
     return {
-      edit, preview, discard, flush, receive, load, editable, unsaved, isSaved,
+      edit, preview, flush, receive, load, allowed, editable, unsaved, isSaved,
+      get locked() { return locked; },
       get pages() { return pages; },
       get local() { return local(); },
       get visible() { return visible(); },
@@ -212,7 +220,18 @@
         flush();
         onChange();
       },
-      connect() { connected = true; },
+      discard() {
+        dropUnsaved();
+        onChange();
+      },
+      lock(value) {
+        setLocked(value);
+        onChange();
+      },
+      connect(isLocked) {
+        connected = true;
+        setLocked(isLocked);
+      },
       disconnect() {
         connected = false;
         // Its answer is lost. The changes are still in `pages`, the next load shows whether they were written.

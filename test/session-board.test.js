@@ -165,7 +165,7 @@ test('only the owner can read or edit, and private changes never reach the lesso
   }
   for (const action of [edit(null), edit(put('overwrite')), edit({ kind: 'remove', pageId: 'first', objectId: 'word' })]) {
     late.send(action);
-    assert.deepEqual(await late.next(), { type: 'board-error', id: action.id, error: 'Доску редактирует преподаватель.' });
+    assert.deepEqual(await late.next(), { type: 'board-error', id: action.id, error: 'Сейчас доску меняет только преподаватель.' });
   }
   assert.deepEqual(await board(), { revision: 1, pages: [{ id: 'first', objects: [put(secret).object] }] });
   updateClassSession(lesson.id, { status: 'cancelled' }, teacher.id, db);
@@ -198,9 +198,9 @@ test('only an explicit teacher open grants durable read access, even to a blank 
   assert.equal((await api('board?role=student', guest, other.id)).status, 403);
   assert.equal((await api('board?role=student', '')).status, 403);
   const late = await connect('student', guest);
-  assert.deepEqual(late.snapshot.board, { shared: true, view: { mode: 'board', pageId: 'first' } });
+  assert.deepEqual(late.snapshot.board, { shared: true, locked: false, view: { mode: 'board', pageId: 'first' } });
   const split = { ...show('first'), mode: 'split' };
-  for (const action of [show('first'), split, task, edit(add('bad'))]) {
+  for (const action of [show('first'), split, task, edit(add('bad')), { type: 'board-lock', locked: true }]) {
     late.send(action);
     assert.equal((await late.next()).type, 'board-error');
   }
@@ -214,20 +214,20 @@ test('only an explicit teacher open grants durable read access, even to a blank 
   const replaced = once(owner.socket, 'close');
   const replacement = await connect();
   assert.equal((await replaced)[0], 4001);
-  assert.deepEqual(replacement.snapshot.board, { shared: true, view: { mode: 'board', pageId: 'first' } }, 'a reloaded page returns to the class');
+  assert.deepEqual(replacement.snapshot.board, { shared: true, locked: false, view: { mode: 'board', pageId: 'first' } }, 'a reloaded page returns to the class');
   replacement.send({ ...split, restore: true });
   assert.deepEqual(await replacement.next(), split);
   replacement.send({ type: 'select-stage', stageId: 'reading' });
   assert.equal((await late.next()).type, 'action', 'silent restore does not move viewers');
   const joined = await connect('student', guest);
-  assert.deepEqual(joined.snapshot.board, { shared: true, view: null });
+  assert.deepEqual(joined.snapshot.board, { shared: true, locked: false, view: null });
   replacement.send(show('first'));
   assert.deepEqual(await joined.next(), show('first'));
   const closed = once(replacement.socket, 'close');
   replacement.socket.close();
   await closed;
-  assert.deepEqual((await connect('student', guest)).snapshot.board, { shared: true, view: null }, 'nobody shows the board without the teacher');
-  assert.deepEqual((await connect()).snapshot.board, { shared: true, view: { mode: 'board', pageId: 'first' } });
+  assert.deepEqual((await connect('student', guest)).snapshot.board, { shared: true, locked: false, view: null }, 'nobody shows the board without the teacher');
+  assert.deepEqual((await connect()).snapshot.board, { shared: true, locked: false, view: { mode: 'board', pageId: 'first' } });
   assert.deepEqual(await (await read()).json(), blank);
   updateClassSession(lesson.id, { status: 'cancelled' }, teacher.id, db);
   assert.equal((await read()).status, 403);
@@ -326,7 +326,7 @@ test('the changes between two states always lead from one to the other', () => {
   assert.deepEqual(Scene.apply(to, Scene.diff(to, other)), other);
 });
 
-test('a draft reaches only the class of an open board and is never stored', async t => {
+test('a draft reaches the others on an open board under the number of its author and is never stored', async t => {
   const { lesson, base, board, connect } = await fixture(t);
   const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
   const guest = invite.headers.get('set-cookie').split(';')[0];
@@ -338,16 +338,82 @@ test('a draft reaches only the class of an open board and is never stored', asyn
   assert.deepEqual(await owner.next(), show('first'));
   assert.deepEqual(await viewer.next(), show('first'), 'nothing before the board is open');
   owner.send(draft);
-  assert.deepEqual(await viewer.next(), draft);
+  const { author, ...seen } = await viewer.next();
+  assert.deepEqual(seen, draft);
   owner.send({ ...draft, changes: [] });
-  assert.deepEqual(await viewer.next(), { ...draft, changes: [] });
+  assert.deepEqual(await viewer.next(), { ...draft, author, changes: [] });
+  viewer.send(draft);
+  const theirs = await owner.next();
+  assert.deepEqual(theirs.changes, draft.changes);
+  assert.notEqual(theirs.author, author);
   for (const invalid of [{ ...draft, changes: [{ ...put('bad'), html: '<b>' }] }, { type: 'board-draft' }, { ...draft, extra: 1 }]) {
     owner.send(invalid);
     assert.equal((await owner.next()).type, 'board-error');
   }
-  viewer.send(draft);
-  assert.equal((await viewer.next()).type, 'board-error');
   assert.deepEqual(await board(), blank);
+});
+
+test('students change an open board until the teacher locks it, the lock stays for the lesson', async t => {
+  const { lesson, base, board, connect } = await fixture(t);
+  const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
+  const guest = invite.headers.get('set-cookie').split(';')[0];
+  const owner = await connect();
+  const student = await connect('student', guest);
+  const lock = locked => ({ type: 'board-lock', locked });
+  owner.send(lock(true));
+  assert.equal((await owner.next()).type, 'board-error', 'there is nothing to lock yet');
+  owner.send(edit(add('second'), put('prepared')));
+  await owner.next();
+  owner.send(show('first'));
+  await owner.next();
+  await student.next();
+
+  // Both write at once. Each hears its own answer and the batch of the other in the same order.
+  const answer = edit(put('went', 'first', 'answer')), task = edit(put('go', 'first', 'task'));
+  student.send(answer);
+  assert.deepEqual(await student.next(), { type: 'board-saved', id: answer.id, revision: 2 });
+  assert.deepEqual(await owner.next(), { type: 'board-changed', revision: 2, changes: answer.changes });
+  owner.send(task);
+  assert.deepEqual(await owner.next(), { type: 'board-saved', id: task.id, revision: 3 });
+  assert.deepEqual(await student.next(), { type: 'board-changed', revision: 3, changes: task.changes });
+
+  // What the teacher has just removed is not an error for the student who was changing it.
+  owner.send(edit({ kind: 'remove', pageId: 'first', objectId: 'answer' }, { kind: 'remove-page', pageId: 'second' }));
+  await owner.next();
+  await student.next();
+  student.send(edit({ kind: 'set', pageId: 'first', objectId: 'answer', fields: { x: 5 } }, put('late', 'second'),
+    { kind: 'remove', pageId: 'first', objectId: 'answer' }, put('kept', 'first', 'kept')));
+  assert.equal((await student.next()).revision, 5);
+  await owner.next();
+  assert.deepEqual((await board()).pages.map(page => page.objects.map(object => object.text)), [['prepared', 'go', 'kept']]);
+  for (const change of [add('third'), { kind: 'remove-page', pageId: 'first' }]) {
+    student.send(edit(put('refused'), change));
+    assert.equal((await student.next()).error, 'Листами управляет преподаватель.');
+  }
+
+  const saved = await board();
+  for (const invalid of [{ type: 'board-lock' }, lock(1), { ...lock(true), extra: 1 }]) {
+    owner.send(invalid);
+    assert.equal((await owner.next()).type, 'board-error');
+  }
+  owner.send(lock(true));
+  for (const socket of [owner, student]) assert.deepEqual(await socket.next(), lock(true));
+  student.send({ type: 'board-draft', changes: [put('late')] });
+  const late = edit(put('late'));
+  student.send(late);
+  assert.deepEqual(await student.next(), { type: 'board-error', id: late.id, error: 'Сейчас доску меняет только преподаватель.' });
+  assert.deepEqual(await board(), saved);
+  assert.equal((await connect('student', guest)).snapshot.board.locked, true);
+  const reloaded = await connect();
+  assert.equal(reloaded.snapshot.board.locked, true);
+  reloaded.send(edit(put('teacher', 'first', 'teacher')));
+  assert.equal((await reloaded.next()).type, 'board-saved', 'a late draft of the student has not come through');
+  reloaded.send(lock(false));
+  assert.deepEqual(await reloaded.next(), lock(false));
+  const back = await connect('student', guest);
+  assert.equal(back.snapshot.board.locked, false);
+  back.send(edit(put('again', 'first', 'again')));
+  assert.equal((await back.next()).type, 'board-saved');
 });
 
 test('the pointer reaches the class of an open board and only the teacher moves it', async t => {
@@ -374,15 +440,16 @@ test('the pointer reaches the class of an open board and only the teacher moves 
   assert.deepEqual(await board(), blank);
 });
 
-test('pictures belong to one board: only its teacher adds them, the class sees them after the board is open', async t => {
+test('pictures belong to one board: the class sees and adds them while the board is open to it', async t => {
   const { lesson, teacher, account, schedule, base, board, connect } = await fixture(t);
   const other = schedule(lesson.class_id);
   const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
   const guest = invite.headers.get('set-cookie').split(';')[0];
   const picture = await sharp({ create: { width: 60, height: 30, channels: 3, background: '#6545f5' } }).png().toBuffer();
-  const upload = (cookie, body = picture, id = lesson.id) => fetch(`${base}/api/sessions/${id}/board/images`,
+  const upload = (cookie, body = picture, role = 'teacher') => fetch(`${base}/api/sessions/${lesson.id}/board/images?role=${role}`,
     { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'image/png' }, body });
   for (const cookie of ['', guest, account('stranger@test.local').cookie]) assert.equal((await upload(cookie)).status, 403);
+  assert.equal((await upload(guest, picture, 'student')).status, 403);
   assert.equal((await upload(teacher.cookie, Buffer.from('not a picture'))).status, 415);
   const response = await upload(teacher.cookie);
   assert.equal(response.status, 201);
@@ -403,6 +470,11 @@ test('pictures belong to one board: only its teacher adds them, the class sees t
   await owner.next();
   assert.equal((await read('student', guest)).status, 200);
   assert.equal((await board()).pages[0].objects[0].asset, asset);
+  assert.equal((await upload(guest, picture, 'student')).status, 201);
+  owner.send({ type: 'board-lock', locked: true });
+  await owner.next();
+  assert.equal((await upload(guest, picture, 'student')).status, 403);
+  assert.equal((await upload(teacher.cookie)).status, 201);
 });
 
 test('a picture is forgotten a day after it left the board', t => {

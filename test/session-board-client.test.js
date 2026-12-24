@@ -629,11 +629,12 @@ test('a student stays on the open sheet when another one is removed', async t =>
   assert.deepEqual([f.label().textContent, f.el('count').textContent], ['second', 'Лист 1 из 1']);
 });
 
-test('student can follow links and browse independently until teacher navigation, without sending anything', async t => {
+test('a student under the lock follows links and browses independently until teacher navigation, without sending anything', async t => {
   const f = fixture(t, 'student');
   assert.ok(f.el('toggle').hidden);
   assert.equal(f.requests.length, 0);
   f.reply(twoSheets);
+  f.board.receive({ type: 'board-lock', locked: true });
   f.board.receive(view('second'));
   await tick();
   assert.deepEqual(f.requests, ['/api/sessions/session/board?role=student']);

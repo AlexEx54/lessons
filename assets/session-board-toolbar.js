@@ -1,4 +1,4 @@
-/* The teacher's tools under the sheet: which one is active and its colour, thickness, size or sticker. */
+/* The tools under the sheet: which one is active and its colour, thickness, size or sticker. */
 (() => {
   'use strict';
 
@@ -82,6 +82,7 @@
     window.addEventListener('scroll', placePopover, { passive: true });
 
     function select(name) {
+      if (buttons.get(name).hidden) return;
       // A second press on the same tool opens and closes its settings.
       const open = Boolean(options[name]) && (name !== active || popover.hidden);
       closePopover();

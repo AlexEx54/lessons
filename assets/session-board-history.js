@@ -1,4 +1,4 @@
-/* Undo and redo of the teacher's work, separately for every sheet and only while the page is open. */
+/* Undo and redo of the work done on this page, separately for every sheet and only while the page is open. */
 (() => {
   'use strict';
 
