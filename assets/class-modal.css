@@ -640,6 +640,18 @@ body.modal-open {
   display: none;
 }
 
+/* A failure and its button stand together in the middle of the list. */
+.recommendation-status:has(+ .class-list-retry:not([hidden])) {
+  align-items: end;
+  min-height: 145px;
+  text-align: center;
+}
+
+.recommendation-status + .class-list-retry:not([hidden]) {
+  display: block;
+  margin: 14px auto 100px;
+}
+
 .recommendation-track {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
