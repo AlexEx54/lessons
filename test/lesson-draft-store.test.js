@@ -14,27 +14,13 @@ const {
   updateAudioPlayer,
   updateDraftComponent,
   updateAudioPlayerAudio,
-  updateDescribeAndGuess,
-  updateHowToPlay,
-  updateGuidedRoleCards,
-  updateSpeakingSupport,
-  updateThreeTwoOne,
-  updateSelfAssessment,
-  updateEmbeddedActivity,
   updateIllustratedTextPanel,
   updateIllustratedTextPanelImage,
   updateMiniSituation,
-  updateFillInBlanks,
-  updateGapFill,
-  updateDragWordsInText,
   updateMarkdownCard,
   updateItemImage,
-  updateCheckboxChoice,
-  updateMultipleChoice,
-  updatePersonalizedQuestions,
   updateTaskPrompt,
   updateTeacherNote,
-  updateTextReading,
   updateTextReadingImage,
   updateTextPanel,
   updateThisOrThatImage,
@@ -405,8 +391,9 @@ test('fill in the blanks items can be edited, added, removed, and reordered in r
     { id: 'second-item', before: 'Second', answer: 'two', after: '.' },
     { id: 'first-item', before: 'Updated first', answer: 'one', after: '!' },
   ];
-  const updated = updateFillInBlanks({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-fill', items,
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'fillInBlanks', componentId: 'target-fill',
+    changes: { items },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'fillInBlanks',
@@ -415,18 +402,22 @@ test('fill in the blanks items can be edited, added, removed, and reordered in r
     instruction: 'Complete the sentences.',
     items,
   });
-  assert.throws(() => updateFillInBlanks({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-fill', items: [],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'fillInBlanks', componentId: 'target-fill',
+    changes: { items: [] },
   }, database), /between 1 and 12/);
-  assert.throws(() => updateFillInBlanks({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'target-fill', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'fillInBlanks', componentId: 'target-fill',
+    changes: { items },
   }, database), /не найден/);
-  assert.throws(() => updateFillInBlanks({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'fillInBlanks', componentId: 'missing',
+    changes: { items },
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateFillInBlanks({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-fill', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'fillInBlanks', componentId: 'target-fill',
+    changes: { items },
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -447,17 +438,17 @@ test('gap fill copy, answers, and examples can be updated only in an owned revie
       accentColor: '#6545F5',
     }] }],
   }, database);
-  const updated = updateGapFill({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'complete-the-gaps',
-    title: '**Task 2. Updated.**',
-    instruction: 'Type again.',
-    text: 'I [[first-gap]] games, and Max [[second-gap]] late.',
-    gaps: [
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'gapFill', componentId: 'complete-the-gaps',
+    changes: {
+      title: '**Task 2. Updated.**',
+      instruction: 'Type again.',
+      text: 'I [[first-gap]] games, and Max [[second-gap]] late.',
+      gaps: [
       { id: 'first-gap', example: 'play', answer: 'used to play' },
       { id: 'second-gap', answer: 'used to stay' },
     ],
+    },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'gapFill',
@@ -471,25 +462,37 @@ test('gap fill copy, answers, and examples can be updated only in an owned revie
     ],
     accentColor: '#6545F5',
   });
-  assert.throws(() => updateGapFill({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'complete-the-gaps',
-    title: '**Task 2.**', instruction: 'Type.', text: 'No gap.', gaps: [],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'gapFill', componentId: 'complete-the-gaps',
+    changes: { title: '**Task 2.**', instruction: 'Type.', text: 'No gap.', gaps: [] },
   }, database), /between 1 and 12/);
-  assert.throws(() => updateGapFill({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'complete-the-gaps',
-    title: '**Task 2.**', instruction: 'Type.', text: 'I [[first-gap]].',
-    gaps: [{ id: 'first-gap', answer: 'one' }],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'gapFill', componentId: 'complete-the-gaps',
+    changes: {
+      title: '**Task 2.**',
+      instruction: 'Type.',
+      text: 'I [[first-gap]].',
+      gaps: [{ id: 'first-gap', answer: 'one' }],
+    },
   }, database), /не найден/);
-  assert.throws(() => updateGapFill({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing',
-    title: '**Task 2.**', instruction: 'Type.', text: 'I [[first-gap]].',
-    gaps: [{ id: 'first-gap', answer: 'one' }],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'gapFill', componentId: 'missing',
+    changes: {
+      title: '**Task 2.**',
+      instruction: 'Type.',
+      text: 'I [[first-gap]].',
+      gaps: [{ id: 'first-gap', answer: 'one' }],
+    },
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateGapFill({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'complete-the-gaps',
-    title: '**Task 2.**', instruction: 'Type.', text: 'I [[first-gap]].',
-    gaps: [{ id: 'first-gap', answer: 'one' }],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'gapFill', componentId: 'complete-the-gaps',
+    changes: {
+      title: '**Task 2.**',
+      instruction: 'Type.',
+      text: 'I [[first-gap]].',
+      gaps: [{ id: 'first-gap', answer: 'one' }],
+    },
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -509,14 +512,14 @@ test('drag words in text copy, bank, and gaps can be updated only in an owned re
       text: 'It was true in the [[past]].',
     }] }],
   }, database);
-  const updated = updateDragWordsInText({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'complete-the-rule',
-    title: ' Updated title ',
-    instruction: '  Place them. ',
-    words: ['past', 'now', 'future'],
-    text: 'It was true in the [[past]], not [[now]].',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'dragWordsInText', componentId: 'complete-the-rule',
+    changes: {
+      title: ' Updated title ',
+      instruction: '  Place them. ',
+      words: ['past', 'now', 'future'],
+      text: 'It was true in the [[past]], not [[now]].',
+    },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'dragWordsInText',
@@ -526,22 +529,22 @@ test('drag words in text copy, bank, and gaps can be updated only in an owned re
     words: ['past', 'now', 'future'],
     text: 'It was true in the [[past]], not [[now]].',
   });
-  assert.throws(() => updateDragWordsInText({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'complete-the-rule',
-    title: 'Title', instruction: 'Instruction', words: ['only'], text: 'A [[only]].',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'dragWordsInText', componentId: 'complete-the-rule',
+    changes: { title: 'Title', instruction: 'Instruction', words: ['only'], text: 'A [[only]].' },
   }, database), /between 2 and 12 words/);
-  assert.throws(() => updateDragWordsInText({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'complete-the-rule',
-    title: 'Title', instruction: 'Instruction', words: ['past', 'future'], text: 'A [[past]].',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'dragWordsInText', componentId: 'complete-the-rule',
+    changes: { title: 'Title', instruction: 'Instruction', words: ['past', 'future'], text: 'A [[past]].' },
   }, database), /не найден/);
-  assert.throws(() => updateDragWordsInText({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing',
-    title: 'Title', instruction: 'Instruction', words: ['past', 'future'], text: 'A [[past]].',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'dragWordsInText', componentId: 'missing',
+    changes: { title: 'Title', instruction: 'Instruction', words: ['past', 'future'], text: 'A [[past]].' },
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateDragWordsInText({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'complete-the-rule',
-    title: 'Title', instruction: 'Instruction', words: ['past', 'future'], text: 'A [[past]].',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'dragWordsInText', componentId: 'complete-the-rule',
+    changes: { title: 'Title', instruction: 'Instruction', words: ['past', 'future'], text: 'A [[past]].' },
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -692,13 +695,9 @@ test('personalized questions content and order can be updated only in an owned r
     { id: 'second-question', question: 'Do you **play games**?', followUp: 'Which ones?' },
     { id: 'first-question', question: 'Updated first?', followUp: 'With whom?' },
   ];
-  const updated = updatePersonalizedQuestions({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'target-questions',
-    title: ' Updated questions ',
-    instruction: ' Answer out loud. ',
-    items,
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'personalizedQuestions', componentId: 'target-questions',
+    changes: { title: ' Updated questions ', instruction: ' Answer out loud. ', items },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'personalizedQuestions',
@@ -707,18 +706,18 @@ test('personalized questions content and order can be updated only in an owned r
     instruction: 'Answer out loud.',
     items,
   });
-  assert.throws(() => updatePersonalizedQuestions({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'target-questions',
-    title: 'Questions', instruction: 'Speak.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'personalizedQuestions', componentId: 'target-questions',
+    changes: { title: 'Questions', instruction: 'Speak.', items },
   }, database), /не найден/);
-  assert.throws(() => updatePersonalizedQuestions({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-questions',
-    title: 'Questions', instruction: 'Speak.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'personalizedQuestions', componentId: 'missing-questions',
+    changes: { title: 'Questions', instruction: 'Speak.', items },
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updatePersonalizedQuestions({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-questions',
-    title: 'Questions', instruction: 'Speak.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'personalizedQuestions', componentId: 'target-questions',
+    changes: { title: 'Questions', instruction: 'Speak.', items },
   }, database), /только черновик на проверке/);
 
   const duplicatePending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Duplicate questions', template: 'template-1' }, database);
@@ -728,9 +727,9 @@ test('personalized questions content and order can be updated only in an owned r
       { content: [{ type: 'personalizedQuestions', id: 'same-questions', title: 'Two', instruction: 'Speak.', items }] },
     ],
   }, database);
-  assert.throws(() => updatePersonalizedQuestions({
-    id: duplicate.id, ownerAdminId: owner.id, componentId: 'same-questions',
-    title: 'Questions', instruction: 'Speak.', items,
+  assert.throws(() => updateDraftComponent({
+    id: duplicate.id, ownerAdminId: owner.id, type: 'personalizedQuestions', componentId: 'same-questions',
+    changes: { title: 'Questions', instruction: 'Speak.', items },
   }, database), /несколько/);
   database.close();
 });
@@ -753,13 +752,9 @@ test('multiple choice content and order can be updated only in an owned review d
     { id: 'second-question', question: 'Second?', options: ['Yes', 'No', 'Maybe'], answer: 'No', explanation: 'Because the text says no.' },
     { id: 'first-question', question: 'Updated first?', options: ['One', 'Two'], answer: 'Two', explanation: '   ' },
   ];
-  const updated = updateMultipleChoice({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'target-choice',
-    title: ' Updated quiz ',
-    instruction: ' Choose the best answer. ',
-    items,
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'multipleChoice', componentId: 'target-choice',
+    changes: { title: ' Updated quiz ', instruction: ' Choose the best answer. ', items },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'multipleChoice',
@@ -779,22 +774,22 @@ test('multiple choice content and order can be updated only in an owned review d
       answer: 'Two',
     }],
   });
-  assert.throws(() => updateMultipleChoice({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'target-choice',
-    title: 'Quiz', instruction: 'Choose.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'multipleChoice', componentId: 'target-choice',
+    changes: { title: 'Quiz', instruction: 'Choose.', items },
   }, database), /не найден/);
-  assert.throws(() => updateMultipleChoice({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-choice',
-    title: 'Quiz', instruction: 'Choose.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'multipleChoice', componentId: 'missing-choice',
+    changes: { title: 'Quiz', instruction: 'Choose.', items },
   }, database), /не найден/);
-  assert.throws(() => updateMultipleChoice({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-choice',
-    title: 'Quiz', instruction: 'Choose.', items: [],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'multipleChoice', componentId: 'target-choice',
+    changes: { title: 'Quiz', instruction: 'Choose.', items: [] },
   }, database), /between 1 and 12/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateMultipleChoice({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-choice',
-    title: 'Quiz', instruction: 'Choose.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'multipleChoice', componentId: 'target-choice',
+    changes: { title: 'Quiz', instruction: 'Choose.', items },
   }, database), /только черновик на проверке/);
 
   const duplicatePending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Duplicate choice', template: 'template-1' }, database);
@@ -804,9 +799,9 @@ test('multiple choice content and order can be updated only in an owned review d
       { content: [{ type: 'multipleChoice', id: 'same-choice', title: 'Two', instruction: 'Choose.', items: [items[1]] }] },
     ],
   }, database);
-  assert.throws(() => updateMultipleChoice({
-    id: duplicate.id, ownerAdminId: owner.id, componentId: 'same-choice',
-    title: 'Quiz', instruction: 'Choose.', items: [items[1]],
+  assert.throws(() => updateDraftComponent({
+    id: duplicate.id, ownerAdminId: owner.id, type: 'multipleChoice', componentId: 'same-choice',
+    changes: { title: 'Quiz', instruction: 'Choose.', items: [items[1]] },
   }, database), /несколько/);
   database.close();
 });
@@ -829,13 +824,9 @@ test('checkbox choice content and order can be updated only in an owned review d
     { id: 'second-question', question: 'Second?', options: ['Yes', 'No', 'Maybe'], answers: ['Maybe', 'Yes'] },
     { id: 'first-question', question: 'Updated first?', options: ['One', 'Two'], answers: ['Two'] },
   ];
-  const updated = updateCheckboxChoice({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'target-checkbox',
-    title: ' Updated quiz ',
-    instruction: ' Choose the correct options. ',
-    items,
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'checkboxChoice', componentId: 'target-checkbox',
+    changes: { title: ' Updated quiz ', instruction: ' Choose the correct options. ', items },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'checkboxChoice',
@@ -854,27 +845,30 @@ test('checkbox choice content and order can be updated only in an owned review d
       answers: ['Two'],
     }],
   });
-  assert.throws(() => updateCheckboxChoice({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'target-checkbox',
-    title: 'Quiz', instruction: 'Choose.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'checkboxChoice', componentId: 'target-checkbox',
+    changes: { title: 'Quiz', instruction: 'Choose.', items },
   }, database), /не найден/);
-  assert.throws(() => updateCheckboxChoice({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-checkbox',
-    title: 'Quiz', instruction: 'Choose.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'checkboxChoice', componentId: 'missing-checkbox',
+    changes: { title: 'Quiz', instruction: 'Choose.', items },
   }, database), /не найден/);
-  assert.throws(() => updateCheckboxChoice({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-checkbox',
-    title: 'Quiz', instruction: 'Choose.', items: [],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'checkboxChoice', componentId: 'target-checkbox',
+    changes: { title: 'Quiz', instruction: 'Choose.', items: [] },
   }, database), /between 1 and 12/);
-  assert.throws(() => updateCheckboxChoice({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-checkbox',
-    title: 'Quiz', instruction: 'Choose.',
-    items: [{ id: 'second-question', question: 'Second?', options: ['Yes', 'No'], answers: [] }],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'checkboxChoice', componentId: 'target-checkbox',
+    changes: {
+      title: 'Quiz',
+      instruction: 'Choose.',
+      items: [{ id: 'second-question', question: 'Second?', options: ['Yes', 'No'], answers: [] }],
+    },
   }, database), /at least one answer/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateCheckboxChoice({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-checkbox',
-    title: 'Quiz', instruction: 'Choose.', items,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'checkboxChoice', componentId: 'target-checkbox',
+    changes: { title: 'Quiz', instruction: 'Choose.', items },
   }, database), /только черновик на проверке/);
 
   const duplicatePending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Duplicate checkbox', template: 'template-1' }, database);
@@ -884,9 +878,9 @@ test('checkbox choice content and order can be updated only in an owned review d
       { content: [{ type: 'checkboxChoice', id: 'same-checkbox', title: 'Two', instruction: 'Choose.', items: [items[1]] }] },
     ],
   }, database);
-  assert.throws(() => updateCheckboxChoice({
-    id: duplicate.id, ownerAdminId: owner.id, componentId: 'same-checkbox',
-    title: 'Quiz', instruction: 'Choose.', items: [items[1]],
+  assert.throws(() => updateDraftComponent({
+    id: duplicate.id, ownerAdminId: owner.id, type: 'checkboxChoice', componentId: 'same-checkbox',
+    changes: { title: 'Quiz', instruction: 'Choose.', items: [items[1]] },
   }, database), /несколько/);
   database.close();
 });
@@ -903,30 +897,38 @@ test('Describe and Guess copy, words, and rules can be updated only in an owned 
       howToPlay: { title: 'How to Play', steps: ['Pick a word.'], tip: 'Use examples.' },
     }] }],
   }, database);
-  const updated = updateDescribeAndGuess({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'target-describe',
-    title: ' Updated game ',
-    instruction: ' Take turns. ',
-    items: [{ id: 'word-two', text: ' get stuck ' }, { id: 'word-one', text: ' level up ' }],
-    howToPlay: { title: ' Rules ', steps: [' Explain it. ', ' Guess it. '], tip: ' Use actions. ' },
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'describeAndGuess', componentId: 'target-describe',
+    changes: {
+      title: ' Updated game ',
+      instruction: ' Take turns. ',
+      items: [{ id: 'word-two', text: ' get stuck ' }, { id: 'word-one', text: ' level up ' }],
+      howToPlay: { title: ' Rules ', steps: [' Explain it. ', ' Guess it. '], tip: ' Use actions. ' },
+    },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'describeAndGuess', id: 'target-describe', title: 'Updated game', instruction: 'Take turns.',
     items: [{ id: 'word-two', text: 'get stuck' }, { id: 'word-one', text: 'level up' }],
     howToPlay: { title: 'Rules', steps: ['Explain it.', 'Guess it.'], tip: 'Use actions.' },
   });
-  assert.throws(() => updateDescribeAndGuess({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'target-describe', title: 'Game', instruction: 'Play.',
-    items: [{ id: 'word-one', text: 'word' }],
-    howToPlay: { title: 'Rules', steps: ['Play.'], tip: 'Try.' },
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'describeAndGuess', componentId: 'target-describe',
+    changes: {
+      title: 'Game',
+      instruction: 'Play.',
+      items: [{ id: 'word-one', text: 'word' }],
+      howToPlay: { title: 'Rules', steps: ['Play.'], tip: 'Try.' },
+    },
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateDescribeAndGuess({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'target-describe', title: 'Game', instruction: 'Play.',
-    items: [{ id: 'word-one', text: 'word' }],
-    howToPlay: { title: 'Rules', steps: ['Play.'], tip: 'Try.' },
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'describeAndGuess', componentId: 'target-describe',
+    changes: {
+      title: 'Game',
+      instruction: 'Play.',
+      items: [{ id: 'word-one', text: 'word' }],
+      howToPlay: { title: 'Rules', steps: ['Play.'], tip: 'Try.' },
+    },
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -943,44 +945,40 @@ test('How to Play title, steps, and tip can be updated only in an owned review d
       tip: 'Keep your card secret.',
     }] }],
   }, database);
-  const updated = updateHowToPlay({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'guided-speaking-how-to-play',
-    title: ' Rules ',
-    steps: [' Explain it. ', ' Guess it. ', ' Decide together. '],
-    tip: ' Use examples. ',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'howToPlay', componentId: 'guided-speaking-how-to-play',
+    changes: {
+      title: ' Rules ',
+      steps: [' Explain it. ', ' Guess it. ', ' Decide together. '],
+      tip: ' Use examples. ',
+    },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'howToPlay', id: 'guided-speaking-how-to-play', title: 'Rules',
     steps: ['Explain it.', 'Guess it.', 'Decide together.'],
     tip: 'Use examples.',
   });
-  const withoutTip = updateHowToPlay({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'guided-speaking-how-to-play',
-    title: 'Rules',
-    steps: ['Explain it.'],
-    tip: undefined,
+  const withoutTip = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'howToPlay', componentId: 'guided-speaking-how-to-play',
+    changes: { title: 'Rules', steps: ['Explain it.'], tip: undefined },
   }, database);
   assert.equal(withoutTip.content.stages[0].content[0].tip, undefined);
-  assert.throws(() => updateHowToPlay({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'guided-speaking-how-to-play',
-    title: 'Rules', steps: ['Play.'], tip: undefined,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'howToPlay', componentId: 'guided-speaking-how-to-play',
+    changes: { title: 'Rules', steps: ['Play.'], tip: undefined },
   }, database), /не найден/);
-  assert.throws(() => updateHowToPlay({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-guide',
-    title: 'Rules', steps: ['Play.'], tip: undefined,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'howToPlay', componentId: 'missing-guide',
+    changes: { title: 'Rules', steps: ['Play.'], tip: undefined },
   }, database), /не найден/);
-  assert.throws(() => updateHowToPlay({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'guided-speaking-how-to-play',
-    title: 'Rules', steps: [], tip: undefined,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'howToPlay', componentId: 'guided-speaking-how-to-play',
+    changes: { title: 'Rules', steps: [], tip: undefined },
   }, database), /between 1 and 8/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateHowToPlay({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'guided-speaking-how-to-play',
-    title: 'Late', steps: ['Play.'], tip: undefined,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'howToPlay', componentId: 'guided-speaking-how-to-play',
+    changes: { title: 'Late', steps: ['Play.'], tip: undefined },
   }, database), /только черновик на проверке/);
 
   const duplicatePending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Duplicate how to play', template: 'template-1' }, database);
@@ -990,9 +988,9 @@ test('How to Play title, steps, and tip can be updated only in an owned review d
       { content: [{ type: 'howToPlay', id: 'same-guide', title: 'Two', steps: ['Two'] }] },
     ],
   }, database);
-  assert.throws(() => updateHowToPlay({
-    id: duplicate.id, ownerAdminId: owner.id, componentId: 'same-guide',
-    title: 'Rules', steps: ['Play.'], tip: undefined,
+  assert.throws(() => updateDraftComponent({
+    id: duplicate.id, ownerAdminId: owner.id, type: 'howToPlay', componentId: 'same-guide',
+    changes: { title: 'Rules', steps: ['Play.'], tip: undefined },
   }, database), /несколько/);
   database.close();
 });
@@ -1017,20 +1015,23 @@ test('guided role cards update copy but preserve the fixed schema', () => {
   const changed = JSON.parse(JSON.stringify(roles));
   changed.student.title = ' Learner ';
   changed.student.sections.want = ' - Have a picnic ';
-  const updated = updateGuidedRoleCards({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'guided-speaking-role-cards', roles: changed,
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'guidedRoleCards', componentId: 'guided-speaking-role-cards',
+    changes: { roles: changed },
   }, database);
   assert.equal(updated.content.stages[0].content[0].roles.student.title, 'Learner');
   assert.equal(updated.content.stages[0].content[0].roles.student.sections.want, '- Have a picnic');
 
   const damaged = JSON.parse(JSON.stringify(changed));
   delete damaged.teacher.sections.goal;
-  assert.throws(() => updateGuidedRoleCards({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'guided-speaking-role-cards', roles: damaged,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'guidedRoleCards', componentId: 'guided-speaking-role-cards',
+    changes: { roles: damaged },
   }, database), /fixed section set/);
-  assert.throws(() => updateGuidedRoleCards({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-role-cards', roles: changed,
-  }, database), /не найдены/);
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'guidedRoleCards', componentId: 'missing-role-cards',
+    changes: { roles: changed },
+  }, database), /не найден/);
   database.close();
 });
 
@@ -1054,12 +1055,9 @@ test('speaking support updates editable copy but preserves its identity and fixe
   const changed = JSON.parse(JSON.stringify(sections));
   changed.reacting.title = ' Quick reactions ';
   changed.reacting.text = ' - No way! ';
-  const updated = updateSpeakingSupport({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'guided-speaking-support',
-    title: ' Language Support ',
-    sections: changed,
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'speakingSupport', componentId: 'guided-speaking-support',
+    changes: { title: ' Language Support ', sections: changed },
   }, database);
   const saved = updated.content.stages[0].content[0];
   assert.equal(saved.type, 'speakingSupport');
@@ -1069,13 +1067,13 @@ test('speaking support updates editable copy but preserves its identity and fixe
 
   const damaged = JSON.parse(JSON.stringify(changed));
   delete damaged.decision;
-  assert.throws(() => updateSpeakingSupport({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'guided-speaking-support',
-    title: 'Support', sections: damaged,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'speakingSupport', componentId: 'guided-speaking-support',
+    changes: { title: 'Support', sections: damaged },
   }, database), /fixed section set/);
-  assert.throws(() => updateSpeakingSupport({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-support',
-    title: 'Support', sections: changed,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'speakingSupport', componentId: 'missing-support',
+    changes: { title: 'Support', sections: changed },
   }, database), /не найден/);
 
   const duplicatePending = createLessonDraft({
@@ -1087,9 +1085,9 @@ test('speaking support updates editable copy but preserves its identity and fixe
       { content: [{ type: 'speakingSupport', id: 'same-support', title: 'Two', sections }] },
     ],
   }, database);
-  assert.throws(() => updateSpeakingSupport({
-    id: duplicate.id, ownerAdminId: owner.id, componentId: 'same-support',
-    title: 'Support', sections: changed,
+  assert.throws(() => updateDraftComponent({
+    id: duplicate.id, ownerAdminId: owner.id, type: 'speakingSupport', componentId: 'same-support',
+    changes: { title: 'Support', sections: changed },
   }, database), /несколько/);
   database.close();
 });
@@ -1106,14 +1104,14 @@ test('3-2-1 updates editable copy but preserves identity and the fixed step set'
   const ready = completeLessonDraft(pending.id, owner.id, {
     stages: [{ content: [{ type: 'threeTwoOne', id: 'wrap-up-three-two-one', steps }] }],
   }, database);
-  const updated = updateThreeTwoOne({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'wrap-up-three-two-one',
-    steps: {
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'threeTwoOne', componentId: 'wrap-up-three-two-one',
+    changes: {
+      steps: {
       three: { prompt: ' Name three phrases. ' },
       two: { prompt: ' Write two examples. ' },
       one: { prompt: ' Give one recommendation. ' },
+    },
     },
   }, database);
   const saved = updated.content.stages[0].content[0];
@@ -1129,11 +1127,13 @@ test('3-2-1 updates editable copy but preserves identity and the fixed step set'
 
   const damaged = JSON.parse(JSON.stringify(steps));
   delete damaged.one;
-  assert.throws(() => updateThreeTwoOne({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'wrap-up-three-two-one', steps: damaged,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'threeTwoOne', componentId: 'wrap-up-three-two-one',
+    changes: { steps: damaged },
   }, database), /fixed 3-2-1/);
-  assert.throws(() => updateThreeTwoOne({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-321', steps,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'threeTwoOne', componentId: 'missing-321',
+    changes: { steps },
   }, database), /не найден/);
   database.close();
 });
@@ -1149,22 +1149,22 @@ test('self-assessment updates the title but keeps the scale in the UI', () => {
       title: 'Self-assessment: How do you feel about today’s lesson?',
     }] }],
   }, database);
-  const updated = updateSelfAssessment({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'wrap-up-self-assessment',
-    title: ' How did today’s grammar go? ',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'selfAssessment', componentId: 'wrap-up-self-assessment',
+    changes: { title: ' How did today’s grammar go? ' },
   }, database);
   const saved = updated.content.stages[0].content[0];
   assert.equal(saved.type, 'selfAssessment');
   assert.equal(saved.id, 'wrap-up-self-assessment');
   assert.equal(saved.title, 'How did today’s grammar go?');
   assert.equal(saved.options, undefined);
-  assert.throws(() => updateSelfAssessment({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'wrap-up-self-assessment', title: ' ',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'selfAssessment', componentId: 'wrap-up-self-assessment',
+    changes: { title: ' ' },
   }, database), /requires a title/);
-  assert.throws(() => updateSelfAssessment({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-scale', title: 'How do you feel?',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'selfAssessment', componentId: 'missing-scale',
+    changes: { title: 'How do you feel?' },
   }, database), /не найден/);
   database.close();
 });
@@ -1183,9 +1183,9 @@ test('embedded activity replaces its fields and clears the ones sent as null', (
       aspectRatio: 1.5,
     }] }],
   }, database);
-  const save = changes => updateEmbeddedActivity({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'warm-up-game',
-    title: 'Play the game', instruction: null, src: null, aspectRatio: null, ...changes,
+  const save = changes => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'embeddedActivity', componentId: 'warm-up-game',
+    changes: { title: 'Play the game', instruction: null, src: null, aspectRatio: null, ...changes },
   }, database).content.stages[0].content[0];
 
   assert.deepEqual(save({ title: ' Quiz ', src: 'https://wordwall.net/embed/new', aspectRatio: 1.3157 }), {
@@ -1194,8 +1194,9 @@ test('embedded activity replaces its fields and clears the ones sent as null', (
   assert.deepEqual(save({}), { type: 'embeddedActivity', id: 'warm-up-game', title: 'Play the game' });
   assert.throws(() => save({ src: 'http://wordwall.net/embed/new' }), error => error.statusCode === 400);
   assert.throws(() => save({ title: ' ' }), error => error.statusCode === 400);
-  assert.throws(() => updateEmbeddedActivity({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-game', title: 'Quiz',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'embeddedActivity', componentId: 'missing-game',
+    changes: { title: 'Quiz' },
   }, database), error => error.statusCode === 404);
   database.close();
 });
@@ -1385,13 +1386,9 @@ test('text reading fields and image slots can be updated only in an owned review
     }] }],
   }, database);
 
-  const updated = updateTextReading({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'reading-text',
-    title: ' Updated title ',
-    subtitle: ' Updated subtitle ',
-    text: ' **Updated** text ',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textReading', componentId: 'reading-text',
+    changes: { title: ' Updated title ', subtitle: ' Updated subtitle ', text: ' **Updated** text ' },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'textReading',
@@ -1403,23 +1400,22 @@ test('text reading fields and image slots can be updated only in an owned review
     textImage: { imagePrompt: 'Text prompt' },
   });
 
-  const withoutSubtitle = updateTextReading({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'reading-text',
-    title: 'Title',
-    subtitle: '   ',
-    text: 'Text',
+  const withoutSubtitle = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textReading', componentId: 'reading-text',
+    changes: { title: 'Title', subtitle: '   ', text: 'Text' },
   }, database);
   assert.equal(withoutSubtitle.content.stages[0].content[0].subtitle, undefined);
-  assert.throws(() => updateTextReading({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', title: '', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textReading', componentId: 'reading-text',
+    changes: { title: '', text: 'Text' },
   }, database), /requires title/);
-  assert.throws(() => updateTextReading({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'reading-text', title: 'Title', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'textReading', componentId: 'reading-text',
+    changes: { title: 'Title', text: 'Text' },
   }, database), /Черновик урока не найден/);
-  assert.throws(() => updateTextReading({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-reading', title: 'Title', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textReading', componentId: 'missing-reading',
+    changes: { title: 'Title', text: 'Text' },
   }, database), /не найден/);
 
   const headerAdded = updateTextReadingImage({
@@ -1446,8 +1442,9 @@ test('text reading fields and image slots can be updated only in an owned review
       { content: [{ type: 'textReading', id: 'same-reading', title: 'Two', text: 'Two' }] },
     ],
   }, database);
-  assert.throws(() => updateTextReading({
-    id: duplicate.id, ownerAdminId: owner.id, componentId: 'same-reading', title: 'Title', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: duplicate.id, ownerAdminId: owner.id, type: 'textReading', componentId: 'same-reading',
+    changes: { title: 'Title', text: 'Text' },
   }, database), /несколько/);
 
   const missingSlotPending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Missing reading image', template: 'template-1' }, database);
@@ -1459,8 +1456,9 @@ test('text reading fields and image slots can be updated only in an owned review
   }, database), /Слот изображения/);
 
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateTextReading({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', title: 'Late', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textReading', componentId: 'reading-text',
+    changes: { title: 'Late', text: 'Text' },
   }, database), /только черновик на проверке/);
   assert.throws(() => updateTextReadingImage({
     id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'text', imageSrc: '/late.png',

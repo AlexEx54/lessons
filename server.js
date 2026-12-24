@@ -86,36 +86,18 @@ const {
   updateVideoPlayerQuestions,
   updateIllustratedTextPanel,
   updateIllustratedTextPanelImage,
-  updateDescribeAndGuess,
-  updateHowToPlay,
-  updateGuidedRoleCards,
-  updateSpeakingSupport,
-  updateThreeTwoOne,
-  updateSelfAssessment,
-  updateEmbeddedActivity,
-  updateHomeworkWriting,
-  updateFillInBlanks,
-  updateDragWordsInText,
-  updateDropdownChoice,
-  updateGapFill,
   updateSentenceCorrection,
   updateSentenceMatching,
   updateDraftComponent,
-  updateSentenceBuilder,
   updateMiniSituation,
   updateMarkdownCard,
   updateItemImage,
-  updateCheckboxChoice,
-  updateMultipleChoice,
   updateOddOneOut,
   updateFactOrMyth,
-  updatePersonalizedQuestions,
   updateTaskPrompt,
   updateTeacherNote,
   updateMessageThread,
-  updateStoryCards,
   updateGuidedCommunicationCards,
-  updateTextReading,
   updateTextReadingImage,
   updateTextPanel,
   updateThisOrThatImage,
@@ -839,58 +821,6 @@ function getMarkdownCardRouteParams(pathname) {
   }
 }
 
-function getFillInBlanksRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/fill-in-blanks\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getDragWordsInTextRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/drag-words-in-text\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getDropdownChoiceRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/dropdown-choice\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getGapFillRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/gap-fill\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
 function getSentenceCorrectionRouteParams(pathname) {
   const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/sentence-correction\/([^/]+)$/);
   if (!match) return null;
@@ -929,33 +859,6 @@ function getDraftComponentRouteParams(pathname) {
   }
 }
 
-function getSentenceBuilderRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/sentence-builder\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-
-function getMultipleChoiceRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/multiple-choice\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
 function getOddOneOutRouteParams(pathname) {
   const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/odd-one-out\/([^/]+)$/);
   if (!match) return null;
@@ -971,123 +874,6 @@ function getOddOneOutRouteParams(pathname) {
 
 function getFactOrMythRouteParams(pathname) {
   const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/fact-or-myth\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getCheckboxChoiceRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/checkbox-choice\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getPersonalizedQuestionsRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/personalized-questions\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getDescribeAndGuessRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/describe-and-guess\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getHowToPlayRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/how-to-play\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getGuidedRoleCardsRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/guided-role-cards\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getSpeakingSupportRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/speaking-support\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getThreeTwoOneRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/three-two-one\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getHomeworkWritingRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/homework-writing\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getSelfAssessmentRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/self-assessment\/([^/]+)$/);
   if (!match) return null;
   try {
     return {
@@ -1151,18 +937,6 @@ function getAudioPlayerRouteParams(pathname) {
   }
 }
 
-function getEmbeddedActivityRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/embedded-activity\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    const values = match.slice(1).map(value => decodeURIComponent(value).trim());
-    if (values.some(value => !value)) return null;
-    return { draftId: values[0], componentId: values[1] };
-  } catch (_error) {
-    return null;
-  }
-}
-
 function getMessageThreadRouteParams(pathname) {
   const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/message-thread\/([^/]+)$/);
   if (!match) return null;
@@ -1189,32 +963,6 @@ function getAudioPlayerAudioRouteParams(pathname) {
 
 function getGuidedCommunicationCardsRouteParams(pathname) {
   const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/guided-communication-cards\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getStoryCardsRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/story-cards\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getTextReadingRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/text-readings\/([^/]+)$/);
   if (!match) return null;
   try {
     return {
@@ -3037,65 +2785,29 @@ async function handleRequest(req, res) {
     const teacherNoteRoute = getTeacherNoteRouteParams(pathname);
     const taskPromptRoute = getTaskPromptRouteParams(pathname);
     const markdownCardRoute = getMarkdownCardRouteParams(pathname);
-    const fillInBlanksRoute = getFillInBlanksRouteParams(pathname);
-    const dragWordsInTextRoute = getDragWordsInTextRouteParams(pathname);
-    const dropdownChoiceRoute = getDropdownChoiceRouteParams(pathname);
-    const sentenceBuilderRoute = getSentenceBuilderRouteParams(pathname);
     const sentenceMatchingRoute = getSentenceMatchingRouteParams(pathname);
     const componentRoute = getDraftComponentRouteParams(pathname);
     const sentenceCorrectionRoute = getSentenceCorrectionRouteParams(pathname);
-    const gapFillRoute = getGapFillRouteParams(pathname);
     const oddOneOutRoute = getOddOneOutRouteParams(pathname);
     const factOrMythRoute = getFactOrMythRouteParams(pathname);
-    const multipleChoiceRoute = getMultipleChoiceRouteParams(pathname);
-    const checkboxChoiceRoute = getCheckboxChoiceRouteParams(pathname);
-    const personalizedQuestionsRoute = getPersonalizedQuestionsRouteParams(pathname);
-    const describeAndGuessRoute = getDescribeAndGuessRouteParams(pathname);
-    const howToPlayRoute = getHowToPlayRouteParams(pathname);
-    const guidedRoleCardsRoute = getGuidedRoleCardsRouteParams(pathname);
-    const speakingSupportRoute = getSpeakingSupportRouteParams(pathname);
-    const threeTwoOneRoute = getThreeTwoOneRouteParams(pathname);
-    const selfAssessmentRoute = getSelfAssessmentRouteParams(pathname);
-    const embeddedActivityRoute = getEmbeddedActivityRouteParams(pathname);
-    const homeworkWritingRoute = getHomeworkWritingRouteParams(pathname);
     const textPanelRoute = getTextPanelRouteParams(pathname);
     const illustratedTextPanelRoute = getIllustratedTextPanelRouteParams(pathname);
     const guidedCommunicationCardsRoute = getGuidedCommunicationCardsRouteParams(pathname);
     const messageThreadRoute = getMessageThreadRouteParams(pathname);
-    const storyCardsRoute = getStoryCardsRouteParams(pathname);
-    const textReadingRoute = getTextReadingRouteParams(pathname);
     const audioPlayerRoute = getAudioPlayerRouteParams(pathname);
     const miniSituationRoute = getMiniSituationRouteParams(pathname);
     if ((!teacherNoteRoute || !teacherNoteRoute.draftId || !teacherNoteRoute.noteId)
       && (!taskPromptRoute || !taskPromptRoute.draftId || !taskPromptRoute.promptId)
       && (!markdownCardRoute || !markdownCardRoute.draftId || !markdownCardRoute.componentId)
-      && (!fillInBlanksRoute || !fillInBlanksRoute.draftId || !fillInBlanksRoute.componentId)
-      && (!dragWordsInTextRoute || !dragWordsInTextRoute.draftId || !dragWordsInTextRoute.componentId)
-      && (!dropdownChoiceRoute || !dropdownChoiceRoute.draftId || !dropdownChoiceRoute.componentId)
-      && (!sentenceBuilderRoute || !sentenceBuilderRoute.draftId || !sentenceBuilderRoute.componentId)
       && (!sentenceMatchingRoute || !sentenceMatchingRoute.draftId || !sentenceMatchingRoute.componentId)
       && !componentRoute
       && (!sentenceCorrectionRoute || !sentenceCorrectionRoute.draftId || !sentenceCorrectionRoute.componentId)
-      && (!gapFillRoute || !gapFillRoute.draftId || !gapFillRoute.componentId)
       && (!oddOneOutRoute || !oddOneOutRoute.draftId || !oddOneOutRoute.componentId)
       && (!factOrMythRoute || !factOrMythRoute.draftId || !factOrMythRoute.componentId)
-      && (!multipleChoiceRoute || !multipleChoiceRoute.draftId || !multipleChoiceRoute.componentId)
-      && (!checkboxChoiceRoute || !checkboxChoiceRoute.draftId || !checkboxChoiceRoute.componentId)
-      && (!personalizedQuestionsRoute || !personalizedQuestionsRoute.draftId || !personalizedQuestionsRoute.componentId)
-      && (!describeAndGuessRoute || !describeAndGuessRoute.draftId || !describeAndGuessRoute.componentId)
-      && (!howToPlayRoute || !howToPlayRoute.draftId || !howToPlayRoute.componentId)
-      && (!guidedRoleCardsRoute || !guidedRoleCardsRoute.draftId || !guidedRoleCardsRoute.componentId)
-      && (!speakingSupportRoute || !speakingSupportRoute.draftId || !speakingSupportRoute.componentId)
-      && (!threeTwoOneRoute || !threeTwoOneRoute.draftId || !threeTwoOneRoute.componentId)
-      && (!selfAssessmentRoute || !selfAssessmentRoute.draftId || !selfAssessmentRoute.componentId)
-      && !embeddedActivityRoute
-      && (!homeworkWritingRoute || !homeworkWritingRoute.draftId || !homeworkWritingRoute.componentId)
       && (!textPanelRoute || !textPanelRoute.draftId || !textPanelRoute.panelId)
       && (!illustratedTextPanelRoute || !illustratedTextPanelRoute.draftId || !illustratedTextPanelRoute.panelId)
       && (!guidedCommunicationCardsRoute || !guidedCommunicationCardsRoute.draftId || !guidedCommunicationCardsRoute.componentId)
       && !messageThreadRoute
-      && (!storyCardsRoute || !storyCardsRoute.draftId || !storyCardsRoute.componentId)
-      && (!textReadingRoute || !textReadingRoute.draftId || !textReadingRoute.componentId)
       && (!audioPlayerRoute || !audioPlayerRoute.draftId || !audioPlayerRoute.componentId)
       && (!miniSituationRoute || !miniSituationRoute.draftId || !miniSituationRoute.componentId)) {
       json(res, 404, { error: 'Редактируемый компонент не найден.' });
@@ -3143,44 +2855,6 @@ async function handleRequest(req, res) {
           accentColor: body.accentColor,
           studentVisibility: body.studentVisibility,
         }, database);
-      } else if (fillInBlanksRoute) {
-        draft = updateFillInBlanks({
-          id: fillInBlanksRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: fillInBlanksRoute.componentId,
-          items: body.items,
-        }, database);
-      } else if (dragWordsInTextRoute) {
-        draft = updateDragWordsInText({
-          id: dragWordsInTextRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: dragWordsInTextRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          words: body.words,
-          text: body.text,
-        }, database);
-      } else if (dropdownChoiceRoute) {
-        draft = updateDropdownChoice({
-          id: dropdownChoiceRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: dropdownChoiceRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          text: body.text,
-          choices: body.choices,
-        }, database);
-      } else if (sentenceBuilderRoute) {
-        if (!body || typeof body !== 'object' || Array.isArray(body)
-          || Object.keys(body).some(key => !['title', 'instruction', 'items', 'hintsEnabled', 'completionText'].includes(key))) {
-          throw Object.assign(new Error('Некорректные поля Sentence Builder.'), { statusCode: 400 });
-        }
-        draft = updateSentenceBuilder({
-          id: sentenceBuilderRoute.draftId, ownerAdminId: user.id,
-          componentId: sentenceBuilderRoute.componentId,
-          title: body.title, instruction: body.instruction, items: body.items,
-          hintsEnabled: body.hintsEnabled, completionText: body.completionText,
-        }, database);
       } else if (sentenceMatchingRoute) {
         draft = updateSentenceMatching({
           id: sentenceMatchingRoute.draftId, ownerAdminId: user.id,
@@ -3197,25 +2871,6 @@ async function handleRequest(req, res) {
           id: sentenceCorrectionRoute.draftId, ownerAdminId: user.id,
           componentId: sentenceCorrectionRoute.componentId,
           title: body.title, instruction: body.instruction, items: body.items,
-        }, database);
-      } else if (gapFillRoute) {
-        draft = updateGapFill({
-          id: gapFillRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: gapFillRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          text: body.text,
-          gaps: body.gaps,
-        }, database);
-      } else if (multipleChoiceRoute) {
-        draft = updateMultipleChoice({
-          id: multipleChoiceRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: multipleChoiceRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          items: body.items,
         }, database);
       } else if (oddOneOutRoute) {
         draft = updateOddOneOut({
@@ -3235,93 +2890,6 @@ async function handleRequest(req, res) {
           instruction: body.instruction,
           items: body.items,
         }, database);
-      } else if (checkboxChoiceRoute) {
-        draft = updateCheckboxChoice({
-          id: checkboxChoiceRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: checkboxChoiceRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          items: body.items,
-        }, database);
-      } else if (personalizedQuestionsRoute) {
-        draft = updatePersonalizedQuestions({
-          id: personalizedQuestionsRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: personalizedQuestionsRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          items: body.items,
-        }, database);
-      } else if (describeAndGuessRoute) {
-        draft = updateDescribeAndGuess({
-          id: describeAndGuessRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: describeAndGuessRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          items: body.items,
-          howToPlay: body.howToPlay,
-        }, database);
-      } else if (howToPlayRoute) {
-        draft = updateHowToPlay({
-          id: howToPlayRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: howToPlayRoute.componentId,
-          title: body.title,
-          steps: body.steps,
-          tip: body.tip,
-        }, database);
-      } else if (guidedRoleCardsRoute) {
-        draft = updateGuidedRoleCards({
-          id: guidedRoleCardsRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: guidedRoleCardsRoute.componentId,
-          roles: body.roles,
-        }, database);
-      } else if (speakingSupportRoute) {
-        draft = updateSpeakingSupport({
-          id: speakingSupportRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: speakingSupportRoute.componentId,
-          title: body.title,
-          sections: body.sections,
-        }, database);
-      } else if (threeTwoOneRoute) {
-        draft = updateThreeTwoOne({
-          id: threeTwoOneRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: threeTwoOneRoute.componentId,
-          steps: body.steps,
-        }, database);
-      } else if (selfAssessmentRoute) {
-        draft = updateSelfAssessment({
-          id: selfAssessmentRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: selfAssessmentRoute.componentId,
-          title: body.title,
-        }, database);
-      } else if (embeddedActivityRoute) {
-        draft = updateEmbeddedActivity({
-          id: embeddedActivityRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: embeddedActivityRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          src: body.src,
-          aspectRatio: body.aspectRatio,
-        }, database);
-      } else if (homeworkWritingRoute) {
-        draft = updateHomeworkWriting({
-          id: homeworkWritingRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: homeworkWritingRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          task: body.task,
-          minWords: body.minWords,
-          maxWords: body.maxWords,
-        }, database);
       } else if (textPanelRoute) {
         draft = updateTextPanel({
           id: textPanelRoute.draftId,
@@ -3338,18 +2906,6 @@ async function handleRequest(req, res) {
       } else if (messageThreadRoute) {
         draft = updateMessageThread({ id: messageThreadRoute.draftId, ownerAdminId: user.id,
           componentId: messageThreadRoute.componentId, title: body.title, people: body.people, messages: body.messages }, database);
-      } else if (storyCardsRoute) {
-        draft = updateStoryCards({ id: storyCardsRoute.draftId, ownerAdminId: user.id,
-          componentId: storyCardsRoute.componentId, title: body.title, items: body.items }, database);
-      } else if (textReadingRoute) {
-        draft = updateTextReading({
-          id: textReadingRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: textReadingRoute.componentId,
-          title: body.title,
-          subtitle: body.subtitle,
-          text: body.text,
-        }, database);
       } else if (audioPlayerRoute) {
         draft = updateAudioPlayer({
           id: audioPlayerRoute.draftId,

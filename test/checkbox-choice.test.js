@@ -363,7 +363,7 @@ test('checkbox choice is registered with editing, teacher hint, and responsive s
   assert.match(source, /type = 'checkbox'/);
   assert.match(view, /checkboxChoice: \[/);
   assert.match(editor, /viewerRole: 'teacher'/);
-  assert.match(editor, /saveCheckboxChoice/);
+  assert.match(editor, /formOptions\('checkboxChoice'\)/);
   assert.match(page, /components\/checkbox-choice\.js/);
   assert.match(page, /components\/checkbox-choice\.css/);
 });

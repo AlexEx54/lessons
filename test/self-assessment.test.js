@@ -184,7 +184,7 @@ test('component is registered in the lesson editor with a three-column scale', (
   assert.match(source, /I can do it independently/);
   assert.match(source, /I need more practice/);
   assert.match(view, /selfAssessment: \[/);
-  assert.match(editor, /saveSelfAssessment/);
+  assert.match(editor, /formOptions\('selfAssessment'\)/);
   assert.match(page, /<script src="\/assets\/components\/self-assessment\.js" defer><\/script>/);
   assert.match(page, /<link rel="stylesheet" href="\/assets\/components\/self-assessment\.css" \/>/);
 });

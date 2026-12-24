@@ -194,7 +194,7 @@ test('component is wired into the lesson and template pages, its view and the cl
   const component = { type: 'embeddedActivity', id: 'warm-up-game', title: 'Play', src: 'https://wordwall.net/embed/x' };
   assert.equal(studentComponent(component, {}), component);
   assert.match(read('assets/lesson-view.js'), /embeddedActivity: \['EmbeddedActivityComponent', 'renderEmbeddedActivity'\]/);
-  assert.match(read('assets/lesson-editor.js'), /onSave: state\.draftStatus === 'review' \? saveEmbeddedActivity/);
+  assert.match(read('assets/lesson-editor.js'), /formOptions\('embeddedActivity'\)/);
   for (const page of ['lesson-editor.html', 'lesson-template-editor.html'].map(read)) {
     assert.match(page, /<script src="\/assets\/components\/embedded-activity\.js" defer><\/script>/);
     assert.match(page, /<link rel="stylesheet" href="\/assets\/components\/embedded-activity\.css" \/>/);

@@ -44,7 +44,7 @@ test('the owner saves an embedded activity of a draft through its route', { time
   });
 
   const save = (body, auth = cookie, componentId = 'warm-up-game') => fetch(
-    `${base}/api/lesson-drafts/${created.id}/embedded-activity/${componentId}`,
+    `${base}/api/lesson-drafts/${created.id}/components/embeddedActivity/${componentId}`,
     { method: 'PATCH', headers: { 'Content-Type': 'application/json', Cookie: auth }, body: JSON.stringify(body) },
   );
   const activity = { title: 'Quiz', instruction: null, src: 'https://wordwall.net/embed/abc', aspectRatio: 1.316 };

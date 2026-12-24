@@ -747,7 +747,7 @@ test('Template 2 generates Warm-Up, Lead-In, Target Vocabulary, Grammar Presenta
   // stays as it is until edited by hand.
   const changed = structuredClone(task);
   changed.items[0].answers.pop();
-  const edit = await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/checkbox-choice/${changed.id}`, {
+  const edit = await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/checkboxChoice/${changed.id}`, {
     method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: changed.title, instruction: changed.instruction, items: changed.items }),
   });

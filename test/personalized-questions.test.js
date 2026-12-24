@@ -87,7 +87,7 @@ test('personalized questions is registered with editing, ordering, emphasis, and
   assert.match(source, /Добавить вопрос/);
   assert.match(source, /personalized-questions__remove/);
   assert.match(view, /personalizedQuestions: \[/);
-  assert.match(editor, /savePersonalizedQuestions/);
+  assert.match(editor, /formOptions\('personalizedQuestions'\)/);
   assert.match(page, /components\/personalized-questions\.js/);
   assert.match(page, /components\/personalized-questions\.css/);
 });

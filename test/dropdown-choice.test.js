@@ -204,7 +204,7 @@ test('dropdown choice is registered with editing, persistence, and responsive st
   assert.match(source, /parseAccentMarkdown/);
   assert.match(source, /title\.textContent = current\.title/);
   assert.match(css, /@media \(max-width: 560px\)/);
-  assert.match(editor, /saveDropdownChoice/);
+  assert.match(editor, /formOptions\('dropdownChoice'\)/);
   assert.match(page, /components\/inline-gap-text\.js/);
   assert.match(page, /components\/dropdown-choice\.js/);
 });

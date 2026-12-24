@@ -7,7 +7,7 @@ const test = require('node:test');
 const { createDocument } = require('./helpers/lesson-dom.js');
 const { openDatabase } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
-const { completeLessonDraft, createLessonDraft, updateHomeworkWriting } = require('../lib/lesson-draft-store.js');
+const { completeLessonDraft, createLessonDraft, updateDraftComponent } = require('../lib/lesson-draft-store.js');
 const { checkStaticComponent, STATIC_BLOCKS } = require('../assets/lesson-template-statics.js');
 const { addLibraryLesson } = require('./helpers/library.js');
 const {
@@ -268,15 +268,15 @@ test('a review draft saves new copy and word range of the homework', () => {
   const ready = completeLessonDraft(pending.id, owner.id, {
     stages: [{ content: [normalizeHomeworkWriting(component())] }],
   }, database);
-  const updated = updateHomeworkWriting({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'homework-comment',
-    title: ' Your Reply ',
-    instruction: 'Hand it in.',
-    task: 'Write **60** words.',
-    minWords: 40,
-    maxWords: 60,
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'homeworkWriting', componentId: 'homework-comment',
+    changes: {
+      title: ' Your Reply ',
+      instruction: 'Hand it in.',
+      task: 'Write **60** words.',
+      minWords: 40,
+      maxWords: 60,
+    },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'homeworkWriting',
@@ -287,12 +287,14 @@ test('a review draft saves new copy and word range of the homework', () => {
     minWords: 40,
     maxWords: 60,
   });
-  assert.throws(() => updateHomeworkWriting({
-    ...component(), id: ready.id, ownerAdminId: owner.id, componentId: 'homework-comment', minWords: 80, maxWords: 60,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'homeworkWriting', componentId: 'homework-comment',
+    changes: { ...component(), minWords: 80, maxWords: 60 },
   }, database), /not above maxWords/);
-  assert.throws(() => updateHomeworkWriting({
-    ...component(), id: ready.id, ownerAdminId: owner.id, componentId: 'missing',
-  }, database), /не найдено/);
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'homeworkWriting', componentId: 'missing',
+    changes: { ...component() },
+  }, database), /не найден/);
   database.close();
 });
 
@@ -300,8 +302,8 @@ test('component is registered in the lesson pages, the editor and the session', 
   const root = path.join(__dirname, '..');
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   assert.match(read('assets/lesson-view.js'), /homeworkWriting: \['HomeworkWritingComponent', 'renderHomeworkWriting'\]/);
-  assert.match(read('assets/lesson-editor.js'), /saveHomeworkWriting/);
-  assert.match(read('server.js'), /homework-writing/);
+  assert.match(read('assets/lesson-editor.js'), /formOptions\('homeworkWriting'\)/);
+  assert.match(read('lib/draft-component-edits.js'), /homeworkWriting: /);
   for (const page of ['lesson-editor.html', 'lesson-template-editor.html']) {
     assert.match(read(page), /<script src="\/assets\/components\/homework-writing\.js" defer><\/script>/);
     assert.match(read(page), /<link rel="stylesheet" href="\/assets\/components\/homework-writing\.css" \/>/);

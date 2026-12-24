@@ -206,7 +206,7 @@ test('component is registered in the lesson editor with numbered colors', () => 
   assert.match(css, /@media \(max-width: 700px\)/);
   assert.match(source, /fixed 3-2-1 step set/);
   assert.match(view, /threeTwoOne: \[/);
-  assert.match(editor, /saveThreeTwoOne/);
+  assert.match(editor, /formOptions\('threeTwoOne'\)/);
   assert.match(page, /<script src="\/assets\/components\/three-two-one\.js" defer><\/script>/);
   assert.match(page, /<link rel="stylesheet" href="\/assets\/components\/three-two-one\.css" \/>/);
 });

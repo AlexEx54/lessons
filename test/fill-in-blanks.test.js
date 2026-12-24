@@ -206,7 +206,7 @@ test('fill in the blanks is registered with editing, answer-key, and responsive 
   assert.match(css, /padding:\s*10px 4px 0 56px/);
   assert.match(css, /@media \(max-width: 480px\)/);
   assert.match(view, /fillInBlanks: \[/);
-  assert.match(editor, /saveFillInBlanks/);
+  assert.match(editor, /formOptions\('fillInBlanks'\)/);
   assert.match(page, /components\/fill-in-blanks\.js/);
   assert.match(page, /components\/fill-in-blanks\.css/);
 });

@@ -268,7 +268,7 @@ test('gap fill is registered with editing, example placeholders, and responsive 
   assert.match(css, /gap-fill__input::placeholder/);
   assert.match(css, /gap-fill--editing/);
   assert.match(css, /@media \(max-width: 560px\)/);
-  assert.match(editor, /saveGapFill/);
+  assert.match(editor, /formOptions\('gapFill'\)/);
   assert.match(page, /components\/inline-gap-text\.js/);
   assert.match(page, /components\/gap-fill\.js/);
   assert.match(page, /components\/gap-fill\.css/);

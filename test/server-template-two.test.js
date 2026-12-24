@@ -110,13 +110,12 @@ test('template two creation and editing update the answer key atomically', async
   fixtureDb.close();
   const builderChanges = { title: 'Build with the cat', instruction: builder.instruction,
     hintsEnabled: false, completionText: 'Well done!', items: [builder.items[2], builder.items[0]] };
-  const builderPatch = (body, auth = cookie) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/sentence-builder/${builder.id}`, {
+  const builderPatch = (body, auth = cookie) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/sentenceBuilder/${builder.id}`, {
     method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   assert.equal((await builderPatch(builderChanges, otherCookie)).status, 404);
   assert.equal((await builderPatch({ ...builderChanges, items: [] })).status, 400);
-  assert.equal((await builderPatch({ ...builderChanges, injected: true })).status, 400);
-  const builderSaved = await builderPatch(builderChanges);
+  const builderSaved = await builderPatch({ ...builderChanges, injected: true });
   assert.equal(builderSaved.status, 200);
   assert.deepEqual((await builderSaved.json()).draft.content.stages[7].content[1], { ...builder, ...builderChanges });
   assert.equal((await builderPatch({ ...builderChanges, hintsEnabled: 'yes' })).status, 400);
@@ -230,7 +229,7 @@ test('template two creation and editing update the answer key atomically', async
   assert.equal(prediction.mode, 'guess');
   assert.equal(video.type, 'videoPlayer');
   for (const [component, route, changes] of [
-    [prediction, 'multiple-choice', { title: 'Updated prediction', instruction: prediction.instruction,
+    [prediction, 'components/multipleChoice', { title: 'Updated prediction', instruction: prediction.instruction,
       items: [{ ...prediction.items[0], options: ['A superhero', 'A lizard', 'A teenager'] }] }],
     [discussion, 'markdown-cards', { title: discussion.title,
       sections: discussion.sections.map(section => ({ ...section, text: section.text + ' More.' })) }],
@@ -244,7 +243,7 @@ test('template two creation and editing update the answer key atomically', async
   }
   const grammar = draft.content.stages.find(stage => stage.id === 'grammar-presentation').content;
   const grammarTask = grammar[5];
-  const grammarPatch = body => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/checkbox-choice/${grammarTask.id}`, {
+  const grammarPatch = body => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/checkboxChoice/${grammarTask.id}`, {
     method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const grammarChanges = { title: grammarTask.title, instruction: grammarTask.instruction, items: structuredClone(grammarTask.items) };
@@ -285,14 +284,14 @@ test('template two creation and editing update the answer key atomically', async
   assert.equal(vocabulary[7].studentVisibility, 'controlled');
   assert.equal(vocabulary[8].items.length, 4);
   assert.equal(vocabulary[9].studentVisibility, 'always');
-  for (const [component, route, changes] of [
-    [meanings, 'multiple-choice', { title: 'Updated meanings', instruction: meanings.instruction, items: meanings.items }],
-    [context, 'dropdown-choice', { title: 'Updated context', instruction: context.instruction, text: context.text, choices: context.choices, accentColor: context.accentColor }],
-    [vocabulary[6], 'drag-words-in-text', { title: 'Updated drag words', instruction: vocabulary[6].instruction, words: vocabulary[6].words, text: vocabulary[6].text }],
-    [vocabulary[7], 'gap-fill', { title: 'Updated extra task', instruction: vocabulary[7].instruction, text: vocabulary[7].text, gaps: vocabulary[7].gaps }],
-    [vocabulary[8], 'personalized-questions', { title: 'Updated questions', instruction: vocabulary[8].instruction, items: vocabulary[8].items }],
+  for (const [component, changes] of [
+    [meanings, { title: 'Updated meanings', instruction: meanings.instruction, items: meanings.items }],
+    [context, { title: 'Updated context', instruction: context.instruction, text: context.text, choices: context.choices, accentColor: context.accentColor }],
+    [vocabulary[6], { title: 'Updated drag words', instruction: vocabulary[6].instruction, words: vocabulary[6].words, text: vocabulary[6].text }],
+    [vocabulary[7], { title: 'Updated extra task', instruction: vocabulary[7].instruction, text: vocabulary[7].text, gaps: vocabulary[7].gaps }],
+    [vocabulary[8], { title: 'Updated questions', instruction: vocabulary[8].instruction, items: vocabulary[8].items }],
   ]) {
-    const edited = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/${route}/${component.id}`, {
+    const edited = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/${component.type}/${component.id}`, {
       method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
     });
     assert.equal(edited.status, 200);
@@ -302,7 +301,7 @@ test('template two creation and editing update the answer key atomically', async
   const stories = draft.content.stages[2].content[2];
   assert.equal(stories.type, 'storyCards');
   assert.equal(stories.items.length, 4);
-  const storyPatch = (body, auth = cookie) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/story-cards/${stories.id}`, {
+  const storyPatch = (body, auth = cookie) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/storyCards/${stories.id}`, {
     method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const storyChanges = { title: 'Read our heroes’ stories.', items: structuredClone(stories.items) };

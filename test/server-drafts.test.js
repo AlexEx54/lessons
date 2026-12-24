@@ -185,7 +185,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.equal(editorPage.status, 200);
   assert.match(await editorPage.text(), /id="lesson-stages"/);
 
-  const fillInBlanksEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/fill-in-blanks/target-vocabulary-fill-in-blanks`;
+  const fillInBlanksEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/fillInBlanks/target-vocabulary-fill-in-blanks`;
   assert.equal((await fetch(fillInBlanksEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -206,7 +206,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   }]);
 
   const dragWordsEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/drag-words-in-text/grammar-presentation-complete-the-rule';
+    + '/components/dragWordsInText/grammar-presentation-complete-the-rule';
   assert.equal((await fetch(dragWordsEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -239,7 +239,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   })).status, 400);
 
   const dropdownChoiceEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/dropdown-choice/grammar-presentation-check-the-rule';
+    + '/components/dropdownChoice/grammar-presentation-check-the-rule';
   assert.equal((await fetch(dropdownChoiceEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -266,7 +266,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
 
   const grammarFocusDropdown = created.content.stages[6].content[1];
   const grammarFocusDropdownEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/dropdown-choice/grammar-focus-choose-the-correct-options';
+    + '/components/dropdownChoice/grammar-focus-choose-the-correct-options';
   const grammarFocusDropdownUpdate = await fetch(grammarFocusDropdownEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -284,7 +284,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
 
   const grammarFocusGapFill = created.content.stages[6].content[3];
   const grammarFocusGapFillEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/gap-fill/grammar-focus-complete-the-gaps';
+    + '/components/gapFill/grammar-focus-complete-the-gaps';
   const grammarFocusGapFillUpdate = await fetch(grammarFocusGapFillEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -375,7 +375,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.equal(savedChallenge.title, 'Challenge');
   assert.match(savedChallenge.text, /Link ideas with \*because\*, \*but\* or \*so\*/);
 
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/gap-fill/missing-gap`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/gapFill/missing-gap`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({
@@ -391,7 +391,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
       segments: [{ type: 'text', text: 'Old' }],
     }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/dropdown-choice/missing-choice`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/dropdownChoice/missing-choice`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({
@@ -401,7 +401,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   })).status, 404);
 
   const personalizedQuestionsEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/personalized-questions/target-vocabulary-personalized-questions';
+    + '/components/personalizedQuestions/target-vocabulary-personalized-questions';
   assert.equal((await fetch(personalizedQuestionsEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -441,7 +441,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   })).status, 400);
 
   const describeAndGuessEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/describe-and-guess/target-vocabulary-describe-and-guess';
+    + '/components/describeAndGuess/target-vocabulary-describe-and-guess';
   const describeAndGuessUpdate = await fetch(describeAndGuessEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -463,7 +463,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     howToPlay: { title: 'Game rules', steps: ['Pick a word.', 'Explain it.'], tip: 'Use examples.' },
   });
   const howToPlayEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/how-to-play/guided-speaking-how-to-play';
+    + '/components/howToPlay/guided-speaking-how-to-play';
   assert.equal((await fetch(howToPlayEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -494,7 +494,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     steps: ['Read your role.', 'Decide together.'],
     tip: 'Keep your card secret.',
   });
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/how-to-play/missing-guide`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/howToPlay/missing-guide`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Rules', steps: ['Play.'], tip: undefined }),
@@ -505,7 +505,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     body: JSON.stringify({ title: 'Rules', steps: [], tip: undefined }),
   })).status, 400);
   const roleCardsEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/guided-role-cards/guided-speaking-role-cards';
+    + '/components/guidedRoleCards/guided-speaking-role-cards';
   const roleCards = {
     student: {
       title: 'Learner',
@@ -542,7 +542,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     body: JSON.stringify({ roles: invalidRoles }),
   })).status, 400);
   const speakingSupportEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/speaking-support/guided-speaking-support';
+    + '/components/speakingSupport/guided-speaking-support';
   const speakingSupportSections = {
     reacting: { title: 'Quick reactions', text: '- Really?\n- No way!' },
     followUpQuestions: { title: 'Follow-up questions', text: '- Why?' },
@@ -579,13 +579,13 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Support', sections: invalidSupportSections }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/speaking-support/missing-support`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/speakingSupport/missing-support`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Support', sections: speakingSupportSections }),
   })).status, 404);
   const threeTwoOneEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/three-two-one/wrap-up-three-two-one';
+    + '/components/threeTwoOne/wrap-up-three-two-one';
   const threeTwoOneSteps = {
     three: { prompt: 'Name three new phrases.' },
     two: { prompt: 'Write two sentences.', text: '1. I used to...\n2. I got used to...' },
@@ -617,13 +617,13 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ steps: invalidSteps }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/three-two-one/missing-321`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/threeTwoOne/missing-321`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ steps: threeTwoOneSteps }),
   })).status, 404);
   const selfAssessmentEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/self-assessment/wrap-up-self-assessment';
+    + '/components/selfAssessment/wrap-up-self-assessment';
   assert.equal((await fetch(selfAssessmentEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -648,12 +648,12 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: ' ' }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/self-assessment/missing-scale`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/selfAssessment/missing-scale`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'How do you feel?' }),
   })).status, 404);
-  const multipleChoiceEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/multiple-choice/reading-gist-quiz`;
+  const multipleChoiceEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/multipleChoice/reading-gist-quiz`;
   assert.equal((await fetch(multipleChoiceEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -700,7 +700,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Quiz', instruction: 'Choose.', items: [] }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/multiple-choice/missing-choice`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/multipleChoice/missing-choice`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({
@@ -708,7 +708,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
       items: [{ id: 'one', question: 'Question?', options: ['A', 'B'], answer: 'A' }],
     }),
   })).status, 404);
-  const checkboxChoiceEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/checkbox-choice/listening-gist-quiz`;
+  const checkboxChoiceEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/checkboxChoice/listening-gist-quiz`;
   assert.equal((await fetch(checkboxChoiceEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -754,7 +754,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Quiz', instruction: 'Choose.', items: [] }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/checkbox-choice/missing-checkbox`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/checkboxChoice/missing-checkbox`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({
@@ -763,7 +763,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     }),
   })).status, 404);
 
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/personalized-questions/missing-questions`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/personalizedQuestions/missing-questions`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({
@@ -1125,7 +1125,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.equal((await panelImageDeleteResponse.json()).draft.content.stages[1].content[2].leadingPicture.imageSrc, undefined);
   assert.equal((await fetch(`${baseUrl}${panelImageSrc}`, { headers: { Cookie: firstAdminCookie } })).status, 404);
 
-  const textReadingEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/text-readings/reading-text`;
+  const textReadingEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/textReading/reading-text`;
   assert.equal((await fetch(textReadingEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -1160,13 +1160,13 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: '', text: 'Text' }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/text-readings/missing-reading`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/textReading/missing-reading`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Missing', text: 'Missing' }),
   })).status, 404);
 
-  const textReadingImageEndpoint = `${textReadingEndpoint}/pictures/text/image`;
+  const textReadingImageEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/text-readings/reading-text/pictures/text/image`;
   assert.equal((await fetch(textReadingImageEndpoint, {
     method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: png,
   })).status, 401);
@@ -1194,7 +1194,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.equal((await textReadingImageDeleteResponse.json()).draft.content.stages[3].content[1].textImage.imageSrc, undefined);
   assert.equal((await fetch(`${baseUrl}${secondTextReadingImageSrc}`, { headers: { Cookie: firstAdminCookie } })).status, 404);
 
-  const textReadingHeaderImageEndpoint = `${textReadingEndpoint}/pictures/header/image`;
+  const textReadingHeaderImageEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/text-readings/reading-text/pictures/header/image`;
   const textReadingHeaderResponse = await fetch(textReadingHeaderImageEndpoint, {
     method: 'PUT', headers: { 'Content-Type': 'image/png', Cookie: firstAdminCookie }, body: png,
   });

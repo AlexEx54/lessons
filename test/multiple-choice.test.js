@@ -266,7 +266,7 @@ test('multiple choice is registered with editing, teacher hint, and responsive s
   assert.match(source, /settings\.viewerRole \|\| 'teacher'/);
   assert.match(view, /multipleChoice: \[/);
   assert.match(editor, /viewerRole: 'teacher'/);
-  assert.match(editor, /saveMultipleChoice/);
+  assert.match(editor, /formOptions\('multipleChoice'\)/);
   assert.match(page, /components\/multiple-choice\.js/);
   assert.match(page, /components\/multiple-choice\.css/);
 });

@@ -143,22 +143,8 @@
     }),
     matchWords: () => ({ ...itemImageOptions('matchWords'), viewerRole: 'teacher' }),
     anagrams: () => itemImageOptions('anagrams'),
-    dropdownChoice: () => ({
-      onSave: state.draftStatus === 'review' ? saveDropdownChoice : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    gapFill: () => ({
-      onSave: state.draftStatus === 'review' ? saveGapFill : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
+    dropdownChoice: () => formOptions('dropdownChoice'),
+    gapFill: () => formOptions('gapFill'),
     sentenceMatching: () => ({
       viewerRole: 'teacher',
       onSave: state.draftStatus === 'review' ? saveSentenceMatching : undefined,
@@ -171,15 +157,7 @@
     categorySort: () => ({ viewerRole: 'teacher', ...formOptions('categorySort') }),
     lineOrder: () => formOptions('lineOrder'),
     taskCards: () => formOptions('taskCards'),
-    sentenceBuilder: () => ({
-      viewerRole: 'teacher',
-      onSave: state.draftStatus === 'review' ? saveSentenceBuilder : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
+    sentenceBuilder: () => ({ viewerRole: 'teacher', ...formOptions('sentenceBuilder') }),
     sentenceCorrection: () => ({
       onSave: state.draftStatus === 'review' ? saveSentenceCorrection : undefined,
       onDirtyChange: (dirty, componentId) => {
@@ -188,96 +166,17 @@
       },
       onError: showToast,
     }),
-    fillInBlanks: () => ({
-      viewerRole: 'teacher',
-      onSave: state.draftStatus === 'review' ? saveFillInBlanks : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    dragWordsInText: () => ({
-      onSave: state.draftStatus === 'review' ? saveDragWordsInText : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    personalizedQuestions: () => ({
-      onSave: state.draftStatus === 'review' ? savePersonalizedQuestions : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    describeAndGuess: () => ({
-      onSave: state.draftStatus === 'review' ? saveDescribeAndGuess : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    howToPlay: () => ({
-      onSave: state.draftStatus === 'review' ? saveHowToPlay : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    guidedRoleCards: () => ({
-      viewerRole: 'teacher',
-      onSave: state.draftStatus === 'review' ? saveGuidedRoleCards : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    speakingSupport: () => ({
-      onSave: state.draftStatus === 'review' ? saveSpeakingSupport : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    threeTwoOne: () => ({
-      onSave: state.draftStatus === 'review' ? saveThreeTwoOne : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    selfAssessment: () => ({
-      onSave: state.draftStatus === 'review' ? saveSelfAssessment : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    embeddedActivity: () => ({
-      onSave: state.draftStatus === 'review' ? saveEmbeddedActivity : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    homeworkWriting: () => ({
-      onSave: state.draftStatus === 'review' ? saveHomeworkWriting : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
+    fillInBlanks: () => ({ viewerRole: 'teacher', ...formOptions('fillInBlanks') }),
+    dragWordsInText: () => formOptions('dragWordsInText'),
+    personalizedQuestions: () => formOptions('personalizedQuestions'),
+    describeAndGuess: () => formOptions('describeAndGuess'),
+    howToPlay: () => formOptions('howToPlay'),
+    guidedRoleCards: () => ({ viewerRole: 'teacher', ...formOptions('guidedRoleCards') }),
+    speakingSupport: () => formOptions('speakingSupport'),
+    threeTwoOne: () => formOptions('threeTwoOne'),
+    selfAssessment: () => formOptions('selfAssessment'),
+    embeddedActivity: () => formOptions('embeddedActivity'),
+    homeworkWriting: () => formOptions('homeworkWriting'),
     textPanel: () => ({
       onSave: state.draftStatus === 'review' ? saveTextPanel : undefined,
       onDirtyChange: (dirty, panelId) => {
@@ -308,15 +207,7 @@
       onSituationDelete: state.draftStatus === 'review' ? deleteIllustratedTextPanelImage : undefined,
       onMessage: showToast,
     }),
-    multipleChoice: () => ({
-      viewerRole: 'teacher',
-      onSave: state.draftStatus === 'review' ? saveMultipleChoice : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
+    multipleChoice: () => ({ viewerRole: 'teacher', ...formOptions('multipleChoice') }),
     oddOneOut: () => ({
       viewerRole: 'teacher',
       onSave: state.draftStatus === 'review' ? saveOddOneOut : undefined,
@@ -335,15 +226,7 @@
       },
       onError: showToast,
     }),
-    checkboxChoice: () => ({
-      viewerRole: 'teacher',
-      onSave: state.draftStatus === 'review' ? saveCheckboxChoice : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
+    checkboxChoice: () => ({ viewerRole: 'teacher', ...formOptions('checkboxChoice') }),
     guidedCommunicationCards: () => ({
       onSave: state.draftStatus === 'review' ? saveGuidedCommunicationCards : undefined,
       onDirtyChange: (dirty, componentId) => {
@@ -361,24 +244,13 @@
       // Voice messages are audio players with their own recording and transcript.
       componentOptions: child => componentOptions[child.type]?.() || {},
     }),
-    storyCards: () => ({
-      onSave: state.draftStatus === 'review' ? saveStoryCards : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onMessage: showToast,
-    }),
+    storyCards: () => formOptions('storyCards'),
     textReading: () => ({
-      onSave: state.draftStatus === 'review' ? saveTextReading : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
+      ...formOptions('textReading'),
       onUpload: state.draftStatus === 'review' ? uploadTextReadingImage : undefined,
       onDelete: state.draftStatus === 'review' ? deleteTextReadingImage : undefined,
-      onMessage: showToast,
     }),
+
     videoPlayer: () => ({
       viewerRole: 'teacher',
       onSaveQuestions: state.draftStatus === 'review' ? saveVideoQuestions : undefined,
@@ -488,62 +360,6 @@
 
   function findMarkdownCard(lesson, componentId) {
     return findComponent(lesson, 'markdownCard', componentId);
-  }
-
-  function findFillInBlanks(lesson, componentId) {
-    return findComponent(lesson, 'fillInBlanks', componentId);
-  }
-
-  function findDragWordsInText(lesson, componentId) {
-    return findComponent(lesson, 'dragWordsInText', componentId);
-  }
-
-  function findDropdownChoice(lesson, componentId) {
-    return findComponent(lesson, 'dropdownChoice', componentId);
-  }
-
-  function findGapFill(lesson, componentId) {
-    return findComponent(lesson, 'gapFill', componentId);
-  }
-
-  function findPersonalizedQuestions(lesson, componentId) {
-    return findComponent(lesson, 'personalizedQuestions', componentId);
-  }
-
-  function findMultipleChoice(lesson, componentId) {
-    return findComponent(lesson, 'multipleChoice', componentId);
-  }
-
-  function findCheckboxChoice(lesson, componentId) {
-    return findComponent(lesson, 'checkboxChoice', componentId);
-  }
-
-  function findDescribeAndGuess(lesson, componentId) {
-    return findComponent(lesson, 'describeAndGuess', componentId);
-  }
-
-  function findHowToPlay(lesson, componentId) {
-    return findComponent(lesson, 'howToPlay', componentId);
-  }
-
-  function findGuidedRoleCards(lesson, componentId) {
-    return findComponent(lesson, 'guidedRoleCards', componentId);
-  }
-
-  function findSpeakingSupport(lesson, componentId) {
-    return findComponent(lesson, 'speakingSupport', componentId);
-  }
-
-  function findThreeTwoOne(lesson, componentId) {
-    return findComponent(lesson, 'threeTwoOne', componentId);
-  }
-
-  function findSelfAssessment(lesson, componentId) {
-    return findComponent(lesson, 'selfAssessment', componentId);
-  }
-
-  function findHomeworkWriting(lesson, componentId) {
-    return findComponent(lesson, 'homeworkWriting', componentId);
   }
 
   function thisOrThatImageUrl(componentId, itemId, optionId) {
@@ -952,56 +768,6 @@
     }
   }
 
-  async function saveStoryCards(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/story-cards/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить карточки историй.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findComponent(state.lesson, 'storyCards', componentId);
-      if (!saved) throw new Error('Сохранённые карточки историй не найдены в черновике.');
-      showToast('Карточки историй сохранены.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить карточки историй.');
-      throw error;
-    }
-  }
-
-  async function saveTextReading(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/text-readings/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить текст для чтения.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findTextReading(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый текст для чтения не найден в черновике.');
-      showToast('Текст для чтения сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить текст для чтения.');
-      throw error;
-    }
-  }
-
   async function saveMarkdownCard(changes, componentId) {
     try {
       const response = await fetch(
@@ -1023,106 +789,6 @@
       return saved;
     } catch (error) {
       showToast(error.message || 'Не удалось сохранить карточку.');
-      throw error;
-    }
-  }
-
-  async function saveFillInBlanks(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/fill-in-blanks/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Fill in the Blanks.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findFillInBlanks(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Fill in the Blanks не найден в черновике.');
-      showToast('Fill in the Blanks сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Fill in the Blanks.');
-      throw error;
-    }
-  }
-
-  async function saveDragWordsInText(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/drag-words-in-text/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Complete the Rule.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findDragWordsInText(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Complete the Rule не найден в черновике.');
-      showToast('Complete the Rule сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Complete the Rule.');
-      throw error;
-    }
-  }
-
-  async function saveDropdownChoice(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/dropdown-choice/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Dropdown Choice.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findDropdownChoice(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Dropdown Choice не найден в черновике.');
-      showToast('Dropdown Choice сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Dropdown Choice.');
-      throw error;
-    }
-  }
-
-  async function saveGapFill(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/gap-fill/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Gap Fill.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findGapFill(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Gap Fill не найден в черновике.');
-      showToast('Gap Fill сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Gap Fill.');
       throw error;
     }
   }
@@ -1198,8 +864,6 @@
       const saved = findComponent(state.lesson, type, componentId);
       if (!saved) throw new Error('Сохранённый блок не найден в черновике.');
       showToast('Изменения сохранены.');
-      // Redraws only the blocks whose content has changed.
-      window.setTimeout(() => renderStageContent(state.lesson.stages[state.activeIndex], true), 0);
       return saved;
     } catch (error) {
       showToast(error.message || 'Не удалось сохранить изменения.');
@@ -1218,84 +882,8 @@
       onSave: state.draftStatus === 'review'
         ? (changes, componentId) => saveComponent(type, changes, componentId) : undefined,
       onDirtyChange: trackDirty,
+      onError: showToast,
     };
-  }
-
-  async function saveSentenceBuilder(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/sentence-builder/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Sentence Builder.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findComponent(state.lesson, 'sentenceBuilder', componentId);
-      if (!saved) throw new Error('Сохранённый Sentence Builder не найден в черновике.');
-      showToast('Sentence Builder сохранён.');
-      window.setTimeout(() => renderStageContent(state.lesson.stages[state.activeIndex], true), 0);
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Sentence Builder.');
-      throw error;
-    }
-  }
-
-
-  async function savePersonalizedQuestions(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/personalized-questions/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Personalised Questions.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findPersonalizedQuestions(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Personalised Questions не найден в черновике.');
-      showToast('Personalised Questions сохранены.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Personalised Questions.');
-      throw error;
-    }
-  }
-
-  async function saveMultipleChoice(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/multiple-choice/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Multiple Choice.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findMultipleChoice(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Multiple Choice не найден в черновике.');
-      showToast('Multiple Choice сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Multiple Choice.');
-      throw error;
-    }
   }
 
   async function saveOddOneOut(changes, componentId) {
@@ -1350,227 +938,7 @@
     }
   }
 
-  async function saveCheckboxChoice(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/checkbox-choice/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Checkbox Choice.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findCheckboxChoice(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Checkbox Choice не найден в черновике.');
-      showToast('Checkbox Choice сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Checkbox Choice.');
-      throw error;
-    }
-  }
-
-  async function saveDescribeAndGuess(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/describe-and-guess/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Describe and Guess.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findDescribeAndGuess(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Describe and Guess не найден в черновике.');
-      showToast('Describe and Guess сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Describe and Guess.');
-      throw error;
-    }
-  }
-
-  async function saveHowToPlay(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/how-to-play/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить How to Play.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findHowToPlay(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый How to Play не найден в черновике.');
-      showToast('How to Play сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить How to Play.');
-      throw error;
-    }
-  }
-
-  async function saveGuidedRoleCards(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/guided-role-cards/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить role cards.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findGuidedRoleCards(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённые role cards не найдены в черновике.');
-      showToast('Role cards сохранены.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить role cards.');
-      throw error;
-    }
-  }
-
-  async function saveSpeakingSupport(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/speaking-support/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Speaking Support.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findSpeakingSupport(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Speaking Support не найден в черновике.');
-      showToast('Speaking Support сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Speaking Support.');
-      throw error;
-    }
-  }
-
-  async function saveThreeTwoOne(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/three-two-one/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить 3–2–1.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findThreeTwoOne(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый 3–2–1 не найден в черновике.');
-      showToast('3–2–1 сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить 3–2–1.');
-      throw error;
-    }
-  }
-
-  async function saveSelfAssessment(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/self-assessment/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Self-assessment.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findSelfAssessment(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Self-assessment не найден в черновике.');
-      showToast('Self-assessment сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Self-assessment.');
-      throw error;
-    }
-  }
-
   // The block reports a failed save itself, through onError.
-  async function saveEmbeddedActivity(changes, componentId) {
-    const response = await fetch(
-      `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/embedded-activity/${encodeURIComponent(componentId)}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(changes),
-      },
-    );
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить упражнение.');
-    if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-    state.lesson = payload.draft.content;
-    state.draftStatus = payload.draft.status;
-    const saved = findComponent(state.lesson, 'embeddedActivity', componentId);
-    if (!saved) throw new Error('Сохранённое упражнение не найдено в черновике.');
-    showToast('Упражнение сохранено.');
-    return saved;
-  }
-
-  async function saveHomeworkWriting(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/homework-writing/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить домашнее задание.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findHomeworkWriting(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённое домашнее задание не найдено в черновике.');
-      showToast('Домашнее задание сохранено.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить домашнее задание.');
-      throw error;
-    }
-  }
-
   function showError(message) {
     loading.hidden = true;
     content.hidden = true;

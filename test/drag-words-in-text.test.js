@@ -106,7 +106,7 @@ test('drag words in text is registered with in-place editing and play styles', (
   assert.match(css, /@media \(max-width: 560px\)/);
   assert.doesNotMatch(css, /drag-words-in-text__editor-item/);
   assert.match(view, /dragWordsInText: \[/);
-  assert.match(editor, /saveDragWordsInText/);
+  assert.match(editor, /formOptions\('dragWordsInText'\)/);
   assert.match(page, /components\/drag-words-in-text\.js/);
   assert.match(page, /components\/drag-words-in-text\.css/);
   assert.match(check, /drag-words-in-text\.js/);
