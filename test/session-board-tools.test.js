@@ -72,7 +72,7 @@ test('the pen shows the line while it is drawn and saves it once, a long line fi
   assert.deepEqual(f.changes()[0].object.points, [0, 0]);
 });
 
-test('lines finished within a second are saved together, until then the class sees them as a draft', async t => {
+test('lines finished one right after another are saved together, until then the class sees them as a draft', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = await open(t);
   f.collect();
@@ -80,9 +80,9 @@ test('lines finished within a second are saved together, until then the class se
   const ys = changes => changes.map(change => change.object.y);
   f.pick('pen');
   line(100);
-  t.mock.timers.tick(600);
+  t.mock.timers.tick(150);
   line(200);
-  t.mock.timers.tick(399);
+  t.mock.timers.tick(149);
   assert.deepEqual([f.sent.length, ys(f.drafts.at(-1).changes)], [0, [100, 200]]);
   assert.equal(f.mayLeave(), false);
   assert.equal(f.sent.length, 1);
@@ -94,7 +94,7 @@ test('lines finished within a second are saved together, until then the class se
   assert.deepEqual(ys(f.drafts.at(-1).changes), [300]);
   f.ack();
   assert.equal(f.sent.length, 1);
-  t.mock.timers.tick(800);
+  t.mock.timers.tick(100);
   assert.deepEqual(ys(f.changes()), [300]);
   f.ack();
   assert.equal(f.mayLeave(), true);

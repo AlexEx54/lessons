@@ -9,7 +9,7 @@ const words = batch => batch.changes.map(change => change.object?.text ?? change
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const snapshot = object => ({ revision: 1, pages: [{ id: 'first', objects: [object] }] });
 
-const SAVE_DELAY_MS = 1000;
+const SAVE_DELAY_MS = 300;
 
 // `joined` is what the server says about the board when the page connects, `saved` is the board itself.
 // Finished changes are saved at once until a test calls `collect`.

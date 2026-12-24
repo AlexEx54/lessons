@@ -12,8 +12,8 @@
   const { apply, advance, diff, validObject } = window.SessionBoardScene;
   // The lesson socket closes on a longer message.
   const MAX_MESSAGE_BYTES = 8192;
-  // The server writes the whole board every time, so a few strokes cost as much as one.
-  const SAVE_DELAY_MS = 1000;
+  // Quick strokes go together. What is still waiting here is lost when the teacher locks the board, so not for long.
+  const SAVE_DELAY_MS = 300;
   // Save earlier when a draft would have little room left for the line being drawn.
   const MAX_WAITING_BYTES = MAX_MESSAGE_BYTES / 2;
   // The others see the author's hand about 20 times a second, a heavy line less often.

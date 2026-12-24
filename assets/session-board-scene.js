@@ -1,5 +1,6 @@
 /* The content of a board: what its objects look like, what a change does to them and how two states differ.
-   The browser and the server use the same rules, so both sides always come to the same result.
+   The browser applies changes here. The server checks objects with the same rules, but applies changes to the rows of
+   its database, see applyChange in lib/session-board-store.js. A new kind of change belongs in both places.
    States are never modified in place, therefore an unchanged page or object keeps its identity. */
 (function (root) {
   'use strict';
