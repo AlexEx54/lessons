@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 const { WebSocket } = require('ws');
 const { openDatabase } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
@@ -311,6 +312,48 @@ test('a sheet is removed with everything on it, the last one stays', t => {
   assert.deepEqual(readBoard(lesson.id, db).pages, [{ id: 'third', objects: [] }]);
 });
 
+test('the server writes changes by the same rules as the pages show them', t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  const { lesson } = setup(db);
+  const access = { role: 'teacher', sessionId: lesson.id };
+  // The same long sequence in every run.
+  let seed = 7;
+  const pick = list => list[(seed = seed * 48271 % 2147483647) % list.length];
+  let pages = readBoard(lesson.id, db).pages;
+  for (let step = 0; step < 400; step++) {
+    const pageId = pick(['first', 'second', 'third']), objectId = pick(['a', 'b', 'c', 'd']);
+    const known = pages.some(page => page.id === pageId);
+    const change = {
+      put: () => put('text ' + step, pageId, objectId),
+      set: () => ({ kind: 'set', pageId, objectId, fields: { x: step, color: pick(['red', 'blue']) } }),
+      remove: () => ({ kind: 'remove', pageId, objectId }),
+      page: () => known && pages.length > 1 ? { kind: 'remove-page', pageId } : known ? put('kept', pageId) : add(pageId),
+    }[pick(['put', 'put', 'put', 'set', 'set', 'remove', pick(['page', 'set'])])]();
+    applyBoardEdit(access, edit(change), db);
+    pages = Scene.apply(pages, [change]);
+    assert.deepEqual(readBoard(lesson.id, db), { revision: step + 1, pages }, JSON.stringify(change));
+  }
+});
+
+test('boards saved as a whole keep their sheets and the order of objects when they are moved into rows', () => {
+  const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
+  const migrations = fs.readdirSync('migrations').sort();
+  const run = names => names.forEach(name => db.exec(fs.readFileSync('migrations/' + name, 'utf8')));
+  const move = migrations.indexOf('045-session-board-objects.sql');
+  run(migrations.slice(0, move));
+  const boards = {
+    full: [{ id: 'second', objects: [put('слово "went"', 'x', 'z').object, put('b', 'x', 'a').object] }, { id: 'first', objects: [put('other', 'x', 'z').object] }],
+    blank: [{ id: 'first', objects: [] }],
+  };
+  for (const [id, pages] of Object.entries(boards)) {
+    db.prepare('INSERT INTO session_boards (session_id, revision, scene_json, shared_at) VALUES (?, 5, ?, ?)').run(id, JSON.stringify({ pages }), 'now');
+  }
+  run(migrations.slice(move));
+  for (const [id, pages] of Object.entries(boards)) assert.deepEqual(readBoard(id, db), { revision: 5, pages });
+  db.close();
+});
+
 test('the changes between two states always lead from one to the other', () => {
   const object = (id, fields) => ({ id, kind: 'text', x: 1, y: 1, text: id, ...fields });
   const pages = (...objects) => [{ id: 'first', objects }];
@@ -346,7 +389,8 @@ test('a draft reaches the others on an open board under the number of its author
   const theirs = await owner.next();
   assert.deepEqual(theirs.changes, draft.changes);
   assert.notEqual(theirs.author, author);
-  for (const invalid of [{ ...draft, changes: [{ ...put('bad'), html: '<b>' }] }, { type: 'board-draft' }, { ...draft, extra: 1 }]) {
+  for (const invalid of [{ ...draft, changes: [{ ...put('bad'), html: '<b>' }] }, { type: 'board-draft' }, { ...draft, extra: 1 },
+    { ...draft, changes: [{ kind: 'remove-page', pageId: 'first' }] }]) {
     owner.send(invalid);
     assert.equal((await owner.next()).type, 'board-error');
   }
