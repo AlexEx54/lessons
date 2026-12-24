@@ -1410,7 +1410,7 @@ lowercase kebab-case значения. `title`, `instruction`, `text` и отв�
 группы и 4–16 карточек; остальное (пустые и повторяющиеся тексты, группа без
 карточек) проверяет `normalizeCategorySort`, ошибка показывается над формой. Id
 групп и карточек сохраняются, новые получают свободные `group-N` и `card-N`.
-`PATCH /api/lesson-drafts/:id/category-sort/:componentId` принимает `title`,
+`PATCH /api/lesson-drafts/:id/components/categorySort/:componentId` принимает `title`,
 `instruction`, `categories` и `items`, проверяет владельца и статус review и
 сохраняет нормализованное задание. На занятии `onSave` не передаётся, и формы нет.
 
@@ -1506,7 +1506,7 @@ Key в компонент не встроен: ответ — это автор�
 (пустые и повторяющиеся тексты, длины, собеседник без реплик) проверяет
 `normalizeLineOrder`, ошибка показывается над формой. Вид задания в форме не
 меняется. Id строк сохраняются, новые получают свободные `line-N`.
-`PATCH /api/lesson-drafts/:id/line-order/:componentId` принимает `title`,
+`PATCH /api/lesson-drafts/:id/components/lineOrder/:componentId` принимает `title`,
 `instruction`, `speakers` (только для диалога) и `lines`, проверяет владельца и
 статус review и сохраняет нормализованное задание. После сохранения задание
 пересобирается с новой раскладкой. На занятии `onSave` не передаётся, и формы нет.

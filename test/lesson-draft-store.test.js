@@ -12,9 +12,7 @@ const {
   publishLessonDraft,
   retryLessonDraft,
   updateAudioPlayer,
-  updateCategorySort,
-  updateLineOrder,
-  updateTaskCards,
+  updateDraftComponent,
   updateAudioPlayerAudio,
   updateDescribeAndGuess,
   updateHowToPlay,
@@ -548,6 +546,13 @@ test('drag words in text copy, bank, and gaps can be updated only in an owned re
   database.close();
 });
 
+// Saves a block's form the way the server does, with the overrides a case needs.
+function draftForm(database, { id, ownerAdminId, type, componentId, changes }) {
+  return ({ ownerAdminId: owner = ownerAdminId, componentId: target = componentId, ...overrides } = {}) => updateDraftComponent({
+    id, ownerAdminId: owner, type, componentId: target, changes: { ...changes, ...overrides },
+  }, database);
+}
+
 test('category sort groups and cards can be updated only in an owned review draft', () => {
   const database = openDatabase(':memory:');
   const owner = admin(database, 'sort-owner');
@@ -567,7 +572,7 @@ test('category sort groups and cards can be updated only in an owned review draf
     categories: [...exercise.categories, { id: 'group-1', title: 'Sweets' }],
     items: [...exercise.items.slice(1), { id: 'card-1', text: ' ice   cream ', categoryId: 'group-1' }],
   };
-  const update = overrides => updateCategorySort({ id: ready.id, ownerAdminId: owner.id, componentId: 'food-sort', ...changes, ...overrides }, database);
+  const update = draftForm(database, { id: ready.id, ownerAdminId: owner.id, type: 'categorySort', componentId: 'food-sort', changes });
   assert.deepEqual(update({}).content.stages[0].content[0], {
     ...exercise, ...changes, title: 'Food', items: [...exercise.items.slice(1), { id: 'card-1', text: 'ice cream', categoryId: 'group-1' }],
   });
@@ -601,15 +606,15 @@ test('line order lines, speakers and order can be updated only in an owned revie
     title: ' Café ', instruction: dialogue.instruction, speakers: [dialogue.speakers[0], { id: 'speaker-2', name: 'Guest' }],
     lines: [dialogue.lines[1], dialogue.lines[0], { id: 'line-4', text: ' Thank   you! ', speakerId: 'speaker-2' }],
   };
-  const update = overrides => updateLineOrder({ id: ready.id, ownerAdminId: owner.id, componentId: 'cafe-order', ...changes, ...overrides }, database);
+  const update = draftForm(database, { id: ready.id, ownerAdminId: owner.id, type: 'lineOrder', componentId: 'cafe-order', changes });
   assert.deepEqual(update({}).content.stages[0].content[0], {
     ...dialogue, ...changes, title: 'Café', lines: [...changes.lines.slice(0, 2), { id: 'line-4', text: 'Thank you!', speakerId: 'speaker-2' }],
   });
   assert.throws(() => update({ lines: changes.lines.slice(1) }), error => error.statusCode === 400 && /Нужно от 3 до 8 строк/.test(error.message));
   assert.throws(() => update({ lines: changes.lines.map(line => ({ ...line, speakerId: 'speaker-1' })) }), /У собеседника «Guest» нет реплик/);
   const storyLines = [story.lines[2], ...story.lines.slice(0, 2)];
-  const toldUpdate = overrides => updateLineOrder({ id: ready.id, ownerAdminId: owner.id, componentId: 'trip-order',
-    title: story.title, instruction: story.instruction, lines: storyLines, ...overrides }, database);
+  const toldUpdate = draftForm(database, { id: ready.id, ownerAdminId: owner.id, type: 'lineOrder', componentId: 'trip-order',
+    changes: { title: story.title, instruction: story.instruction, lines: storyLines } });
   assert.deepEqual(toldUpdate({}).content.stages[0].content[1], { ...story, lines: storyLines });
   assert.throws(() => toldUpdate({ speakers: dialogue.speakers }), error => error.statusCode === 400 && /Неподдерживаемые поля/.test(error.message));
   assert.throws(() => update({ ownerAdminId: outsider.id }), error => error.statusCode === 404 && /Черновик урока не найден/.test(error.message));
@@ -630,8 +635,8 @@ test('task cards and their Student Help can be updated only in an owned review d
   const ready = completeLessonDraft(pending.id, owner.id, { stages: [{ content: [cards] }] }, database);
   const changes = { instruction: ' Pick a card. ', items: [...cards.items.slice(1), { id: 'card-1', task: 'Ask a question.' }, { id: 'card-4', task: 'Say why.' }],
     help: { ...help, phrases: ['I ran', 'I fell'] } };
-  const update = overrides => updateTaskCards({ id: ready.id, ownerAdminId: owner.id, componentId: 'story-cards', ...changes, ...overrides }, database)
-    .content.stages[0].content[0];
+  const form = draftForm(database, { id: ready.id, ownerAdminId: owner.id, type: 'taskCards', componentId: 'story-cards', changes });
+  const update = overrides => form(overrides).content.stages[0].content[0];
   const saved = { ...cards, ...changes, instruction: 'Pick a card.' };
   assert.deepEqual(update({}), saved);
   assert.throws(() => update({ items: cards.items.slice(1) }), error => error.statusCode === 400 && /от 3 до 12/.test(error.message));
@@ -643,6 +648,29 @@ test('task cards and their Student Help can be updated only in an owned review d
   assert.throws(() => update({ componentId: 'missing' }), error => error.statusCode === 404);
   publishLessonDraft(ready.id, owner.id, database);
   assert.throws(() => update({}), error => error.statusCode === 409);
+  database.close();
+});
+
+test('the common draft form changes only the listed fields of one known block', () => {
+  const database = openDatabase(':memory:');
+  const owner = admin(database, 'form-owner');
+  const pending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Form', template: 'template-1' }, database);
+  const cards = { type: 'taskCards', id: 'story-cards', instruction: 'Choose a card.',
+    items: ['Who?', 'Where?', 'Why?'].map((task, i) => ({ id: `card-${i + 1}`, task })) };
+  const twin = { ...cards, id: 'twin-cards' };
+  const video = { type: 'videoPlayer', id: 'clip' };
+  const ready = completeLessonDraft(pending.id, owner.id, { stages: [{ content: [cards, twin, twin, video] }] }, database);
+  const changes = { instruction: 'Pick a card.', items: cards.items };
+  const form = (type, componentId) => draftForm(database, { id: ready.id, ownerAdminId: owner.id, type, componentId, changes });
+  const saved = form('taskCards', 'story-cards')({ id: 'renamed', type: 'lineOrder', injected: true });
+  assert.deepEqual(saved.content.stages[0].content[0], { ...cards, instruction: 'Pick a card.' }, 'id, type and unknown fields are ignored');
+  const before = findLessonDraft(ready.id, owner.id, database).content;
+  assert.throws(() => form('taskCards', 'story-cards')({ items: [] }), error => error.statusCode === 400);
+  assert.throws(() => form('taskCards', 'twin-cards')(), error => error.statusCode === 409 && /одинаковым id/.test(error.message));
+  for (const type of ['videoPlayer', 'constructor', 'unknown']) {
+    assert.throws(() => form(type, 'clip')(), error => error.statusCode === 404, `${type} has no common form`);
+  }
+  assert.deepEqual(findLessonDraft(ready.id, owner.id, database).content, before, 'a refused form changes nothing');
   database.close();
 });
 

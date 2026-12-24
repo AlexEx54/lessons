@@ -168,28 +168,9 @@
       },
       onError: showToast,
     }),
-    categorySort: () => ({
-      viewerRole: 'teacher',
-      onSave: state.draftStatus === 'review' ? saveCategorySort : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-    }),
-    lineOrder: () => ({
-      onSave: state.draftStatus === 'review' ? saveLineOrder : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-    }),
-    taskCards: () => ({
-      onSave: state.draftStatus === 'review' ? saveTaskCards : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-    }),
+    categorySort: () => ({ viewerRole: 'teacher', ...formOptions('categorySort') }),
+    lineOrder: () => formOptions('lineOrder'),
+    taskCards: () => formOptions('taskCards'),
     sentenceBuilder: () => ({
       viewerRole: 'teacher',
       onSave: state.draftStatus === 'review' ? saveSentenceBuilder : undefined,
@@ -1200,85 +1181,45 @@
   }
 
 
-  async function saveCategorySort(changes, componentId) {
+  // Saves the form of any block listed in lib/draft-component-edits.js.
+  async function saveComponent(type, changes, componentId) {
     try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/category-sort/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
+      const address = [state.draftId, 'components', type, componentId].map(encodeURIComponent).join('/');
+      const response = await fetch(`/api/lesson-drafts/${address}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changes),
+      });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить «Разложи по группам».');
+      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить изменения.');
       if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
       state.lesson = payload.draft.content;
       state.draftStatus = payload.draft.status;
-      const saved = findComponent(state.lesson, 'categorySort', componentId);
-      if (!saved) throw new Error('Сохранённое задание «Разложи по группам» не найдено в черновике.');
-      showToast('Задание «Разложи по группам» сохранено.');
+      const saved = findComponent(state.lesson, type, componentId);
+      if (!saved) throw new Error('Сохранённый блок не найден в черновике.');
+      showToast('Изменения сохранены.');
+      // Redraws only the blocks whose content has changed.
       window.setTimeout(() => renderStageContent(state.lesson.stages[state.activeIndex], true), 0);
       return saved;
     } catch (error) {
-      showToast(error.message || 'Не удалось сохранить «Разложи по группам».');
+      showToast(error.message || 'Не удалось сохранить изменения.');
       throw error;
     }
   }
 
-
-  async function saveLineOrder(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/line-order/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить «Расставь по порядку».');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findComponent(state.lesson, 'lineOrder', componentId);
-      if (!saved) throw new Error('Сохранённое задание «Расставь по порядку» не найдено в черновике.');
-      showToast('Задание «Расставь по порядку» сохранено.');
-      window.setTimeout(() => renderStageContent(state.lesson.stages[state.activeIndex], true), 0);
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить «Расставь по порядку».');
-      throw error;
-    }
+  function trackDirty(dirty, componentId) {
+    if (dirty) state.dirtyComponents.add(componentId);
+    else state.dirtyComponents.delete(componentId);
   }
 
-
-  async function saveTaskCards(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/task-cards/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить карточки с заданиями.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findComponent(state.lesson, 'taskCards', componentId);
-      if (!saved) throw new Error('Сохранённые карточки с заданиями не найдены в черновике.');
-      showToast('Карточки с заданиями сохранены.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить карточки с заданиями.');
-      throw error;
-    }
+  // Options that open the form of a block saved by saveComponent.
+  function formOptions(type) {
+    return {
+      onSave: state.draftStatus === 'review'
+        ? (changes, componentId) => saveComponent(type, changes, componentId) : undefined,
+      onDirtyChange: trackDirty,
+    };
   }
-
 
   async function saveSentenceBuilder(changes, componentId) {
     try {

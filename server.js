@@ -100,9 +100,7 @@ const {
   updateGapFill,
   updateSentenceCorrection,
   updateSentenceMatching,
-  updateCategorySort,
-  updateLineOrder,
-  updateTaskCards,
+  updateDraftComponent,
   updateSentenceBuilder,
   updateMiniSituation,
   updateMarkdownCard,
@@ -919,40 +917,13 @@ function getSentenceMatchingRouteParams(pathname) {
   }
 }
 
-function getCategorySortRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/category-sort\/([^/]+)$/);
+// The one address for every block whose form is listed in lib/draft-component-edits.js.
+function getDraftComponentRouteParams(pathname) {
+  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/components\/([^/]+)\/([^/]+)$/);
   if (!match) return null;
   try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getLineOrderRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/line-order\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getTaskCardsRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/task-cards\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
+    const [draftId, type, componentId] = match.slice(1).map(part => decodeURIComponent(part).trim());
+    return draftId && type && componentId ? { draftId, type, componentId } : null;
   } catch (_error) {
     return null;
   }
@@ -3071,9 +3042,7 @@ async function handleRequest(req, res) {
     const dropdownChoiceRoute = getDropdownChoiceRouteParams(pathname);
     const sentenceBuilderRoute = getSentenceBuilderRouteParams(pathname);
     const sentenceMatchingRoute = getSentenceMatchingRouteParams(pathname);
-    const categorySortRoute = getCategorySortRouteParams(pathname);
-    const lineOrderRoute = getLineOrderRouteParams(pathname);
-    const taskCardsRoute = getTaskCardsRouteParams(pathname);
+    const componentRoute = getDraftComponentRouteParams(pathname);
     const sentenceCorrectionRoute = getSentenceCorrectionRouteParams(pathname);
     const gapFillRoute = getGapFillRouteParams(pathname);
     const oddOneOutRoute = getOddOneOutRouteParams(pathname);
@@ -3105,9 +3074,7 @@ async function handleRequest(req, res) {
       && (!dropdownChoiceRoute || !dropdownChoiceRoute.draftId || !dropdownChoiceRoute.componentId)
       && (!sentenceBuilderRoute || !sentenceBuilderRoute.draftId || !sentenceBuilderRoute.componentId)
       && (!sentenceMatchingRoute || !sentenceMatchingRoute.draftId || !sentenceMatchingRoute.componentId)
-      && (!categorySortRoute || !categorySortRoute.draftId || !categorySortRoute.componentId)
-      && (!lineOrderRoute || !lineOrderRoute.draftId || !lineOrderRoute.componentId)
-      && (!taskCardsRoute || !taskCardsRoute.draftId || !taskCardsRoute.componentId)
+      && !componentRoute
       && (!sentenceCorrectionRoute || !sentenceCorrectionRoute.draftId || !sentenceCorrectionRoute.componentId)
       && (!gapFillRoute || !gapFillRoute.draftId || !gapFillRoute.componentId)
       && (!oddOneOutRoute || !oddOneOutRoute.draftId || !oddOneOutRoute.componentId)
@@ -3220,23 +3187,10 @@ async function handleRequest(req, res) {
           componentId: sentenceMatchingRoute.componentId,
           title: body.title, instruction: body.instruction, items: body.items,
         }, database);
-      } else if (categorySortRoute) {
-        draft = updateCategorySort({
-          id: categorySortRoute.draftId, ownerAdminId: user.id,
-          componentId: categorySortRoute.componentId,
-          title: body.title, instruction: body.instruction, categories: body.categories, items: body.items,
-        }, database);
-      } else if (lineOrderRoute) {
-        draft = updateLineOrder({
-          id: lineOrderRoute.draftId, ownerAdminId: user.id,
-          componentId: lineOrderRoute.componentId,
-          title: body.title, instruction: body.instruction, speakers: body.speakers, lines: body.lines,
-        }, database);
-      } else if (taskCardsRoute) {
-        draft = updateTaskCards({
-          id: taskCardsRoute.draftId, ownerAdminId: user.id,
-          componentId: taskCardsRoute.componentId,
-          instruction: body.instruction, items: body.items, help: body.help,
+      } else if (componentRoute) {
+        draft = updateDraftComponent({
+          id: componentRoute.draftId, ownerAdminId: user.id,
+          type: componentRoute.type, componentId: componentRoute.componentId, changes: body,
         }, database);
       } else if (sentenceCorrectionRoute) {
         draft = updateSentenceCorrection({

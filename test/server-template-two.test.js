@@ -124,7 +124,7 @@ test('template two creation and editing update the answer key atomically', async
   assert.deepEqual(builderReloaded.draft.content.stages[7].content[1], { ...builder, ...builderChanges });
   const sortChanges = { title: 'Food', instruction: sort.instruction, categories: [...sort.categories, { id: 'group-1', title: 'Sweets' }],
     items: [...sort.items, { id: 'card-1', text: 'cake', categoryId: 'group-1' }] };
-  const sortPatch = (body, auth = cookie, componentId = sort.id) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/category-sort/${componentId}`, {
+  const sortPatch = (body, auth = cookie, componentId = sort.id) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/categorySort/${componentId}`, {
     method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   assert.equal((await sortPatch(sortChanges, otherCookie)).status, 404);
@@ -135,7 +135,7 @@ test('template two creation and editing update the answer key atomically', async
   assert.equal(sortSaved.status, 200);
   assert.deepEqual((await sortSaved.json()).draft.content.stages[7].content.at(-3), { ...sort, ...sortChanges });
   const orderChanges = { title: 'Tom', instruction: order.instruction, lines: [order.lines[1], order.lines[0], order.lines[2]] };
-  const orderPatch = (body, auth = cookie, componentId = order.id) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/line-order/${componentId}`, {
+  const orderPatch = (body, auth = cookie, componentId = order.id) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/lineOrder/${componentId}`, {
     method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   assert.equal((await orderPatch(orderChanges, otherCookie)).status, 404);
@@ -146,12 +146,16 @@ test('template two creation and editing update the answer key atomically', async
   assert.equal(orderSaved.status, 200);
   assert.deepEqual((await orderSaved.json()).draft.content.stages[7].content.at(-2), { ...order, ...orderChanges });
   const cardsChanges = { instruction: 'Pick a card.', items: [...taskCards.items, { id: 'card-4', task: 'When?' }], help: { ...taskCards.help, phrases: ['I fell'] } };
-  const cardsPatch = (body, auth = cookie, componentId = taskCards.id) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/task-cards/${componentId}`, {
+  const cardsPatch = (body, auth = cookie, componentId = taskCards.id) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/taskCards/${componentId}`, {
     method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   assert.equal((await cardsPatch(cardsChanges, otherCookie)).status, 404);
   assert.equal((await cardsPatch(cardsChanges, cookie, 'missing')).status, 404);
   assert.equal((await cardsPatch({ ...cardsChanges, items: [] })).status, 400);
+  const unknownForm = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/unknown/${taskCards.id}`, {
+    method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(cardsChanges),
+  });
+  assert.equal(unknownForm.status, 404);
   const cardsSaved = await cardsPatch(cardsChanges);
   assert.equal(cardsSaved.status, 200);
   assert.deepEqual((await cardsSaved.json()).draft.content.stages[7].content.at(-1), { ...taskCards, ...cardsChanges });
