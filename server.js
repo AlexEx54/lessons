@@ -112,6 +112,7 @@ const { toWebp } = require('./lib/webp.js');
 const { json, readImageBody, readJsonBody, readRawBody } = require('./lib/http.js');
 const { createDraftFiles } = require('./lib/draft-files.js');
 const { createLessonEditRoutes } = require('./lib/lesson-edit-routes.js');
+const { createTeacherLessonRoutes } = require('./lib/teacher-lesson-routes.js');
 const { readDraftNotes, saveDraftNotes } = require('./lib/lesson-notes-schema.js');
 const { LEVELS, isAgeGroup } = require('./lib/learner-profile.js');
 const { mediaPath, saveMedia, sweepUnusedMedia } = require('./lib/media-store.js');
@@ -147,6 +148,12 @@ const draftEditRoutes = createLessonEditRoutes({
     readNotes: (id, user) => readDraftNotes(id, user.id, database),
     saveNotes: (id, user, input) => saveDraftNotes(id, user.id, input, database),
   },
+});
+const teacherLessonRoutes = createTeacherLessonRoutes({
+  database,
+  mediaDirectory: MEDIA_DIR,
+  requireUser: requireTeacherAuth,
+  sendMedia: (req, res, file) => sendFile(req, res, file, IMMUTABLE_MEDIA),
 });
 const generationControllers = new Map();
 const generationSubscribers = new Map();
@@ -729,6 +736,7 @@ async function handleRequest(req, res) {
   if (await sessionChat.handle(req, res, requestUrl)) return;
 
   if (await draftEditRoutes.handle(req, res, pathname)) return;
+  if (await teacherLessonRoutes.handle(req, res, pathname)) return;
 
   if (req.method === 'GET' && LEGAL_PAGES.has(pathname)) {
     serveStatic(`${pathname}.html`, res);
