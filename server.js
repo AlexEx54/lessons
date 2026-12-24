@@ -445,11 +445,12 @@ function serveAppPage(pageId, res, context = {}) {
   return serveRenderedPage(res, `app page "${pageId}"`, () => renderAppPage(pageId, context));
 }
 
-// The library preview is the lesson player plus the «Новое занятие» window, so a teacher can schedule the lesson right there.
-function serveLibraryLessonPage(res, user) {
+// A library lesson or a teacher's own one opens in the lesson player plus the «Новое занятие» window,
+// so the teacher can schedule the lesson right there.
+function serveLessonPage(res, user) {
   return serveRenderedPage(
     res,
-    'the library lesson page',
+    'the lesson page',
     async () => withClassModal(
       await fs.promises.readFile(path.join(ROOT, 'lesson-editor.html'), 'utf8'),
       { canSchedule: canScheduleLessons(user) },
@@ -1397,6 +1398,15 @@ async function handleRequest(req, res) {
     return;
   }
 
+  const myLessonPage = pathname.match(/^\/my-lessons\/([a-f0-9-]{36})(?:\/edit)?\/?$/i);
+  if (req.method === 'GET' && myLessonPage) {
+    const user = getAuthenticatedUser(req, database);
+    if (!user) { redirect(res, loginRedirect(pathname)); return; }
+    // The page is the same for every lesson; the script asks for the lesson and tells if there is none.
+    await serveLessonPage(res, user);
+    return;
+  }
+
   if (req.method === 'GET' && pathname === '/health') {
     json(res, 200, { ok: true });
     return;
@@ -1420,7 +1430,7 @@ async function handleRequest(req, res) {
     }
     const lesson = findLibraryLesson((libraryPage || libraryDetail)[1], database);
     if (!lesson) { json(res, 404, { error: 'Урок недоступен.' }); return; }
-    if (libraryPage) serveLibraryLessonPage(res, user);
+    if (libraryPage) serveLessonPage(res, user);
     else json(res, 200, { lesson });
     return;
   }

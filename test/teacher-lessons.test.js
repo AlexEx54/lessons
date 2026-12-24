@@ -203,6 +203,11 @@ test('the server gives a teacher their own lessons and nobody else', { timeout: 
     body: body && !Buffer.isBuffer(body) ? JSON.stringify(body) : body,
   });
 
+  const page = (user, address) => fetch(base + address, { redirect: 'manual', headers: user ? { Cookie: cookies.get(user) } : {} });
+  const guest = await page(null, '/my-lessons');
+  assert.deepEqual([guest.status, guest.headers.get('location')], [302, '/login?next=%2Fmy-lessons']);
+  assert.match(await (await page(teacher, '/my-lessons')).text(), /id="my-lessons-grid"/);
+
   assert.equal((await as(null, 'GET', '')).status, 401);
   assert.equal((await as(null, 'POST', '', { libraryLessonId: 'superhero' })).status, 401);
   assert.equal((await as(teacher, 'POST', '', {})).status, 400);
@@ -213,6 +218,12 @@ test('the server gives a teacher their own lessons and nobody else', { timeout: 
   assert.equal((await as(teacher, 'POST', '', { libraryLessonId: 'superhero' })).status, 200);
   assert.equal((await (await as(teacher, 'GET', '')).json()).lessons.length, 1);
   assert.equal((await (await as(teacher, 'PATCH', `/${lesson.id}`, { title: 'Новое имя' })).json()).lesson.title, 'Новое имя');
+
+  for (const address of [`/my-lessons/${lesson.id}`, `/my-lessons/${lesson.id}/edit`]) {
+    assert.equal((await page(null, address)).status, 302);
+    const html = await (await page(teacher, address)).text();
+    assert.match(html, /id="lesson-content"[\s\S]*my-lesson-editor\.js[\s\S]*id="class-modal"/);
+  }
 
   const form = { title: 'Правила', text: 'Будь смелым.' };
   const saved = await as(teacher, 'PATCH', `/${lesson.id}/components/markdownCard/rules`, form);

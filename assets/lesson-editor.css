@@ -222,6 +222,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
 .lesson-loading, .lesson-error { width: min(100%, 700px); margin: 90px auto; padding: 35px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); text-align: center; }
 .lesson-error strong { display: block; margin-bottom: 10px; color: var(--ink); }
 .lesson-error a { display: inline-block; margin-top: 10px; color: var(--purple); font-weight: 650; }
+.planned-note { width: min(100%, 980px); margin: 0 auto 20px; padding: 11px 17px; border: 1px solid #d9d0ff; border-radius: 10px; color: #3b2a86; background: #f6f3ff; font-size: 14px; line-height: 1.45; }
 .lesson-connection { position: sticky; top: 104px; z-index: 10; width: min(100%, 980px); margin: 0 auto 24px; padding: 13px 17px; border: 1px solid #fbd38d; border-radius: 10px; color: #92400e; background: #fffbeb; box-shadow: 0 8px 24px rgba(20, 20, 45, .08); font-size: 14px; line-height: 1.45; }
 .lesson-connection[data-state='closed'] { color: #3f3f46; background: #fafafa; border-color: #d4d4d8; }
 /* Short reconnects are routine; only surface the banner if the outage lasts. */
@@ -261,7 +262,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
   .lesson-layout { grid-template-columns: 1fr; }
   .lesson-plan { position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(86vw, 300px); height: 100vh; box-shadow: 16px 0 38px rgba(28, 24, 58, .14); }
   .lesson-content { padding: 28px 16px 60px; }
-  .lesson-connection, .lesson-follow { width: auto; margin-left: 32px; }
+  .lesson-connection, .lesson-follow, .planned-note { width: auto; margin-left: 32px; }
   .empty-stage { min-height: 330px; padding: 48px 22px 32px; }
   .stage-pagination { grid-template-columns: 1fr 1fr; }
   .stage-pagination button { width: 100%; }

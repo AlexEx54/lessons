@@ -15,7 +15,7 @@
     return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
   }
 
-  // Any https page is accepted: only admins edit lessons and templates.
+  // Any https page is accepted: the frame is sandboxed, and it is put there by an admin or, in their own lesson, by the teacher.
   function httpsUrl(value) {
     if (typeof value !== 'string' || value.length > MAX_SRC_LENGTH) return '';
     let url;

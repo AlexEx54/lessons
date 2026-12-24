@@ -29,7 +29,11 @@
 
   // label is the node that holds the words: the button itself or its text beside an icon.
   function bind(button, libraryLessonId, { label = button, notify }) {
-    const paint = () => { label.textContent = taken.has(libraryLessonId) ? 'Открыть в моих материалах' : 'В мои материалы'; };
+    const paint = () => {
+      label.textContent = taken.has(libraryLessonId) ? 'Открыть в моих материалах' : 'В мои материалы';
+      // The words beside an icon may be hidden for lack of room; the tooltip keeps them.
+      if (label !== button) button.title = label.textContent;
+    };
     button.addEventListener('click', async () => {
       if (taken.has(libraryLessonId)) { window.location.href = `/my-lessons/${encodeURIComponent(taken.get(libraryLessonId))}`; return; }
       button.disabled = true;

@@ -1,10 +1,31 @@
 (() => {
   'use strict';
-  // The library preview rehearses a live class on one screen. Both views share one in-memory state
-  // under the same rules as the server, but nothing is sent anywhere, so answers vanish on reload.
-  const match = window.location.pathname.match(/^\/library\/([^/]+)\/?$/);
+  // The preview of a library lesson or of a teacher's own one rehearses a live class on one screen. Both views
+  // share one in-memory state under the same rules as the server, but nothing is sent anywhere, so answers vanish on reload.
+  const match = window.location.pathname.match(/^\/(library|my-lessons)\/([^/]+)\/?$/);
   if (!match) return;
   const byId = id => document.getElementById(id);
+  const source = {
+    library: {
+      api: '/api/library',
+      exit: { href: '/library.html', label: 'В библиотеку' },
+      async setUp({ id }) {
+        const take = byId('take-lesson');
+        await window.TakeLesson.load();
+        window.TakeLesson.bind(take, id, { label: take.querySelector('span'), notify });
+        take.hidden = false;
+      },
+    },
+    'my-lessons': {
+      api: '/api/teacher-lessons',
+      exit: { href: '/my-lessons', label: 'В мои материалы' },
+      setUp({ id }) {
+        const edit = byId('edit-lesson');
+        edit.href = `/my-lessons/${encodeURIComponent(id)}/edit`;
+        edit.hidden = false;
+      },
+    },
+  }[match[1]];
   const rules = window.ClassRules, adapters = window.ClassComponentAdapters;
   const viewState = { lesson: null, activeIndex: 0 };
   const CALL_PICTURES = { teacher: '/assets/images/call-mockup-teacher.webp', student: '/assets/images/call-mockup-student.webp' };
@@ -128,8 +149,8 @@
   });
   mountCallMockup();
   const exit = document.querySelector('.end-lesson');
-  exit.href = '/library.html';
-  exit.querySelector('span').textContent = 'В библиотеку';
+  exit.href = source.exit.href;
+  exit.querySelector('span').textContent = source.exit.label;
   window.ClassReactions?.create();
   const lessonTimer = window.LessonTimer.create({ formatTime: view.formatTime });
   window.addEventListener('pagehide', () => {
@@ -138,13 +159,14 @@
   });
   async function load() {
     try {
-      const response = await fetch(`/api/library/${encodeURIComponent(decodeURIComponent(match[1]))}`, { cache: 'no-store' });
+      const response = await fetch(`${source.api}/${match[2]}`, { cache: 'no-store' });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Урок не найден.');
       lesson = payload.lesson.content;
       state = rules.initialState(lesson);
       rules.addLayouts(lesson, state, () => crypto.randomUUID());
       availableStageIds = rules.availableStageIds(lesson);
+      source.setUp(payload.lesson);
       const schedule = byId('schedule-lesson');
       schedule.hidden = false;
       schedule.addEventListener('click', () => window.ClassModal.open({ lessonId: payload.lesson.id }));

@@ -343,3 +343,12 @@ test('a group teacher sees each student playback by name until it goes stale', t
   node.receiveMedia({ type: 'media-status', position: 90, paused: false, buffering: false, blocked: false });
   assert.equal(status.textContent, 'Позиция ученика: 1:30', 'an individual class keeps its single line');
 });
+
+test('a video plays from every place a lesson is kept in, and from nowhere else', () => {
+  const { normalizeVideoPlayer } = require('../assets/components/video-player.js');
+  const player = videoSrc => normalizeVideoPlayer({ type: 'videoPlayer', id: 'video', title: 'Watch', videoSrc });
+  for (const place of ['lesson-draft-assets/draft', 'library/lesson/assets', 'teacher-lessons/lesson/assets', 'sessions/class/assets']) {
+    assert.equal(player(`/api/${place}/file.mp4`).videoSrc, `/api/${place}/file.mp4`);
+  }
+  for (const src of ['https://evil.example/file.mp4', '/api/users/file.mp4', '/api/library/lesson/assets/file.html']) assert.throws(() => player(src));
+});

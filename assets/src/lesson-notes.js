@@ -27,6 +27,8 @@ const encode = value => {
 const decode = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
 let mounted = false;
 window.LessonNotes = { mount, isDirty: () => false, flush: async () => {} };
+// mode: 'class' — the shared notes of a session { id, role }; 'draft' — the notes of a lesson in its editor
+// { id, url }; any other — read-only { content }.
 function mount(options) {
   if (mounted) return;
   mounted = true;
@@ -121,7 +123,7 @@ function mount(options) {
   function lock() { editor?.setEditable(false); refreshToolbar(); }
   async function draft() {
     window.LessonNotes.flush = async () => { throw new Error('Дождитесь загрузки заметок. Если загрузка не удалась, перезагрузите страницу.'); };
-    const url = `/api/lesson-drafts/${encodeURIComponent(options.id)}/notes`;
+    const { url } = options;
     const response = await fetch(url, { cache: 'no-store' });
     const initial = await response.json();
     if (!response.ok) throw new Error(initial.error || 'Не удалось загрузить заметки.');

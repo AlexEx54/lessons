@@ -1,206 +1,27 @@
 (() => {
   'use strict';
-  // Live classes and the library preview have their own scripts.
-  if (/^\/(sessions|library)\//.test(window.location.pathname)) return;
-
-  const state = {
-    lesson: null,
-    draftId: '',
-    draftStatus: '',
-    activeIndex: 0,
-    dirtyComponents: new Set(),
-    imageGeneration: null,
-    imagePollTimer: null,
-  };
-  const byId = id => document.getElementById(id);
-  const content = byId('lesson-content');
-  const loading = byId('lesson-loading');
-  const errorBox = byId('lesson-error');
-  const toast = byId('lesson-toast');
-  let toastTimer;
-  const imageBanner = byId('image-generation-banner');
-  const imageGenerationStop = byId('image-generation-stop');
-  const imageGenerationStart = byId('image-generation-start');
-
-  function syncImageGenerationBannerHeight() {
-    const height = imageBanner.hidden ? 0 : imageBanner.getBoundingClientRect().height;
-    document.documentElement.style.setProperty('--image-generation-banner-height', `${height}px`);
-  }
-
-  function updateImageGenerationBanner() {
-    const generation = state.imageGeneration;
-    imageBanner.hidden = !generation;
-    if (!generation) {
-      syncImageGenerationBannerHeight();
-      return;
-    }
-    const labels = {
-      pending: 'Изображения ожидают запуска',
-      running: `Готовим изображения: ${generation.completed} из ${generation.total}`,
-      completed: generation.total > 0 ? 'Все изображения готовы' : 'В уроке нет изображений для генерации',
-      stopped: `Генерация остановлена: ${generation.completed} из ${generation.total}`,
-      unavailable: 'Draw Things сейчас недоступен',
-      failed: 'Не удалось завершить генерацию изображений',
-    };
-    byId('image-generation-title').textContent = labels[generation.status] || 'Генерация изображений';
-    byId('image-generation-message').textContent = generation.errorMessage
-      || (['pending', 'running'].includes(generation.status)
-        ? 'Черновик можно просматривать и редактировать во время генерации.'
-        : '');
-    const progress = byId('image-generation-progress');
-    progress.hidden = generation.total <= 0;
-    byId('image-generation-progress-value').style.width = generation.total > 0
-      ? `${Math.min(100, (generation.completed / generation.total) * 100)}%`
-      : '0%';
-    imageGenerationStop.hidden = !['pending', 'running'].includes(generation.status);
-    imageGenerationStart.hidden = !['stopped', 'unavailable', 'failed'].includes(generation.status);
-    syncImageGenerationBannerHeight();
-  }
-
-  // Puts the pictures drawn since the last look into the lesson; says whether there were any.
-  function mergeGeneratedImages(target, fresh) {
-    if (!target || !fresh || typeof target !== 'object' || typeof fresh !== 'object'
-      || Array.isArray(target) !== Array.isArray(fresh)) return false;
-    let changed = false;
-    if (typeof target.imagePrompt === 'string'
-      && target.imagePrompt.trim() === String(fresh.imagePrompt || '').trim()
-      && typeof fresh.imageSrc === 'string' && fresh.imageSrc.trim()
-      && target.imageSrc !== fresh.imageSrc) {
-      target.imageSrc = fresh.imageSrc;
-      changed = true;
-    }
-    for (const key of Object.keys(target)) {
-      if (mergeGeneratedImages(target[key], fresh[key])) changed = true;
-    }
-    return changed;
-  }
-
-  function scheduleImageGenerationPoll() {
-    window.clearTimeout(state.imagePollTimer);
-    state.imagePollTimer = null;
-    if (['pending', 'running'].includes(state.imageGeneration?.status)) {
-      state.imagePollTimer = window.setTimeout(refreshImageGeneration, 2000);
-    }
-  }
-
-  async function refreshImageGeneration() {
-    try {
-      const response = await fetch(`/api/lesson-drafts/${encodeURIComponent(state.draftId)}`, { cache: 'no-store' });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.draft) throw new Error(payload.error || 'Не удалось обновить изображения.');
-      state.imageGeneration = payload.draft.imageGeneration;
-      if (state.lesson && payload.draft.content) {
-        const changed = mergeGeneratedImages(state.lesson, payload.draft.content);
-        // Drawn anew, a stage starts its games and answers over.
-        if (changed && state.dirtyComponents.size === 0) renderStageContent(state.lesson.stages[state.activeIndex]);
-      }
-      updateImageGenerationBanner();
-    } catch (_error) {
-      // The next scheduled refresh or a page reload can recover a transient polling failure.
-    } finally {
-      scheduleImageGenerationPoll();
-    }
-  }
-
-  async function changeImageGeneration(action, button) {
-    button.disabled = true;
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/image-generation/${action}`,
-        { method: 'POST' },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.draft) throw new Error(payload.error || 'Не удалось изменить генерацию изображений.');
-      state.imageGeneration = payload.draft.imageGeneration;
-      updateImageGenerationBanner();
-      scheduleImageGenerationPoll();
-    } catch (error) {
-      showToast(error.message || 'Не удалось изменить генерацию изображений.');
-    } finally {
-      button.disabled = false;
-    }
-  }
+  // The editor of a lesson, shared by the drafts (draft-editor.js) and by a teacher's own lessons
+  // (my-lesson-editor.js). Each page opens it with the place its lesson is kept in.
 
   // Exercises whose key card the server rebuilds from their answers.
   const ANSWER_KEY_TYPES = ['oddOneOut', 'factOrMyth', 'sentenceCorrection'];
 
-  const componentOptions = {
-    teacherNote: () => formOptions('teacherNote'),
-    taskPrompt: () => formOptions('taskPrompt'),
-    thisOrThat: () => ({
-      onUpload: state.draftStatus === 'review' ? uploadThisOrThatImage : undefined,
-      onDelete: state.draftStatus === 'review' ? deleteThisOrThatImage : undefined,
-      onMessage: showToast,
-    }),
-    matchWords: () => ({ ...itemImageOptions('matchWords'), viewerRole: 'teacher' }),
-    anagrams: () => itemImageOptions('anagrams'),
-    fastWords: () => ({ ...itemImageOptions('fastWords'), viewerRole: 'teacher' }),
-    dropdownChoice: () => formOptions('dropdownChoice'),
-    gapFill: () => formOptions('gapFill'),
-    sentenceMatching: () => ({ viewerRole: 'teacher', ...formOptions('sentenceMatching') }),
-    categorySort: () => ({ viewerRole: 'teacher', ...formOptions('categorySort') }),
-    lineOrder: () => formOptions('lineOrder'),
-    taskCards: () => formOptions('taskCards'),
-    sentenceBuilder: () => ({ viewerRole: 'teacher', ...formOptions('sentenceBuilder') }),
-    sentenceCorrection: () => formOptions('sentenceCorrection'),
-    fillInBlanks: () => ({ viewerRole: 'teacher', ...formOptions('fillInBlanks') }),
-    dragWordsInText: () => formOptions('dragWordsInText'),
-    personalizedQuestions: () => formOptions('personalizedQuestions'),
-    describeAndGuess: () => formOptions('describeAndGuess'),
-    howToPlay: () => formOptions('howToPlay'),
-    guidedRoleCards: () => ({ viewerRole: 'teacher', ...formOptions('guidedRoleCards') }),
-    speakingSupport: () => formOptions('speakingSupport'),
-    threeTwoOne: () => formOptions('threeTwoOne'),
-    selfAssessment: () => formOptions('selfAssessment'),
-    embeddedActivity: () => formOptions('embeddedActivity'),
-    homeworkWriting: () => formOptions('homeworkWriting'),
-    textPanel: () => ({ ...formOptions('textPanel'), onMessage: showToast }),
-    illustratedTextPanel: () => ({
-      ...formOptions('illustratedTextPanel'),
-      onUpload: state.draftStatus === 'review' ? uploadIllustratedTextPanelImage : undefined,
-      onDelete: state.draftStatus === 'review' ? deleteIllustratedTextPanelImage : undefined,
-      onMessage: showToast,
-    }),
-    miniSituation: () => ({
-      ...formOptions('miniSituation'),
-      onSituationSave: formOptions('illustratedTextPanel').onSave,
-      onSituationUpload: state.draftStatus === 'review' ? uploadIllustratedTextPanelImage : undefined,
-      onSituationDelete: state.draftStatus === 'review' ? deleteIllustratedTextPanelImage : undefined,
-      onMessage: showToast,
-    }),
-    multipleChoice: () => ({ viewerRole: 'teacher', ...formOptions('multipleChoice') }),
-    oddOneOut: () => ({ viewerRole: 'teacher', ...formOptions('oddOneOut') }),
-    factOrMyth: () => ({ viewerRole: 'teacher', ...formOptions('factOrMyth') }),
-    checkboxChoice: () => ({ viewerRole: 'teacher', ...formOptions('checkboxChoice') }),
-    guidedCommunicationCards: () => formOptions('guidedCommunicationCards'),
-    messageThread: () => ({
-      ...formOptions('messageThread'),
-      // Voice messages are audio players with their own recording and transcript.
-      componentOptions: child => componentOptions[child.type]?.() || {},
-    }),
-    storyCards: () => formOptions('storyCards'),
-    textReading: () => ({
-      ...formOptions('textReading'),
-      onUpload: state.draftStatus === 'review' ? uploadTextReadingImage : undefined,
-      onDelete: state.draftStatus === 'review' ? deleteTextReadingImage : undefined,
-    }),
-
-    videoPlayer: () => ({
-      viewerRole: 'teacher',
-      onSaveQuestions: state.draftStatus === 'review' ? saveVideoQuestions : undefined,
-      onDirtyChange: trackDirty,
-      onUpload: state.draftStatus === 'review' ? (file, id) => updateVideo('PUT', id, file) : undefined,
-      onDelete: state.draftStatus === 'review' ? id => updateVideo('DELETE', id) : undefined,
-    }),
-    audioPlayer: () => ({
-      ...formOptions('audioPlayer'),
-      onUpload: state.draftStatus === 'review' ? uploadAudioPlayerAudio : undefined,
-      onDelete: state.draftStatus === 'review' ? deleteAudioPlayerAudio : undefined,
-      onMessage: showToast,
-    }),
-    markdownCard: () => ({ viewerRole: 'teacher', studentVisible: false, ...formOptions('markdownCard') }),
-    cardRow: () => ({ viewerRole: 'teacher', studentVisible: false, ...formOptions('markdownCard') }),
+  // Where the server keeps the pictures of a component: the name of its type in the address and the path
+  // to one picture, made of the ids the component passes after its own.
+  const itemPicture = itemId => ['items', itemId];
+  const sidePicture = side => ['pictures', side];
+  const PICTURES = {
+    thisOrThat: { segment: 'this-or-that', path: (itemId, optionId) => ['items', itemId, 'options', optionId] },
+    matchWords: { segment: 'match-words', path: itemPicture },
+    anagrams: { segment: 'anagrams', path: itemPicture },
+    fastWords: { segment: 'fast-words', path: itemPicture },
+    illustratedTextPanel: { segment: 'illustrated-text-panels', path: sidePicture },
+    textReading: { segment: 'text-readings', path: sidePicture },
   };
+
+  const byId = id => document.getElementById(id);
+  const toast = byId('lesson-toast');
+  let toastTimer;
 
   function showToast(message) {
     toast.textContent = message;
@@ -209,348 +30,242 @@
     toastTimer = window.setTimeout(() => toast.classList.remove('lesson-toast--visible'), 2600);
   }
 
-  const { render, renderStageContent, redrawComponent, formatTime } = window.LessonView.create({
-    state,
-    componentOptions: component => {
-      const options = componentOptions[component.type]?.() || {};
-      // Linked answer keys are edited through their exercise to avoid two sources of truth.
-      if (component.type === 'markdownCard' && component.id.endsWith('-answer-key')) {
-        const exerciseId = component.id.slice(0, -'-answer-key'.length);
-        if (ANSWER_KEY_TYPES.some(type => findComponent(state.lesson, type, exerciseId))) options.onSave = undefined;
-      }
-      return options;
-    },
-    beforeSelect: () => {
-      if (state.dirtyComponents.size === 0) return true;
-      if (!window.confirm('Есть несохранённые изменения. Отменить их и перейти к другой стадии?')) return false;
-      state.dirtyComponents.clear();
-      return true;
-    },
-  });
-
-  // Единая точка поиска компонентов: вложенные дети (например панель внутри
-  // miniSituation или карточки внутри cardRow) находит общий обходчик,
-  // потому что сами компоненты регистрируют свои слоты в ComponentTree.
-  function findComponent(lesson, type, componentId) {
-    const [match] = window.ComponentTree.findComponentMatches(lesson?.stages || [], type, componentId);
-    return match || null;
-  }
-
-  function findThisOrThat(lesson, componentId) {
-    return findComponent(lesson, 'thisOrThat', componentId);
-  }
-
-  function findIllustratedTextPanel(lesson, panelId) {
-    return findComponent(lesson, 'illustratedTextPanel', panelId);
-  }
-
-  function findTextReading(lesson, componentId) {
-    return findComponent(lesson, 'textReading', componentId);
-  }
-
-  function findAudioPlayer(lesson, componentId) {
-    return findComponent(lesson, 'audioPlayer', componentId);
-  }
-
-  function thisOrThatImageUrl(componentId, itemId, optionId) {
-    return `/api/lesson-drafts/${encodeURIComponent(state.draftId)}`
-      + `/this-or-that/${encodeURIComponent(componentId)}`
-      + `/items/${encodeURIComponent(itemId)}`
-      + `/options/${encodeURIComponent(optionId)}/image`;
-  }
-
-  async function updateThisOrThatImage(method, componentId, itemId, optionId, file) {
-    try {
-      const response = await fetch(thisOrThatImageUrl(componentId, itemId, optionId), {
-        method,
-        headers: file ? { 'Content-Type': file.type } : undefined,
-        body: file || undefined,
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить изображение.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findThisOrThat(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый This or That не найден в черновике.');
-      showToast(method === 'DELETE' ? 'Изображение удалено.' : 'Изображение сохранено.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить изображение.');
-      throw error;
-    }
-  }
-
-  function uploadThisOrThatImage(file, componentId, itemId, optionId) {
-    return updateThisOrThatImage('PUT', componentId, itemId, optionId, file);
-  }
-
-  function deleteThisOrThatImage(componentId, itemId, optionId) {
-    return updateThisOrThatImage('DELETE', componentId, itemId, optionId);
-  }
-
-  // Components whose list items carry one picture each, by the server's URL segment.
-  const ITEM_IMAGE_COMPONENTS = {
-    matchWords: { path: 'match-words', name: 'Match the Words' },
-    anagrams: { path: 'anagrams', name: 'Анаграммы' },
-    fastWords: { path: 'fast-words', name: 'Быстрые слова' },
-  };
-
-  function itemImageOptions(type) {
-    const editable = state.draftStatus === 'review';
-    return {
-      onUpload: editable ? (file, componentId, itemId) => updateItemImage(type, 'PUT', componentId, itemId, file) : undefined,
-      onDelete: editable ? (componentId, itemId) => updateItemImage(type, 'DELETE', componentId, itemId) : undefined,
-      onMessage: showToast,
-    };
-  }
-
-  async function updateItemImage(type, method, componentId, itemId, file) {
-    const { path, name } = ITEM_IMAGE_COMPONENTS[type];
-    try {
-      const url = `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/${path}`
-        + `/${encodeURIComponent(componentId)}/items/${encodeURIComponent(itemId)}/image`;
-      const response = await fetch(url, {
-        method,
-        headers: file ? { 'Content-Type': file.type } : undefined,
-        body: file || undefined,
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || `Не удалось сохранить изображение «${name}».`);
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findComponent(state.lesson, type, componentId);
-      if (!saved) throw new Error(`Сохранённый компонент «${name}» не найден в черновике.`);
-      showToast(method === 'DELETE' ? 'Изображение удалено.' : 'Изображение сохранено.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || `Не удалось сохранить изображение «${name}».`);
-      throw error;
-    }
-  }
-
-  function illustratedTextPanelImageUrl(panelId, side) {
-    return `/api/lesson-drafts/${encodeURIComponent(state.draftId)}`
-      + `/illustrated-text-panels/${encodeURIComponent(panelId)}`
-      + `/pictures/${encodeURIComponent(side)}/image`;
-  }
-
-  async function updateIllustratedTextPanelImage(method, panelId, side, file) {
-    try {
-      const response = await fetch(illustratedTextPanelImageUrl(panelId, side), {
-        method,
-        headers: file ? { 'Content-Type': file.type } : undefined,
-        body: file || undefined,
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить изображение иллюстрированной панели.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findIllustratedTextPanel(state.lesson, panelId);
-      if (!saved) throw new Error('Сохранённая иллюстрированная текстовая панель не найдена в черновике.');
-      showToast(method === 'DELETE' ? 'Изображение удалено.' : 'Изображение сохранено.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить изображение иллюстрированной панели.');
-      throw error;
-    }
-  }
-
-  function uploadIllustratedTextPanelImage(file, panelId, side) {
-    return updateIllustratedTextPanelImage('PUT', panelId, side, file);
-  }
-
-  function deleteIllustratedTextPanelImage(panelId, side) {
-    return updateIllustratedTextPanelImage('DELETE', panelId, side);
-  }
-
-  function textReadingImageUrl(componentId, side) {
-    return `/api/lesson-drafts/${encodeURIComponent(state.draftId)}`
-      + `/text-readings/${encodeURIComponent(componentId)}`
-      + `/pictures/${encodeURIComponent(side)}/image`;
-  }
-
-  async function updateTextReadingImage(method, componentId, side, file) {
-    try {
-      const response = await fetch(textReadingImageUrl(componentId, side), {
-        method,
-        headers: file ? { 'Content-Type': file.type } : undefined,
-        body: file || undefined,
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить изображение текста для чтения.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findTextReading(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый текст для чтения не найден в черновике.');
-      showToast(method === 'DELETE' ? 'Изображение удалено.' : 'Изображение сохранено.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить изображение текста для чтения.');
-      throw error;
-    }
-  }
-
-  function uploadTextReadingImage(file, componentId, side) {
-    return updateTextReadingImage('PUT', componentId, side, file);
-  }
-
-  function deleteTextReadingImage(componentId, side) {
-    return updateTextReadingImage('DELETE', componentId, side);
-  }
-
-  async function saveVideoQuestions(questions, componentId, expectedVideoSrc) {
-    const response = await fetch(`/api/lesson-drafts/${encodeURIComponent(state.draftId)}/video-player/${encodeURIComponent(componentId)}/questions`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ questions, expectedVideoSrc }),
-    });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить вопросы.');
-    state.lesson = payload.draft.content;
-    state.draftStatus = payload.draft.status;
-    return findComponent(state.lesson, 'videoPlayer', componentId);
-  }
-
-  async function updateVideo(method, componentId, file) {
-    const response = await fetch(`/api/lesson-drafts/${encodeURIComponent(state.draftId)}/video-player/${encodeURIComponent(componentId)}/video`, {
-      method, headers: file ? { 'Content-Type': 'video/mp4' } : undefined, body: file,
-    });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить видео.');
-    state.lesson = payload.draft.content;
-    state.draftStatus = payload.draft.status;
-    return findComponent(state.lesson, 'videoPlayer', componentId);
-  }
-
-  function audioPlayerAudioUrl(componentId) {
-    return `/api/lesson-drafts/${encodeURIComponent(state.draftId)}`
-      + `/audio-player/${encodeURIComponent(componentId)}/audio`;
-  }
-
-  async function updateAudioPlayerAudio(method, componentId, file) {
-    try {
-      const response = await fetch(audioPlayerAudioUrl(componentId), {
-        method,
-        headers: file ? { 'Content-Type': file.type } : undefined,
-        body: file || undefined,
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить аудио.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findAudioPlayer(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый аудиоплеер не найден в черновике.');
-      showToast(method === 'DELETE' ? 'Аудио удалено.' : 'Аудио сохранено.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить аудио.');
-      throw error;
-    }
-  }
-
-  function uploadAudioPlayerAudio(file, componentId) {
-    return updateAudioPlayerAudio('PUT', componentId, file);
-  }
-
-  function deleteAudioPlayerAudio(componentId) {
-    return updateAudioPlayerAudio('DELETE', componentId);
-  }
-
-  // Saves the form of any block listed in lib/draft-component-edits.js.
-  async function saveComponent(type, changes, componentId) {
-    try {
-      const address = [state.draftId, 'components', type, componentId].map(encodeURIComponent).join('/');
-      const response = await fetch(`/api/lesson-drafts/${address}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(changes),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить изменения.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findComponent(state.lesson, type, componentId);
-      if (!saved) throw new Error('Сохранённый блок не найден в черновике.');
-      // The block repaints itself; its key card is another component.
-      if (ANSWER_KEY_TYPES.includes(type)) redrawComponent(findComponent(state.lesson, 'markdownCard', `${componentId}-answer-key`));
-      showToast('Изменения сохранены.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить изменения.');
-      throw error;
-    }
-  }
-
-  function trackDirty(dirty, componentId) {
-    if (dirty) state.dirtyComponents.add(componentId);
-    else state.dirtyComponents.delete(componentId);
-  }
-
-  // Options that open the form of a block saved by saveComponent.
-  function formOptions(type) {
-    return {
-      onSave: state.draftStatus === 'review'
-        ? (changes, componentId) => saveComponent(type, changes, componentId) : undefined,
-      onDirtyChange: trackDirty,
-      onError: showToast,
-    };
-  }
-
   function showError(message) {
-    loading.hidden = true;
-    content.hidden = true;
-    errorBox.hidden = false;
+    byId('lesson-loading').hidden = true;
+    byId('lesson-content').hidden = true;
+    byId('lesson-error').hidden = false;
     byId('lesson-error-message').textContent = message;
   }
 
-  async function loadLesson() {
-    const match = window.location.pathname.match(/^\/lesson-drafts\/([^/]+)\/edit\/?$/);
-    if (!match) return showError('Некорректная ссылка на урок.');
-    try {
-      const response = await fetch(`/api/lesson-drafts/${encodeURIComponent(decodeURIComponent(match[1]))}`, { cache: 'no-store' });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Черновик урока не найден.');
-      if (!payload.draft?.content?.stages?.length) throw new Error('В черновике пока нет структуры урока.');
-      state.draftId = payload.draft.id;
-      byId('publish-lesson').hidden = payload.draft.status !== 'review';
-      byId('publish-lesson').textContent = payload.draft.publication ? 'Публикация урока' : 'Добавить в библиотеку';
-      state.draftStatus = payload.draft.status;
-      state.imageGeneration = payload.draft.imageGeneration;
-      render(payload.draft.content);
-      window.LessonNotes.mount({ mode: 'draft', id: state.draftId });
-      // Drafts have no second participant, so reactions only play locally as a preview.
-      window.ClassReactions?.create();
-      updateImageGenerationBanner();
-      scheduleImageGenerationPoll();
-    } catch (error) {
-      showError(error.message || 'Не удалось загрузить структуру урока.');
+  // api         the address of the lesson; the changes are saved under it (lib/lesson-edit-routes.js)
+  // read        takes the lesson { content, … } out of an answer of the server
+  // isEditable  whether the lesson may be changed now
+  // acceptsVideo  whether a video may be uploaded or taken away
+  // onLoad      is given the loaded lesson to set up the rest of the page
+  function open({ api, read, isEditable = () => true, acceptsVideo = true, onLoad }) {
+    const state = { lesson: null, editable: false, activeIndex: 0, dirtyComponents: new Set() };
+    const address = (...parts) => [api, ...parts.map(encodeURIComponent)].join('/');
+    const whenEditable = action => (state.editable ? action : undefined);
+
+    const componentOptions = {
+      teacherNote: () => formOptions('teacherNote'),
+      taskPrompt: () => formOptions('taskPrompt'),
+      thisOrThat: () => pictureOptions('thisOrThat'),
+      matchWords: () => ({ ...pictureOptions('matchWords'), viewerRole: 'teacher' }),
+      anagrams: () => pictureOptions('anagrams'),
+      fastWords: () => ({ ...pictureOptions('fastWords'), viewerRole: 'teacher' }),
+      dropdownChoice: () => formOptions('dropdownChoice'),
+      gapFill: () => formOptions('gapFill'),
+      sentenceMatching: () => ({ viewerRole: 'teacher', ...formOptions('sentenceMatching') }),
+      categorySort: () => ({ viewerRole: 'teacher', ...formOptions('categorySort') }),
+      lineOrder: () => formOptions('lineOrder'),
+      taskCards: () => formOptions('taskCards'),
+      sentenceBuilder: () => ({ viewerRole: 'teacher', ...formOptions('sentenceBuilder') }),
+      sentenceCorrection: () => formOptions('sentenceCorrection'),
+      fillInBlanks: () => ({ viewerRole: 'teacher', ...formOptions('fillInBlanks') }),
+      dragWordsInText: () => formOptions('dragWordsInText'),
+      personalizedQuestions: () => formOptions('personalizedQuestions'),
+      describeAndGuess: () => formOptions('describeAndGuess'),
+      howToPlay: () => formOptions('howToPlay'),
+      guidedRoleCards: () => ({ viewerRole: 'teacher', ...formOptions('guidedRoleCards') }),
+      speakingSupport: () => formOptions('speakingSupport'),
+      threeTwoOne: () => formOptions('threeTwoOne'),
+      selfAssessment: () => formOptions('selfAssessment'),
+      embeddedActivity: () => formOptions('embeddedActivity'),
+      homeworkWriting: () => formOptions('homeworkWriting'),
+      textPanel: () => ({ ...formOptions('textPanel'), onMessage: showToast }),
+      illustratedTextPanel: () => ({ ...formOptions('illustratedTextPanel'), ...pictureOptions('illustratedTextPanel') }),
+      miniSituation: () => {
+        const panel = pictureOptions('illustratedTextPanel');
+        return {
+          ...formOptions('miniSituation'),
+          onSituationSave: formOptions('illustratedTextPanel').onSave,
+          onSituationUpload: panel.onUpload,
+          onSituationDelete: panel.onDelete,
+          onMessage: showToast,
+        };
+      },
+      multipleChoice: () => ({ viewerRole: 'teacher', ...formOptions('multipleChoice') }),
+      oddOneOut: () => ({ viewerRole: 'teacher', ...formOptions('oddOneOut') }),
+      factOrMyth: () => ({ viewerRole: 'teacher', ...formOptions('factOrMyth') }),
+      checkboxChoice: () => ({ viewerRole: 'teacher', ...formOptions('checkboxChoice') }),
+      guidedCommunicationCards: () => formOptions('guidedCommunicationCards'),
+      messageThread: () => ({
+        ...formOptions('messageThread'),
+        // Voice messages are audio players with their own recording and transcript.
+        componentOptions: child => componentOptions[child.type]?.() || {},
+      }),
+      storyCards: () => formOptions('storyCards'),
+      textReading: () => ({ ...formOptions('textReading'), ...pictureOptions('textReading') }),
+      videoPlayer: () => ({
+        viewerRole: 'teacher',
+        onSaveQuestions: whenEditable(saveVideoQuestions),
+        onDirtyChange: trackDirty,
+        onUpload: acceptsVideo ? whenEditable((file, id) => saveVideo('PUT', id, file)) : undefined,
+        onDelete: acceptsVideo ? whenEditable(id => saveVideo('DELETE', id)) : undefined,
+      }),
+      audioPlayer: () => ({
+        ...formOptions('audioPlayer'),
+        onUpload: whenEditable((file, id) => saveAudio('PUT', id, file)),
+        onDelete: whenEditable(id => saveAudio('DELETE', id)),
+        onMessage: showToast,
+      }),
+      markdownCard: () => ({ viewerRole: 'teacher', studentVisible: false, ...formOptions('markdownCard') }),
+      cardRow: () => ({ viewerRole: 'teacher', studentVisible: false, ...formOptions('markdownCard') }),
+    };
+
+    const { render, renderStageContent, redrawComponent, formatTime } = window.LessonView.create({
+      state,
+      componentOptions: component => {
+        const options = componentOptions[component.type]?.() || {};
+        // Linked answer keys are edited through their exercise to avoid two sources of truth.
+        if (component.type === 'markdownCard' && component.id.endsWith('-answer-key')) {
+          const exerciseId = component.id.slice(0, -'-answer-key'.length);
+          if (ANSWER_KEY_TYPES.some(type => findComponent(state.lesson, type, exerciseId))) options.onSave = undefined;
+        }
+        return options;
+      },
+      beforeSelect: () => {
+        if (state.dirtyComponents.size === 0) return true;
+        if (!window.confirm('Есть несохранённые изменения. Отменить их и перейти к другой стадии?')) return false;
+        state.dirtyComponents.clear();
+        return true;
+      },
+    });
+
+    // The one way to find a block: the common walk also finds the blocks inside others (a panel in a
+    // miniSituation, cards in a cardRow), because components register their slots in ComponentTree.
+    function findComponent(lesson, type, componentId) {
+      const [match] = window.ComponentTree.findComponentMatches(lesson?.stages || [], type, componentId);
+      return match || null;
     }
+
+    // Asks the server and takes over the lesson it answers with.
+    async function request(url, options, failure) {
+      // A fetch that never reached the server fails with a technical message.
+      const response = await fetch(url, options).catch(() => { throw new Error(failure); });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || failure);
+      const lesson = read(payload);
+      if (!lesson?.content?.stages?.length) throw new Error('В уроке пока нет стадий.');
+      state.lesson = lesson.content;
+      state.editable = isEditable(lesson);
+      return lesson;
+    }
+
+    // Saves a change of one block and returns the block as the server keeps it.
+    async function save(type, componentId, url, { method, body, contentType, failure }) {
+      await request(url, { method, body, headers: contentType ? { 'Content-Type': contentType } : undefined }, failure);
+      const saved = findComponent(state.lesson, type, componentId);
+      if (!saved) throw new Error('Сохранённый блок не найден в уроке.');
+      return saved;
+    }
+
+    const saveJson = (type, componentId, url, method, value, failure) => save(type, componentId, url,
+      { method, body: JSON.stringify(value), contentType: 'application/json', failure });
+    const saveFile = (type, componentId, url, method, file, failure) => save(type, componentId, url,
+      { method, body: file, contentType: file?.type, failure });
+
+    // The block shows its own state, the toast says how the saving ended.
+    async function announced(saving, message) {
+      try {
+        const saved = await saving;
+        showToast(message);
+        return saved;
+      } catch (error) {
+        showToast(error.message);
+        throw error;
+      }
+    }
+
+    function pictureOptions(type) {
+      const { segment, path } = PICTURES[type];
+      const savePicture = (method, componentId, place, file) => announced(
+        saveFile(type, componentId, address(segment, componentId, ...path(...place), 'image'), method, file, 'Не удалось сохранить изображение.'),
+        method === 'DELETE' ? 'Изображение удалено.' : 'Изображение сохранено.',
+      );
+      return {
+        onUpload: whenEditable((file, componentId, ...place) => savePicture('PUT', componentId, place, file)),
+        onDelete: whenEditable((componentId, ...place) => savePicture('DELETE', componentId, place)),
+        onMessage: showToast,
+      };
+    }
+
+    function saveAudio(method, componentId, file) {
+      return announced(
+        saveFile('audioPlayer', componentId, address('audio-player', componentId, 'audio'), method, file, 'Не удалось сохранить аудио.'),
+        method === 'DELETE' ? 'Аудио удалено.' : 'Аудио сохранено.',
+      );
+    }
+
+    // The player tells about its video and questions itself.
+    function saveVideo(method, componentId, file) {
+      return saveFile('videoPlayer', componentId, address('video-player', componentId, 'video'), method, file, 'Не удалось сохранить видео.');
+    }
+
+    function saveVideoQuestions(questions, componentId, expectedVideoSrc) {
+      return saveJson('videoPlayer', componentId, address('video-player', componentId, 'questions'), 'PUT',
+        { questions, expectedVideoSrc }, 'Не удалось сохранить вопросы.');
+    }
+
+    // Saves the form of any block listed in lib/draft-component-edits.js.
+    async function saveComponent(type, changes, componentId) {
+      const saved = await announced(
+        saveJson(type, componentId, address('components', type, componentId), 'PATCH', changes, 'Не удалось сохранить изменения.'),
+        'Изменения сохранены.',
+      );
+      // The block repaints itself; its key card is another component.
+      if (ANSWER_KEY_TYPES.includes(type)) redrawComponent(findComponent(state.lesson, 'markdownCard', `${componentId}-answer-key`));
+      return saved;
+    }
+
+    function trackDirty(dirty, componentId) {
+      if (dirty) state.dirtyComponents.add(componentId);
+      else state.dirtyComponents.delete(componentId);
+    }
+
+    // Options that open the form of a block saved by saveComponent.
+    function formOptions(type) {
+      return {
+        onSave: whenEditable((changes, componentId) => saveComponent(type, changes, componentId)),
+        onDirtyChange: trackDirty,
+        onError: showToast,
+      };
+    }
+
+    // Applies a change made outside the forms; change(content) says whether it changed anything.
+    // Drawn anew, a stage starts its games and answers over, so an open form keeps the old look.
+    function changeContent(change) {
+      if (change(state.lesson) && state.dirtyComponents.size === 0) renderStageContent(state.lesson.stages[state.activeIndex]);
+    }
+
+    async function load() {
+      try {
+        const lesson = await request(api, { cache: 'no-store' }, 'Не удалось загрузить урок.');
+        render(lesson.content);
+        window.LessonNotes.mount({ mode: 'draft', id: lesson.id, url: address('notes') });
+        // There is no second participant here, so reactions only play locally as a preview.
+        window.ClassReactions?.create();
+        onLoad(lesson);
+      } catch (error) {
+        showError(error.message);
+      }
+    }
+
+    const lessonTimer = window.LessonTimer.create({ formatTime });
+    window.addEventListener('pagehide', () => lessonTimer.stop());
+    window.addEventListener('beforeunload', event => {
+      if (state.dirtyComponents.size === 0) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+    load();
+
+    return {
+      changeContent,
+      isDirty: () => state.dirtyComponents.size > 0 || window.LessonNotes.isDirty(),
+    };
   }
 
-  byId('publish-lesson').addEventListener('click', async () => {
-    try { await window.LessonNotes.flush(); } catch (error) { showToast(error.message); return; }
-    window.LessonPublication.open(state.draftId, {
-      isDirty: () => state.dirtyComponents.size > 0 || window.LessonNotes.isDirty(),
-      onChange: () => { byId('publish-lesson').textContent = 'Публикация урока'; },
-    });
-  });
-  byId('teacher-screen').addEventListener('click', () => showToast('Экран преподавателя уже открыт.'));
-  imageGenerationStop.addEventListener('click', () => changeImageGeneration('stop', imageGenerationStop));
-  imageGenerationStart.addEventListener('click', () => changeImageGeneration('start', imageGenerationStart));
-  window.addEventListener('resize', syncImageGenerationBannerHeight);
-  const lessonTimer = window.LessonTimer.create({ formatTime });
-  window.addEventListener('pagehide', () => {
-    lessonTimer.stop();
-    window.clearTimeout(state.imagePollTimer);
-  });
-  window.addEventListener('beforeunload', (event) => {
-    if (state.dirtyComponents.size === 0) return;
-    event.preventDefault();
-    event.returnValue = '';
-  });
-  loadLesson();
+  window.LessonEditor = { open, showToast };
 })();
