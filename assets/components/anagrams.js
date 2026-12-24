@@ -101,16 +101,13 @@
     section.append(el('h2', 'title', task.title), el('p', 'instruction', task.instruction), board, status);
     // Only the draft's editor passes `onUpload`: a class or library page never shows this list.
     if (author && typeof settings.onUpload === 'function') {
-      section.append(picturesEditor.renderItemPicturesEditor(doc, author.items, {
-        onUpload: (file, itemId) => settings.onUpload(file, task.id, itemId),
-        onDelete: settings.onDelete && (itemId => settings.onDelete(task.id, itemId)),
-        onMessage: settings.onMessage,
-        onPictures: saved => saved.forEach(({ id, imageSrc }) => {
+      section.append(picturesEditor.renderItemPicturesEditor(doc, author, settings, saved => {
+        for (const { id, imageSrc } of saved) {
           const item = itemOf(id);
-          if (!item || item.imageSrc === imageSrc) return;
+          if (item.imageSrc === imageSrc) continue;
           item.imageSrc = imageSrc;
           showPicture(thumbs.get(id), item);
-        }),
+        }
       }));
     }
 

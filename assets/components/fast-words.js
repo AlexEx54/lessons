@@ -81,16 +81,11 @@
     if (pace) section.append(pace.node);
     // Only the draft's editor passes `onUpload`: a class or library page never shows this list.
     if (author && typeof settings.onUpload === 'function') {
-      section.append(picturesEditor.renderItemPicturesEditor(doc, author.items, {
-        onUpload: (file, itemId) => settings.onUpload(file, task.id, itemId),
-        onDelete: settings.onDelete && (itemId => settings.onDelete(task.id, itemId)),
-        onMessage: settings.onMessage,
-        onPictures(saved) {
-          for (const { id, imageSrc } of saved) items.get(id).imageSrc = imageSrc;
-          // The question on the board is drawn anew with the new pictures.
-          shown = null;
-          paint();
-        },
+      section.append(picturesEditor.renderItemPicturesEditor(doc, author, settings, saved => {
+        for (const { id, imageSrc } of saved) items.get(id).imageSrc = imageSrc;
+        // The question on the board is drawn anew with the new pictures.
+        shown = null;
+        paint();
       }));
     }
 

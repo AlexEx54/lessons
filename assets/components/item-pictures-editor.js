@@ -1,9 +1,10 @@
 (function initItemPicturesEditor(root) {
   'use strict';
   // Draft only: the list where the pictures of a word game are put in by hand, one row per word,
-  // while the game above it goes on. `onUpload(file, itemId)` and `onDelete(itemId)` return the saved
+  // while the game above it goes on. `onUpload` and `onDelete` of the game's options return the saved
   // component; `onPictures(items)` hands its items over, as one file can stand for several words.
-  function renderItemPicturesEditor(doc, items, { onUpload, onDelete, onMessage, onPictures }) {
+  function renderItemPicturesEditor(doc, component, { onUpload, onDelete, onMessage }, onPictures) {
+    const { items } = component;
     const el = (tag, name, text) => {
       const node = doc.createElement(tag);
       if (name) node.className = `item-pictures__${name}`;
@@ -40,11 +41,11 @@
       input.addEventListener('change', () => {
         const file = input.files?.[0];
         input.value = '';
-        if (file) save(() => onUpload(file, item.id));
+        if (file) save(() => onUpload(file, component.id, item.id));
       });
       remove.addEventListener('click', () => {
         if (typeof root.confirm === 'function' && !root.confirm(`Удалить картинку к слову «${item.word}»?`)) return;
-        save(() => onDelete(item.id));
+        save(() => onDelete(component.id, item.id));
       });
       return { id: item.id, number: index + 1, picture, upload, remove, buttons: [copy, upload, remove] };
     });
