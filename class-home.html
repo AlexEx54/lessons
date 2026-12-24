@@ -7,6 +7,8 @@
   <title>Ваш класс — EasyClass</title>
   <link rel="stylesheet" href="/assets/login.css" />
   <link rel="stylesheet" href="/assets/class-home.css" />
+  <link rel="stylesheet" href="/assets/stash.css" />
+  <script src="/assets/stash.js" defer></script>
   <script src="/assets/class-home.js" defer></script>
 </head>
 <body>
@@ -33,6 +35,7 @@
       <div class="class-home__actions">
         <a class="class-home__enter" id="class-home-enter" hidden>Перейти к занятию</a>
         <a class="class-home__all" id="class-home-all" hidden>Все занятия</a>
+        <a class="class-home__all" id="class-home-stash">Копилка</a>
       </div>
       <p class="class-home__me" id="class-home-me" hidden>
         <span id="class-home-me-name"></span>
@@ -65,6 +68,13 @@
       </div>
       <ul class="class-sessions__list" id="class-sessions-list" role="tabpanel"></ul>
       <p class="class-sessions__empty" id="class-sessions-empty" hidden></p>
+    </section>
+
+    <section class="login-card class-stash" id="class-stash" aria-labelledby="class-stash-title" hidden>
+      <a class="class-sessions__back" id="class-stash-back">← На главную</a>
+      <p class="login-card__eyebrow" id="class-stash-class"></p>
+      <h1 id="class-stash-title">Копилка</h1>
+      <p class="class-stash__error" id="class-stash-error" role="alert"></p>
     </section>
 
     <section class="login-card" id="class-home-error" aria-labelledby="class-home-error-title" hidden>

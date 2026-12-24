@@ -1,10 +1,10 @@
 (() => {
   'use strict';
-  // `/join/:token` shows the current session, `/join/:token/sessions` lists them all.
+  // `/join/:token` shows the current session, `/join/:token/sessions` lists them all, `/join/:token/stash` is «Копилка».
   // A group student who has not picked a name also lands on `/join/:token/:sessionId` and enters that session after picking.
-  const match = window.location.pathname.match(/^\/join\/([^/]+)(?:(\/sessions)|\/([a-f0-9-]{36}))?\/?$/i);
+  const match = window.location.pathname.match(/^\/join\/([^/]+)(?:\/(sessions|stash)|\/([a-f0-9-]{36}))?\/?$/i);
   if (!match) return;
-  const token = match[1], sessionId = match[3], classPath = `/join/${token}`, listPath = `${classPath}/sessions`;
+  const token = match[1], section = match[2], sessionId = match[3], classPath = `/join/${token}`, listPath = `${classPath}/sessions`;
   let overview = null;
   const byId = id => document.getElementById(id);
   const day = new Intl.DateTimeFormat('ru', { weekday: 'short', day: 'numeric', month: 'long' });
@@ -42,6 +42,7 @@
     enter.hidden = !shown;
     all.hidden = !upcoming.length && !past.length;
     all.href = listPath;
+    byId('class-home-stash').href = `${classPath}/stash`;
     if (shown) {
       const cover = byId('class-home-cover');
       cover.hidden = !shown.cover;
@@ -101,6 +102,13 @@
     select(lists[requested] ? requested : upcoming.length || !past.length ? 'upcoming' : 'past');
     byId('class-sessions').hidden = false;
   }
+  function showStash({ classId, className }) {
+    byId('class-stash-class').textContent = `Ваш класс · ${className}`;
+    byId('class-stash-back').href = classPath;
+    const notify = message => { byId('class-stash-error').textContent = message; };
+    window.Stash.create({ classId, role: 'student', container: byId('class-stash'), notify }).refresh();
+    byId('class-stash').hidden = false;
+  }
   // A group student picks their name once per device; the roster lets a second device find the same student.
   function showStudents({ className, students, me }) {
     byId('class-home').hidden = true;
@@ -154,7 +162,7 @@
   byId('class-home-me-change').addEventListener('click', () => load(() => showStudents(overview)));
   function show() {
     if (overview.isGroup && !overview.me) showStudents(overview);
-    else (match[2] ? showSessions : showHome)(overview);
+    else ({ sessions: showSessions, stash: showStash }[section] ?? showHome)(overview);
   }
   function showError(message) {
     byId('class-home-error-message').textContent = message;

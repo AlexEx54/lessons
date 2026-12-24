@@ -30,6 +30,7 @@ const { forgetUnusedBoardImages } = require('./lib/board-store.js');
 const { createBoardRoutes } = require('./lib/board-routes.js');
 const { createFreeBoardSignaling } = require('./lib/free-board-signaling.js');
 const { authorizeBoard, isTeacherAddress } = require('./lib/free-board-store.js');
+const { createStashRoutes } = require('./lib/stash-routes.js');
 const { withBoard } = require('./lib/board-kit.js');
 const { hashPassword } = require('./lib/password.js');
 const { RESEND_SECONDS, createEmailCode, secondsUntilResend } = require('./lib/email-code.js');
@@ -166,6 +167,12 @@ const boardRoutes = createBoardRoutes({
   sendMedia,
   onAccessChange: boardId => freeBoardSignaling.recheck(boardId),
 });
+const stashRoutes = createStashRoutes({
+  database,
+  mediaDirectory: MEDIA_DIR,
+  sendMedia,
+  onChange: classId => classLiveSignaling.broadcastToClass(classId, { type: 'stash-changed' }),
+});
 function sendMedia(req, res, file) {
   sendFile(req, res, file, IMMUTABLE_MEDIA);
 }
@@ -173,8 +180,8 @@ const generationControllers = new Map();
 const generationSubscribers = new Map();
 let videoCallSignaling = null;
 
-// `/join/:token` and `/join/:token/sessions` are the class home; `/join/:token/:sessionId` enters that session.
-const CLASS_INVITE_PAGE = new RegExp(`^/join/(${INVITE_TOKEN_PATTERN})(?:/([a-f0-9-]{36})|/sessions)?/?$`, 'i');
+// `/join/:token`, `/join/:token/sessions` and `/join/:token/stash` are the class home; `/join/:token/:sessionId` enters that session.
+const CLASS_INVITE_PAGE = new RegExp(`^/join/(${INVITE_TOKEN_PATTERN})(?:/([a-f0-9-]{36})|/sessions|/stash)?/?$`, 'i');
 const CLASS_OVERVIEW_API = new RegExp(`^/api/join/(${INVITE_TOKEN_PATTERN})$`, 'i');
 const CLASS_STUDENT_API = new RegExp(`^/api/join/(${INVITE_TOKEN_PATTERN})/student$`, 'i');
 const GUEST_CALL_PAGE = new RegExp(`^/call/(${INVITE_TOKEN_PATTERN})/?$`, 'i');
@@ -756,6 +763,7 @@ async function handleRequest(req, res) {
   if (await draftEditRoutes.handle(req, res, pathname)) return;
   if (await teacherLessonRoutes.handle(req, res, pathname)) return;
   if (await boardRoutes.handle(req, res, pathname)) return;
+  if (await stashRoutes.handle(req, res, pathname)) return;
 
   if (req.method === 'GET' && LEGAL_PAGES.has(pathname)) {
     serveStatic(`${pathname}.html`, res);

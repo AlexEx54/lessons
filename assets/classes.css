@@ -45,13 +45,16 @@
 .class-card__program .plan-mark { font-size: 12px; }
 .class-card__point { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .class-card__point-none { color: var(--muted); font-size: 13px; line-height: 1.4; }
-/* Wraps only on the narrowest phones, where «История» goes under the button. */
+/* The main button takes a row of its own, the panels open from the row under it. */
 .class-card__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.class-card__actions .page-action--soft { flex: 1; }
-.class-card__history-toggle svg { width: 16px; height: 16px; transition: transform 160ms ease; }
-.class-card__history-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.class-card__actions .page-action--soft { flex: 1 0 100%; }
+.class-card__toggle { flex: 1; }
+.class-card__toggle svg { width: 16px; height: 16px; transition: transform 160ms ease; }
+.class-card__toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 
-.class-card__history { padding-top: 12px; border-top: 1px solid var(--grid-line); }
+.class-card__panel { padding-top: 12px; border-top: 1px solid var(--grid-line); }
+/* A long stash scrolls inside its card like the history. */
+.class-card__panel .stash__list { max-height: 420px; overflow-y: auto; }
 .class-history { display: grid; gap: 2px; max-height: 340px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .class-history__link { display: grid; gap: 3px; padding: 9px 10px; border-radius: 10px; transition: background 160ms ease; }
 .class-history__link:hover { background: #f7f5ff; }
@@ -86,8 +89,9 @@
 .classes-list--rows .class-card__program { grid-area: program; margin: 0; padding: 6px 8px; border-top: 0; border-radius: 10px; }
 .classes-list--rows .class-card__point { font-size: 14px; }
 .classes-list--rows .class-card__actions { grid-area: actions; flex-wrap: nowrap; }
-.classes-list--rows .class-card__actions .page-action--soft { flex: none; }
-.classes-list--rows .class-card__history { grid-column: 1 / -1; }
+.classes-list--rows .class-card__actions > * { flex: none; }
+.classes-list--rows .class-card__plan-object { display: none; }
+.classes-list--rows .class-card__panel { grid-column: 1 / -1; }
 
 /* Narrower: name and program on top, the sessions and the buttons under them. */
 @container (max-width: 980px) {
@@ -116,9 +120,9 @@
   }
   .classes-list--rows .class-card__program { margin: 0 -8px; padding: 4px 8px; }
   .classes-list--rows .class-card__actions { flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .classes-list--rows .class-card__actions .page-action--soft { flex: 1 0 100%; }
   .classes-list--rows .page-action { min-height: 36px; padding: 0 12px; }
   .classes-list--rows .page-action--quiet { padding: 0 6px; }
-  .classes-list--rows .class-card__plan-object { display: none; }
 }
 
 @media (max-width: 760px) {

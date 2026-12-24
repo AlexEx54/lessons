@@ -234,7 +234,7 @@ test('the class home lists upcoming sessions nearest first and past ones newest 
     return session;
   };
   db.prepare('DELETE FROM class_sessions WHERE id = ?').run(first.id);
-  assert.deepEqual(classOverview({ headers: {} }, token, db), { className: 'Анна', isGroup: false, current: null, upcoming: [], past: [] });
+  assert.deepEqual(classOverview({ headers: {} }, token, db), { classId: first.class_id, className: 'Анна', isGroup: false, current: null, upcoming: [], past: [] });
   const lastWeek = add(-7 * 24 * 60), running = add(-10), nextWeek = add(7 * 24 * 60), tomorrow = add(24 * 60), cancelled = add(60);
   updateClassSession(cancelled.id, { status: 'cancelled' }, teacher.id, db);
   const overview = classOverview({ headers: {} }, token, db);

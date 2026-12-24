@@ -15,8 +15,9 @@
   //   offer(available)  — whether this participant may open the board;
   //   report(unsaved, message) — whether something waits for saving;
   //   attach({ open, close, onLayout }) — what the place calls by its own buttons and after it moved the board.
+  // `stash(objects)` is the class's «Копилка», if there is one.
   // `canAddImages` is false for guests of a free board; `startsOnLast` opens the last sheet instead of the first.
-  function create({ api, role, send, notify, place, canAddImages = true, startsOnLast = false }) {
+  function create({ api, role, send, notify, place, stash, canAddImages = true, startsOnLast = false }) {
     const teacher = role === 'teacher';
     const byId = id => document.getElementById('board-' + id);
     const board = document.getElementById('board');
@@ -118,7 +119,7 @@
       };
 
       const editor = window.BoardEditor.create({ field: byId('editor'), view, desk });
-      const selection = window.BoardSelection.create({ canvas, zoom, view, desk, edit: object => gestures.edit(object) });
+      const selection = window.BoardSelection.create({ canvas, zoom, view, desk, stash, edit: object => gestures.edit(object) });
       const toolbar = window.BoardToolbar.create({ root: board, canvas,
         onSelect(name) {
           gestures?.cancel();

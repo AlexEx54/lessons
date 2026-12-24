@@ -27,6 +27,45 @@ const encode = value => {
 const decode = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
 let mounted = false;
 window.LessonNotes = { mount, isDirty: () => false, flush: async () => {} };
+// The tabs of the side panel. The plan comes first, the panels of the others are hidden until they are chosen.
+function createTabs(heading) {
+  const entries = [];
+  const tabs = document.createElement('div');
+  tabs.className = 'panel-tabs';
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Материалы урока');
+  heading.prepend(tabs);
+  function select(index) {
+    entries.forEach(({ button, panel }, i) => {
+      button.setAttribute('aria-selected', String(index === i));
+      button.tabIndex = index === i ? 0 : -1;
+      panel.hidden = index !== i;
+    });
+    document.getElementById('hide-plan').hidden = index > 0;
+  }
+  function addTab({ id, label, panel }) {
+    const index = entries.length, button = document.createElement('button');
+    Object.assign(button, { type: 'button', id, textContent: label });
+    button.setAttribute('role', 'tab');
+    button.setAttribute('aria-controls', panel.id);
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', id);
+    button.addEventListener('click', () => select(index));
+    button.addEventListener('keydown', event => {
+      const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: -1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = (next + entries.length) % entries.length;
+      select(target);
+      entries[target].button.focus();
+    });
+    entries.push({ button, panel });
+    tabs.append(button);
+    select(0);
+  }
+  return { addTab };
+}
+// Returns { addTab } for the other tabs of the side panel.
 // mode: 'class' — the shared notes of a session { id, role }; 'draft' — the notes of a lesson in its editor
 // { id, url }; any other — read-only { content }.
 function mount(options) {
@@ -37,39 +76,14 @@ function mount(options) {
   const heading = aside.querySelector('.lesson-plan__heading');
   heading.querySelector('strong').hidden = true;
   heading.classList.add('notes-heading');
-  const tabs = document.createElement('div');
-  tabs.className = 'panel-tabs';
-  tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', 'Материалы урока');
-  tabs.innerHTML = '<button type="button" role="tab" id="plan-tab" aria-controls="lesson-stages" aria-selected="true">План урока</button><button type="button" role="tab" id="notes-tab" aria-controls="lesson-notes" aria-selected="false" tabindex="-1">Заметки</button>';
-  heading.prepend(tabs);
+  const { addTab } = createTabs(heading);
+  addTab({ id: 'plan-tab', label: 'План', panel: plan });
   const panel = document.createElement('section');
   panel.id = 'lesson-notes';
   panel.className = 'lesson-notes';
-  panel.hidden = true;
-  panel.setAttribute('role', 'tabpanel');
-  panel.setAttribute('aria-labelledby', 'notes-tab');
   panel.innerHTML = '<div class="notes-status" role="status" aria-live="polite">Загружаем заметки…</div><div class="notes-presence" hidden></div><div class="notes-toolbar" role="toolbar" aria-label="Форматирование заметок"></div><div class="notes-editor"></div><p class="notes-hint"></p><button type="button" class="notes-retry" hidden>Повторить сохранение</button>';
-  plan.setAttribute('role', 'tabpanel');
-  plan.setAttribute('aria-labelledby', 'plan-tab');
   aside.append(panel);
-  const buttons = [...tabs.children];
-  const select = index => {
-    buttons.forEach((button, i) => { button.setAttribute('aria-selected', String(index === i)); button.tabIndex = index === i ? 0 : -1; });
-    plan.hidden = index === 1;
-    panel.hidden = index === 0;
-    document.getElementById('hide-plan').hidden = index === 1;
-  };
-  buttons.forEach((button, index) => {
-    button.addEventListener('click', () => select(index));
-    button.addEventListener('keydown', event => {
-      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-        event.preventDefault();
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - index;
-        select(next); buttons[next].focus();
-      }
-    });
-  });
+  addTab({ id: 'notes-tab', label: 'Заметки', panel });
   const label = panel.querySelector('.notes-status');
   const hint = panel.querySelector('.notes-hint');
   const retry = panel.querySelector('.notes-retry');
@@ -288,4 +302,5 @@ function mount(options) {
     createEditor(options.content || EMPTY_NOTES, null, false);
     status('Заметки к уроку'); hint.textContent = 'В каждом занятии будет своя копия этих заметок.';
   }
+  return { addTab };
 }

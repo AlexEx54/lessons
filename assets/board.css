@@ -331,6 +331,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-panel svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .board-actions, .board-sizes, .board-colors, .board-widths { display: flex; align-items: center; }
 .board-panel > :not([hidden]) ~ * { padding-left: 4px; border-left: 1px solid var(--line); }
+.board-panel .board-keep button { display: flex; align-items: center; width: auto; padding: 0 10px 0 8px; gap: 6px; font-weight: 600; white-space: nowrap; }
 .board-sizes button { font-weight: 650; }
 .board-sizes button:nth-child(1) { font-size: 12px; }
 .board-sizes button:nth-child(2) { font-size: 16px; }

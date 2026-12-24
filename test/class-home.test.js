@@ -12,13 +12,14 @@ const session = (id, minutes, patch) => ({ id, title: `Lesson ${id}`, level: 'A2
 async function open(pathname, overview, { ok = true, hash = '', respond } = {}) {
   const document = createDocument();
   // Mirrors the elements that class-home.html renders hidden.
-  for (const id of ['class-home', 'class-home-me', 'class-students', 'class-home-current', 'class-home-empty', 'class-home-cover', 'class-home-enter', 'class-home-all', 'class-sessions', 'class-sessions-empty', 'class-home-error']) document.getElementById(id).hidden = true;
+  for (const id of ['class-home', 'class-home-me', 'class-students', 'class-home-current', 'class-home-empty', 'class-home-cover', 'class-home-enter', 'class-home-all', 'class-sessions', 'class-sessions-empty', 'class-stash', 'class-home-error']) document.getElementById(id).hidden = true;
   for (const name of ['upcoming', 'past']) {
     const tab = document.getElementById(`class-sessions-tab-${name}`);
     tab.dataset.tab = name;
     tab.append(document.createElement('span'));
   }
-  const window = { location: { pathname, hash, assign: url => { window.location.assigned = url; } }, history: { replaceState: (_state, _title, url) => { window.location.hash = url; } } };
+  const stashes = [];
+  const window = { Stash: { create: options => { stashes.push(options); return { refresh() { options.refreshed = true; } }; } }, location: { pathname, hash, assign: url => { window.location.assigned = url; } }, history: { replaceState: (_state, _title, url) => { window.location.hash = url; } } };
   const requests = [];
   const fetch = async (url, options) => {
     if (options?.method !== 'POST') { requests.push(url); return { ok, json: async () => overview }; }
@@ -32,7 +33,7 @@ async function open(pathname, overview, { ok = true, hash = '', respond } = {}) 
     const [, text] = item.children[0].children;
     return { href: item.children[0].href, title: text.children[1].textContent, live: text.children[0].children.length > 0 };
   });
-  return { document, window, requests, byId, items };
+  return { document, window, requests, byId, items, stashes };
 }
 test('class home offers the running session with a big entry button and the list', async () => {
   const running = session('running', -10), lastWeek = session('last-week', -7 * 24 * 60);
@@ -52,6 +53,15 @@ test('class home offers the running session with a big entry button and the list
   assert.equal(byId('class-home-all').hidden, false);
   assert.equal(byId('class-home-all').href, `${classPath}/sessions`);
   assert.equal(byId('class-sessions').hidden, true);
+});
+test('the class home leads to the stash of the class', async () => {
+  const overview = { classId: 'class', className: 'Анна', current: null, upcoming: [], past: [] };
+  assert.equal((await open(classPath, overview)).byId('class-home-stash').href, `${classPath}/stash`);
+  const { byId, stashes: [stash] } = await open(`${classPath}/stash`, overview);
+  assert.deepEqual([stash.classId, stash.role, stash.refreshed, stash.container], ['class', 'student', true, byId('class-stash')]);
+  assert.deepEqual([byId('class-stash').hidden, byId('class-home').hidden], [false, true]);
+  // A group student without a name has no stash yet.
+  assert.equal((await open(`${classPath}/stash`, { ...overview, isGroup: true, students: [], me: null })).stashes.length, 0);
 });
 test('class home announces the nearest session, otherwise the latest past one or that none is scheduled yet', async () => {
   const next = session('next', 24 * 60, { cover: '' });

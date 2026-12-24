@@ -82,6 +82,18 @@
     return link;
   }
 
+  // A part of the card that opens under it by its button.
+  function panelOf(item, name, label) {
+    const panel = element('div', 'class-card__panel');
+    panel.id = `class-${name}-${item.id}`;
+    panel.hidden = true;
+    const toggle = button('page-action page-action--quiet class-card__toggle', label, name);
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', panel.id);
+    toggle.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>');
+    return { panel, toggle };
+  }
+
   function classCard(item) {
     const card = element('article', 'class-card');
     card.dataset.classId = item.id;
@@ -106,23 +118,16 @@
 
     const program = item.level && item.age ? programLink(item) : null;
 
-    const history = element('div', 'class-card__history');
-    history.id = `class-history-${item.id}`;
-    history.hidden = true;
-    const toggle = button('page-action page-action--quiet class-card__history-toggle', 'История', 'history');
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-controls', history.id);
-    toggle.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>');
+    const panels = [panelOf(item, 'history', 'История'), panelOf(item, 'stash', 'Копилка')];
     const actions = element('div', 'class-card__actions');
-    // A phone row says only «Запланировать», so «История» fits beside it. One label span keeps the words
-    // a single flex item of the button.
+    // A row of the list says only «Запланировать». One label span keeps the words a single flex item of the button.
     const plan = button('page-action page-action--soft', '', 'plan');
     const planLabel = element('span', '', 'Запланировать');
     planLabel.append(element('span', 'class-card__plan-object', ' занятие'));
     plan.append(planLabel);
-    actions.append(plan, toggle);
+    actions.append(plan, ...panels.map(({ toggle }) => toggle));
 
-    card.append(...[head, summary(item), program, actions, history].filter(Boolean));
+    card.append(...[head, summary(item), program, actions, ...panels.map(({ panel }) => panel)].filter(Boolean));
     return card;
   }
 
@@ -157,12 +162,20 @@
     }
   }
 
-  function toggleHistory(card, toggle) {
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    const panel = card.querySelector('.class-card__history');
-    toggle.setAttribute('aria-expanded', String(open));
-    panel.hidden = !open;
-    if (open) showHistory(panel, card.dataset.classId);
+  function showStash(panel, classId) {
+    panel.replaceChildren();
+    window.Stash.create({ classId, role: 'teacher', container: panel, notify: window.AppShell.showToast }).refresh();
+  }
+
+  // Only one panel of a card is open at a time.
+  function togglePanel(card, clicked, show) {
+    for (const toggle of card.querySelectorAll('.class-card__toggle')) {
+      const open = toggle === clicked && toggle.getAttribute('aria-expanded') !== 'true';
+      const panel = byId(toggle.getAttribute('aria-controls'));
+      toggle.setAttribute('aria-expanded', String(open));
+      panel.hidden = !open;
+      if (open) show(panel, card.dataset.classId);
+    }
   }
 
   // «е» and «ё» are one letter for the search: «Семён» is found by «семен».
@@ -267,6 +280,7 @@
     const losses = [
       item.held_count && `${counted(item.held_count, HELD_WORDS)} с заметками и чатом`,
       item.planned_count && counted(item.planned_count, PLANNED_WORDS),
+      'копилка класса',
       'постоянная ссылка для учеников',
     ].filter(Boolean);
     deleteDialog.querySelector('h3').textContent = `Удалить класс «${item.name}»?`;
@@ -312,7 +326,8 @@
     const item = classes.find(entry => entry.id === card.dataset.classId);
     if (control.dataset.action === 'plan') planSession(item.id);
     if (control.dataset.action === 'edit') openEdit(item);
-    if (control.dataset.action === 'history') toggleHistory(card, control);
+    if (control.dataset.action === 'history') togglePanel(card, control, showHistory);
+    if (control.dataset.action === 'stash') togglePanel(card, control, showStash);
   });
   // Tiles and rows share the card markup; the list class alone switches the layout.
   function showView(view) {

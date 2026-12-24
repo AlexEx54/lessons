@@ -55,6 +55,7 @@
   <link rel="stylesheet" href="/assets/components/card-row.css" />
   <link rel="stylesheet" href="/assets/lesson-publication.css" />
   <link rel="stylesheet" href="/assets/lesson-notes.css" />
+  <link rel="stylesheet" href="/assets/stash.css" />
   <link rel="stylesheet" href="/assets/session-call.css" />
   <link rel="stylesheet" href="/assets/board.css" />
 </head>
@@ -165,6 +166,7 @@
         </div>
         <nav class="lesson-plan__items" id="lesson-stages" aria-label="Стадии урока"></nav>
         <button class="hide-plan" id="hide-plan" type="button"><span>←</span> Hide plan</button>
+        <section class="lesson-stash" id="lesson-stash" hidden></section>
       </aside>
 
       <button class="show-plan" id="show-plan" type="button" hidden aria-label="Показать план урока">→</button>
@@ -370,6 +372,7 @@
   <script src="/assets/class-connection-diagnostics.js" defer></script>
   <script src="/assets/class-socket-liveness.js" defer></script>
   <script src="/assets/lesson-notes.bundle.js" defer></script>
+  <script src="/assets/stash.js" defer></script>
   <script src="/assets/class-pointer.js" defer></script>
   <script src="/assets/class-reactions.js" defer></script>
   <script src="/assets/class-celebrations.js" defer></script>

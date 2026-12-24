@@ -1,0 +1,46 @@
+/* «Копилка». The list fits a side panel of 240px and stretches on wider pages. The pages around it have different base
+   styles, so it brings its own. */
+.stash { --stash-ink: #292638; --stash-muted: #797489; --stash-accent: #6545f5; --stash-soft: #f2efff; --stash-line: #ece8f5; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; color: var(--stash-ink); font-size: 14px; line-height: 1.45; text-align: left; }
+.stash [hidden] { display: none; }
+:where(.stash) button { font: inherit; cursor: pointer; }
+.stash button:focus-visible, .stash a:focus-visible { outline: 2px solid var(--stash-accent); outline-offset: 2px; }
+.stash svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.stash__open { min-height: 40px; padding: 0 14px; border: 1px dashed #c8bdff; border-radius: 10px; color: var(--stash-accent); background: transparent; font-size: 13px; font-weight: 600; }
+.stash__open:hover { background: var(--stash-soft); }
+.stash__status { margin: 0; color: var(--stash-muted); font-size: 13px; line-height: 1.55; }
+.stash__status:empty { display: none; }
+
+.stash__form { display: grid; gap: 8px; width: 100%; }
+.stash__form textarea { width: 100%; padding: 9px 11px; resize: vertical; border: 1px solid #dcd6ee; border-radius: 9px; color: inherit; background: #fff; font: inherit; }
+.stash__form textarea:first-child { font-weight: 600; }
+.stash__form textarea:focus { border-color: var(--stash-accent); outline: none; box-shadow: 0 0 0 3px rgba(101, 69, 245, .14); }
+.stash__error { margin: 0; color: #b32949; font-size: 12px; }
+.stash__error:empty { display: none; }
+.stash__form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.stash__form-actions button { min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; color: var(--stash-muted); background: transparent; font-size: 13px; font-weight: 600; }
+.stash__form-actions button:hover { color: var(--stash-accent); }
+.stash__form-actions .stash__save { color: #fff; background: var(--stash-accent); }
+.stash__form-actions .stash__save:hover { color: #fff; background: #5232e0; }
+.stash__form-actions .stash__pick { display: flex; align-items: center; min-width: 0; margin-right: auto; padding: 0 6px; gap: 6px; }
+.stash__pick span { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stash__form button:disabled { opacity: .55; cursor: default; }
+
+.stash__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.stash__group h4 { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0 0 7px; gap: 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: normal; overflow-wrap: anywhere; }
+.stash__group h4 span { color: var(--stash-muted); font-weight: 500; }
+.stash__group ul { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; gap: 6px; list-style: none; }
+.stash__card { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; padding: 10px 12px; gap: 8px 12px; border: 1px solid var(--stash-line); border-radius: 12px; background: #fff; }
+.stash__picture { flex: none; overflow: hidden; width: 72px; height: 72px; border-radius: 8px; background: #f6f4fb; }
+.stash__picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.stash__words { flex: 1; min-width: 90px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.stash__words strong { display: block; font-weight: 650; }
+.stash__words p { margin: 1px 0 0; color: #5d586e; font-size: 13px; }
+.stash__words small { display: inline-block; margin-top: 5px; padding: 1px 8px; border-radius: 99px; color: var(--stash-accent); background: var(--stash-soft); font-size: 11px; font-weight: 600; }
+.stash__tools { display: flex; flex: none; margin: -4px -6px -4px 0; }
+.stash__icon { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; color: #a39db4; background: transparent; }
+.stash__icon:hover { color: var(--stash-accent); background: var(--stash-soft); }
+/* With a mouse the tools appear over the card they belong to. */
+@media (hover: hover) {
+  .stash__tools { position: absolute; top: 9px; right: 11px; border-radius: 8px; background: #fff; opacity: 0; transition: opacity 120ms ease; }
+  .stash__card:is(:hover, :focus-within) .stash__tools { opacity: 1; }
+}

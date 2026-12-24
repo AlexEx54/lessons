@@ -1,6 +1,6 @@
 /* The class home reuses the login card; this file adds the session card, the buttons and the session list. */
 .class-home__loading { margin: 0; color: #716889; font-weight: 600; }
-.class-home h1, .class-sessions h1, #class-home-error h1 { white-space: normal; }
+.class-home h1, .class-sessions h1, .class-stash h1, #class-home-error h1 { white-space: normal; }
 .class-home .login-card__intro { margin-bottom: 0; }
 
 .class-home__cover {
@@ -33,7 +33,10 @@
 .class-home__all { border: 1px solid #d9d2e9; background: #fff; color: #5b3fc0; }
 .class-home__all:hover { border-color: #b9a8ee; background: #f7f4ff; }
 
-.class-sessions { width: min(100%, 600px); }
+.class-sessions, .class-stash { width: min(100%, 600px); }
+.class-stash .stash { margin-top: 22px; }
+.class-stash__error { margin: 12px 0 0; color: #b32949; font-size: 14px; }
+.class-stash__error:empty { display: none; }
 .class-sessions__back { display: inline-block; margin-bottom: 18px; color: #7955dc; font-weight: 700; text-decoration: none; }
 .class-sessions__back:hover { text-decoration: underline; }
 

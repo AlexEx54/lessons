@@ -8,11 +8,13 @@
   // An underline lies a little below its words, a circle goes a little around them.
   const LINE_REACH = 32;
 
-  function create({ canvas, zoom, view, desk, edit }) {
+  // `stash(objects)` keeps the selected words and pictures for the future, where the class has a place for them.
+  function create({ canvas, zoom, view, desk, edit, stash }) {
     const byId = id => document.getElementById('board-' + id);
     const outline = byId('outline'), panel = byId('selection');
     const colors = panel.querySelector('.board-colors'), sizes = panel.querySelector('.board-sizes');
     let ids = new Set();
+    byId('keep').hidden = !stash;
 
     const objects = () => desk.objects().filter(object => ids.has(object.id));
     const single = () => ids.size === 1 ? objects()[0] : null;
@@ -123,6 +125,7 @@
       if (button.dataset.color) change({ color: button.dataset.color });
       else if (button.parentElement === sizes) change({ size: button.value });
       else ({
+        'board-stash': () => stash(withContents()),
         'board-edit': () => edit(single()),
         'board-duplicate': duplicate,
         'board-front': () => reorder(true),

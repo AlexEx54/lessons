@@ -33,7 +33,7 @@
   const reactions = window.ClassReactions?.create({ send });
   // The effect buttons live in the reaction picker, which steps aside so the celebration is in full view.
   const effects = window.ClassEffects?.create({ role, send, onCelebrate: () => reactions?.close() });
-  let panel = null, board = null, layout = 'task';
+  let panel = null, board = null, stash = null, layout = 'task';
   const adapters = window.ClassComponentAdapters;
   const status = byId('teacher-screen');
   status.disabled = true;
@@ -229,6 +229,7 @@
       if (['celebrate', 'snow'].includes(message.type)) { effects?.receive(message); return; }
       if (message.type === 'call-presence') { panel?.presence(message); return; }
       if (message.type === 'chat-message') { panel?.receiveChat(message.message); return; }
+      if (message.type === 'stash-changed') { stash?.refresh(); return; }
       if (message.type?.startsWith('board-')) { board?.receive(message); return; }
       if (message.type === 'presence') { receivePresence(message); return; }
       if (!['snapshot', 'action', 'action-error'].includes(message.type)) return;
@@ -240,6 +241,7 @@
         panel?.setWaiting(false);
         panel?.presence(message.callPresence);
         panel?.syncChat();
+        stash?.refresh();
         effects?.setConnected(true);
       }
       if (inFlight && (message.own || message.type === 'action-error')) {
@@ -314,10 +316,13 @@
       availableStageIds = payload.availableStageIds;
       isGroup = Boolean(payload.isGroup);
       panel = window.SessionPanel?.create({ sessionId, role, notify, group: isGroup });
-      board = window.Board?.create({ api: `/api/sessions/${sessionId}`, role, send, notify, place: window.BoardInLesson.create({ onModeChange: showBoard }) });
+      board = window.Board?.create({ api: `/api/sessions/${sessionId}`, role, send, notify,
+        place: window.BoardInLesson.create({ onModeChange: showBoard }), stash: objects => stash.saveObjects(objects) });
       if (payload.classPath) showClassLinks(payload.classPath);
       view.render(payload.lesson.content);
-      window.LessonNotes?.mount({ mode: 'class', id: sessionId, role });
+      const sidePanel = window.LessonNotes?.mount({ mode: 'class', id: sessionId, role });
+      stash = window.Stash?.create({ classId: payload.classId, role, sessionId, container: byId('lesson-stash'), notify });
+      sidePanel?.addTab({ id: 'stash-tab', label: 'Копилка', panel: byId('lesson-stash') });
       paint();
       connect();
     } catch (error) { showError(error.message); }

@@ -161,6 +161,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
 .lesson-plan__heading button { width: 30px; height: 30px; border-radius: 7px; background: transparent; color: #7d8298; font-size: 18px; }
 .lesson-plan__heading button:hover { background: #f6f5fb; }
 .lesson-plan__items { display: grid; gap: 5px; }
+.lesson-stash { padding: 0 2px; }
 
 /* Tabs of both side panels: the plan with the notes and the call with the chat. */
 .panel-tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; min-width: 0; border-bottom: 1px solid #eeeaf4; }

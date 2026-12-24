@@ -13,8 +13,8 @@ const snapshot = object => ({ revision: 1, pages: [{ id: 'first', objects: [obje
 const SAVE_DELAY_MS = 300;
 
 // `joined` is what the server says about the board when the page connects, `saved` is the board itself.
-// Finished changes are saved at once until a test calls `collect`.
-function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
+// Finished changes are saved at once until a test calls `collect`. `options` go to the board as they are.
+function fixture(t, role = 'teacher', { joined, saved = blank, options } = {}) {
   const { window } = new JSDOM(html, { runScripts: 'outside-only' });
   t.after(() => window.close());
   const { document } = window;
@@ -53,7 +53,7 @@ function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
   paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
   const board = window.Board.create({ api: '/api/sessions/session', role, notify: msg => notices.push(msg),
     send(batch) { ({ 'board-view': views, 'board-draft': drafts }[batch.type] ?? sent).push(structuredClone(batch)); return true; },
-    place: window.BoardInLesson.create({ onModeChange() {} }) });
+    place: window.BoardInLesson.create({ onModeChange() {} }), ...options });
   board.connect(joined);
   const click = id => el(id).click();
   // Like Enter on a focused button: there is no pointer.

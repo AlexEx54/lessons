@@ -620,3 +620,36 @@ test('everybody draws at once: unfinished work is seen by its author and left al
   f.key('Delete');
   assert.ok(f.changes().some(change => change.objectId === 'two'));
 });
+
+test('the selection goes to the stash only where the class has one, a frame with everything on it', async t => {
+  assert.ok((await open(t, word)).el('keep').hidden);
+  const stashed = [];
+  const f = fixture(t, 'teacher', { saved: board(note, frame, star), options: { stash: objects => stashed.push(objects.map(({ id }) => id)) } });
+  await f.open();
+  f.select(f.el('sheet').querySelector('[data-id="note"]'));
+  assert.ok(!f.el('keep').hidden);
+  f.click('stash');
+  assert.deepEqual(stashed, [['note']]);
+  assert.equal(f.sent.length, 0);
+});
+
+test('a free board stays open on its last sheet and shows it to the guests once it is read', async t => {
+  const pages = ['first', 'second'].map(id => ({ id, objects: [] }));
+  const place = { mode: 'board', attach() {}, show() {}, offer() {}, report() {} };
+  const f = fixture(t, 'teacher', { saved: { revision: 1, pages }, options: { api: '/api/boards/key', place, startsOnLast: true } });
+  f.el('sheet').closest('#board').hidden = false;
+  f.board.connect({ shared: true, locked: false, view: null });
+  assert.deepEqual(f.views, []);
+  await tick();
+  assert.deepEqual(f.requests, ['/api/boards/key/board?role=teacher']);
+  assert.match(f.el('count').textContent, /^Лист 2 из 2$/);
+  assert.deepEqual(f.views, [{ type: 'board-view', mode: 'board', pageId: 'second' }]);
+});
+
+test('a guest of a free board draws but adds no pictures', async t => {
+  const f = fixture(t, 'student', { joined: { shared: true, locked: false, view: null }, options: { canAddImages: false } });
+  await f.open();
+  assert.ok(f.el('image').hidden);
+  f.write('hello');
+  assert.equal(f.sent.length, 1);
+});
