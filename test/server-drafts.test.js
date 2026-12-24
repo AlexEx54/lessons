@@ -303,7 +303,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
 
   const miniSituation = created.content.stages[6].content[5];
   const miniSituationEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/mini-situation/grammar-focus-mini-situation';
+    + '/components/miniSituation/grammar-focus-mini-situation';
   const miniSituationUpdate = await fetch(miniSituationEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -329,7 +329,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   })).status, 400);
 
   const nestedSituationEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/illustrated-text-panels/grammar-focus-mini-situation-prompt';
+    + '/components/illustratedTextPanel/grammar-focus-mini-situation-prompt';
   const nestedSituationUpdate = await fetch(nestedSituationEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -340,7 +340,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.equal(savedNestedSituation.text, '**Updated camp prompt**');
   assert.equal(savedNestedSituation.backgroundColor, '#ECE6FF');
   const nestedPng = TINY_PNG;
-  const nestedImageResponse = await fetch(`${nestedSituationEndpoint}/pictures/leading/image`, {
+  const nestedImageResponse = await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/illustrated-text-panels/grammar-focus-mini-situation-prompt/pictures/leading/image`, {
     method: 'PUT',
     headers: { 'Content-Type': 'image/png', Cookie: firstAdminCookie },
     body: nestedPng,
@@ -354,7 +354,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   // Карточка внутри cardRow правится существующим эндпоинтом: обходчик
   // находит вложенного ребёнка без отдельного маршрута для ряда.
   const nestedCardEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}`
-    + '/markdown-cards/grammar-focus-challenge';
+    + '/components/markdownCard/grammar-focus-challenge';
   assert.equal((await fetch(nestedCardEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -772,19 +772,19 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     }),
   })).status, 404);
 
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/warm-up-teacher-note`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/warm-up-teacher-note`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: 'Guest edit' }),
   })).status, 401);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/warm-up-teacher-note`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/warm-up-teacher-note`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: teacherCookie },
     body: JSON.stringify({ text: 'Teacher edit' }),
   })).status, 403);
 
   const noteUpdateResponse = await fetch(
-    `${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/warm-up-teacher-note`,
+    `${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/warm-up-teacher-note`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -795,19 +795,19 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   const noteUpdate = (await noteUpdateResponse.json()).draft;
   assert.equal(noteUpdate.content.stages[0].content[0].text, '**Saved**\n\n- First\n- Second');
   assert.equal(noteUpdate.content.meta.title, 'Travel English');
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/warm-up-teacher-note`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/warm-up-teacher-note`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ text: '   ' }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/missing-note`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/missing-note`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ text: 'Missing' }),
   })).status, 404);
 
   const compositeNoteResponse = await fetch(
-    `${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/target-vocabulary-teacher-note`,
+    `${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/target-vocabulary-teacher-note`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -829,7 +829,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   ]);
 
   const blockUpdateResponse = await fetch(
-    `${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/target-vocabulary-teacher-note`,
+    `${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/target-vocabulary-teacher-note`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -850,7 +850,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     { title: 'Updated title', text: 'Updated text', tip: { text: 'Updated tip' } },
   );
   assert.equal((await fetch(
-    `${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/target-vocabulary-teacher-note`,
+    `${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/target-vocabulary-teacher-note`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -861,7 +861,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   )).status, 400);
 
   assert.equal((await fetch(
-    `${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/target-vocabulary-teacher-note`,
+    `${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/target-vocabulary-teacher-note`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -869,8 +869,8 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     },
   )).status, 400);
 
-  const markdownCardEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/markdown-cards/lead-in-suggested-answers-card`;
-  const quickRuleEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/markdown-cards/grammar-presentation-quick-rule`;
+  const markdownCardEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/markdownCard/lead-in-suggested-answers-card`;
+  const quickRuleEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/markdownCard/grammar-presentation-quick-rule`;
   assert.equal((await fetch(markdownCardEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -910,7 +910,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Title', text: '   ' }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/markdown-cards/missing-card`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/markdownCard/missing-card`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Missing', text: 'Missing' }),
@@ -949,13 +949,13 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     body: JSON.stringify({ title: 'Wrong shape', text: 'Cannot replace sections' }),
   })).status, 400);
 
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/task-prompts/warm-up-follow-up-prompt`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/taskPrompt/warm-up-follow-up-prompt`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'Guest', text: 'Edit', support: null }),
   })).status, 401);
   const promptUpdateResponse = await fetch(
-    `${baseUrl}/api/lesson-drafts/${created.id}/task-prompts/warm-up-follow-up-prompt`,
+    `${baseUrl}/api/lesson-drafts/${created.id}/components/taskPrompt/warm-up-follow-up-prompt`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -975,7 +975,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.equal(savedPrompt.variant, 'followUp');
   assert.equal(savedPrompt.title, 'Next questions:');
   assert.deepEqual(savedPrompt.support, { title: 'Useful language:', text: 'I think…' });
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/task-prompts/warm-up-follow-up-prompt`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/taskPrompt/warm-up-follow-up-prompt`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Next questions:', text: 'Question', support: { title: '', text: '' } }),
@@ -1039,7 +1039,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.match((await anagramImageResponse.json()).error, /Элемент «Анаграммы» не найден/);
   assert.deepEqual(draftAssets(), assetsBeforeAnagram);
 
-  const panelEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/illustrated-text-panels/lead-in-gamer-message`;
+  const panelEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/illustratedTextPanel/lead-in-gamer-message`;
   assert.equal((await fetch(panelEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -1066,7 +1066,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     body: JSON.stringify({ text: 'Text', backgroundColor: '#fff' }),
   })).status, 400);
 
-  const plainPanelEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/text-panels/lead-in-discussion-questions`;
+  const plainPanelEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/textPanel/lead-in-discussion-questions`;
   const plainPanelUpdateResponse = await fetch(plainPanelEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -1104,7 +1104,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     body: JSON.stringify({ text: 'Invalid', backgroundColor: '#FFFFFF', accentColor: '#6545F5', showBorder: 'no' }),
   })).status, 400);
 
-  const panelImageEndpoint = `${panelEndpoint}/pictures/leading/image`;
+  const panelImageEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/illustrated-text-panels/lead-in-gamer-message/pictures/leading/image`;
   assert.equal((await fetch(panelImageEndpoint, {
     method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: png,
   })).status, 401);
@@ -1205,7 +1205,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     method: 'DELETE', headers: { Cookie: firstAdminCookie },
   })).status, 200);
 
-  const audioPlayerEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/audio-player/listening-audio`;
+  const audioPlayerEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/components/audioPlayer/listening-audio`;
   const audioPlayerUpdateResponse = await fetch(audioPlayerEndpoint, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
@@ -1238,13 +1238,13 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ script: '**Markup**' }),
   })).status, 400);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/audio-player/missing-audio`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/audioPlayer/missing-audio`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Missing' }),
   })).status, 404);
 
-  const audioEndpoint = `${audioPlayerEndpoint}/audio`;
+  const audioEndpoint = `${baseUrl}/api/lesson-drafts/${created.id}/audio-player/listening-audio/audio`;
   const mp3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
   assert.equal((await fetch(audioEndpoint, {
     method: 'PUT', headers: { 'Content-Type': 'audio/mpeg' }, body: mp3,
@@ -1308,7 +1308,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}`, {
     headers: { Cookie: secondAdminCookie },
   })).status, 404);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/warm-up-teacher-note`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/warm-up-teacher-note`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: secondAdminCookie },
     body: JSON.stringify({ text: 'Foreign edit' }),
@@ -1331,7 +1331,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
   const statusDatabase = openDatabase(databasePath);
   statusDatabase.prepare("UPDATE lesson_drafts SET status = 'published' WHERE id = ?").run(created.id);
   statusDatabase.close();
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/teacher-notes/warm-up-teacher-note`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/teacherNote/warm-up-teacher-note`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ text: 'Published edit' }),
@@ -1349,7 +1349,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
       items: [{ id: 'question-one', question: 'Question?', followUp: 'Why?' }],
     }),
   })).status, 409);
-  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/task-prompts/warm-up-follow-up-prompt`, {
+  assert.equal((await fetch(`${baseUrl}/api/lesson-drafts/${created.id}/components/taskPrompt/warm-up-follow-up-prompt`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: firstAdminCookie },
     body: JSON.stringify({ title: 'Published', text: 'Edit', support: null }),

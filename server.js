@@ -80,20 +80,13 @@ const {
   findLessonDraftTemplate,
   listLessonDrafts,
   retryLessonDraft,
-  updateAudioPlayer,
   updateAudioPlayerAudio,
   updateVideoPlayerVideo,
   updateVideoPlayerQuestions,
-  updateIllustratedTextPanel,
   updateIllustratedTextPanelImage,
   updateDraftComponent,
-  updateMiniSituation,
-  updateMarkdownCard,
   updateItemImage,
-  updateTaskPrompt,
-  updateTeacherNote,
   updateTextReadingImage,
-  updateTextPanel,
   updateThisOrThatImage,
 } = require('./lib/lesson-draft-store.js');
 const {
@@ -776,45 +769,6 @@ function getLessonIdFromPath(pathname, prefix, suffix = '') {
   return decodeURIComponent(pathname.slice(prefix.length, end)).trim();
 }
 
-function getTeacherNoteRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/teacher-notes\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      noteId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getTaskPromptRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/task-prompts\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      promptId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getMarkdownCardRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/markdown-cards\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
 // The one address for every block whose form is listed in lib/draft-component-edits.js.
 function getDraftComponentRouteParams(pathname) {
   const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/components\/([^/]+)\/([^/]+)$/);
@@ -822,58 +776,6 @@ function getDraftComponentRouteParams(pathname) {
   try {
     const [draftId, type, componentId] = match.slice(1).map(part => decodeURIComponent(part).trim());
     return draftId && type && componentId ? { draftId, type, componentId } : null;
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getTextPanelRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/text-panels\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      panelId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getIllustratedTextPanelRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/illustrated-text-panels\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      panelId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getMiniSituationRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/mini-situation\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getAudioPlayerRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/audio-player\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    return {
-      draftId: decodeURIComponent(match[1]).trim(),
-      componentId: decodeURIComponent(match[2]).trim(),
-    };
   } catch (_error) {
     return null;
   }
@@ -2699,22 +2601,8 @@ async function handleRequest(req, res) {
   if (req.method === 'PATCH' && pathname.startsWith('/api/lesson-drafts/')) {
     const user = requireAdminAuth(req, res);
     if (!user) return;
-    const teacherNoteRoute = getTeacherNoteRouteParams(pathname);
-    const taskPromptRoute = getTaskPromptRouteParams(pathname);
-    const markdownCardRoute = getMarkdownCardRouteParams(pathname);
-    const componentRoute = getDraftComponentRouteParams(pathname);
-    const textPanelRoute = getTextPanelRouteParams(pathname);
-    const illustratedTextPanelRoute = getIllustratedTextPanelRouteParams(pathname);
-    const audioPlayerRoute = getAudioPlayerRouteParams(pathname);
-    const miniSituationRoute = getMiniSituationRouteParams(pathname);
-    if ((!teacherNoteRoute || !teacherNoteRoute.draftId || !teacherNoteRoute.noteId)
-      && (!taskPromptRoute || !taskPromptRoute.draftId || !taskPromptRoute.promptId)
-      && (!markdownCardRoute || !markdownCardRoute.draftId || !markdownCardRoute.componentId)
-      && !componentRoute
-      && (!textPanelRoute || !textPanelRoute.draftId || !textPanelRoute.panelId)
-      && (!illustratedTextPanelRoute || !illustratedTextPanelRoute.draftId || !illustratedTextPanelRoute.panelId)
-      && (!audioPlayerRoute || !audioPlayerRoute.draftId || !audioPlayerRoute.componentId)
-      && (!miniSituationRoute || !miniSituationRoute.draftId || !miniSituationRoute.componentId)) {
+    const route = getDraftComponentRouteParams(pathname);
+    if (!route) {
       json(res, 404, { error: 'Редактируемый компонент не найден.' });
       return;
     }
@@ -2728,80 +2616,9 @@ async function handleRequest(req, res) {
     }
 
     try {
-      let draft;
-      if (teacherNoteRoute) {
-        draft = updateTeacherNote({
-          id: teacherNoteRoute.draftId,
-          ownerAdminId: user.id,
-          noteId: teacherNoteRoute.noteId,
-          text: body.text,
-          retainedBlockIds: body.retainedBlockIds,
-          blocks: body.blocks,
-          addedBlocks: body.addedBlocks,
-        }, database);
-      } else if (taskPromptRoute) {
-        draft = updateTaskPrompt({
-          id: taskPromptRoute.draftId,
-          ownerAdminId: user.id,
-          promptId: taskPromptRoute.promptId,
-          title: body.title,
-          text: body.text,
-          support: body.support,
-        }, database);
-      } else if (markdownCardRoute) {
-        draft = updateMarkdownCard({
-          id: markdownCardRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: markdownCardRoute.componentId,
-          title: body.title,
-          text: body.text,
-          sections: body.sections,
-          icon: body.icon,
-          accentColor: body.accentColor,
-          studentVisibility: body.studentVisibility,
-        }, database);
-      } else if (componentRoute) {
-        draft = updateDraftComponent({
-          id: componentRoute.draftId, ownerAdminId: user.id,
-          type: componentRoute.type, componentId: componentRoute.componentId, changes: body,
-        }, database);
-      } else if (textPanelRoute) {
-        draft = updateTextPanel({
-          id: textPanelRoute.draftId,
-          ownerAdminId: user.id,
-          panelId: textPanelRoute.panelId,
-          text: body.text,
-          backgroundColor: body.backgroundColor,
-          accentColor: body.accentColor,
-          showBorder: body.showBorder,
-        }, database);
-      } else if (audioPlayerRoute) {
-        draft = updateAudioPlayer({
-          id: audioPlayerRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: audioPlayerRoute.componentId,
-          title: body.title,
-          script: body.script,
-        }, database);
-      } else if (miniSituationRoute) {
-        draft = updateMiniSituation({
-          id: miniSituationRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: miniSituationRoute.componentId,
-          title: body.title,
-          instruction: body.instruction,
-          sentenceCount: body.sentenceCount,
-        }, database);
-      } else {
-        draft = updateIllustratedTextPanel({
-          id: illustratedTextPanelRoute.draftId,
-          ownerAdminId: user.id,
-          panelId: illustratedTextPanelRoute.panelId,
-          text: body.text,
-          backgroundColor: body.backgroundColor,
-          label: body.label,
-        }, database);
-      }
+      const draft = updateDraftComponent({
+        id: route.draftId, ownerAdminId: user.id, type: route.type, componentId: route.componentId, changes: body,
+      }, database);
       json(res, 200, { draft });
     } catch (error) {
       json(res, error.statusCode || 500, { error: error.message || 'Не удалось сохранить компонент.' });

@@ -12,18 +12,11 @@ const {
   listLessonDrafts,
   publishLessonDraft,
   retryLessonDraft,
-  updateAudioPlayer,
   updateDraftComponent,
   updateAudioPlayerAudio,
-  updateIllustratedTextPanel,
   updateIllustratedTextPanelImage,
-  updateMiniSituation,
-  updateMarkdownCard,
   updateItemImage,
-  updateTaskPrompt,
-  updateTeacherNote,
   updateTextReadingImage,
-  updateTextPanel,
   updateThisOrThatImage,
 } = require('../lib/lesson-draft-store.js');
 const { createUser } = require('../lib/user-store.js');
@@ -89,27 +82,29 @@ test('teacher note content can be updated only in an owned review draft', () => 
   database.prepare('UPDATE lesson_drafts SET updated_at = ? WHERE id = ?')
     .run('2020-01-01T00:00:00.000Z', ready.id);
 
-  const updated = updateTeacherNote({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    noteId: 'note-1',
-    text: '  **Updated**\n\n- One\n- Two  ',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'note-1',
+    changes: { text: '  **Updated**\n\n- One\n- Two  ' },
   }, database);
   assert.equal(updated.content.stages[0].content[0].text, '**Updated**\n\n- One\n- Two');
   assert.notEqual(updated.updatedAt, '2020-01-01T00:00:00.000Z');
-  assert.throws(() => updateTeacherNote({
-    id: ready.id, ownerAdminId: outsider.id, noteId: 'note-1', text: 'Foreign',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'teacherNote', componentId: 'note-1',
+    changes: { text: 'Foreign' },
   }, database), /не найден/);
-  assert.throws(() => updateTeacherNote({
-    id: ready.id, ownerAdminId: owner.id, noteId: 'missing', text: 'Missing',
-  }, database), /не найдена/);
-  assert.throws(() => updateTeacherNote({
-    id: ready.id, ownerAdminId: owner.id, noteId: 'note-1', text: '   ',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'missing',
+    changes: { text: 'Missing' },
+  }, database), /не найден/);
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'note-1',
+    changes: { text: '   ' },
   }, database), /не может быть пустым/);
 
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateTeacherNote({
-    id: ready.id, ownerAdminId: owner.id, noteId: 'note-1', text: 'Too late',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'note-1',
+    changes: { text: 'Too late' },
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -119,8 +114,9 @@ test('teacher note update rejects malformed content and duplicate component ids'
   const owner = admin(database, 'invalid-notes');
   const malformedDraft = createLessonDraft({ ownerAdminId: owner.id, topic: 'Malformed', template: 'template-1' }, database);
   completeLessonDraft(malformedDraft.id, owner.id, { stages: [{ content: {} }] }, database);
-  assert.throws(() => updateTeacherNote({
-    id: malformedDraft.id, ownerAdminId: owner.id, noteId: 'note-1', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: malformedDraft.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'note-1',
+    changes: { text: 'Text' },
   }, database), /повреждена/);
 
   const duplicateDraft = createLessonDraft({ ownerAdminId: owner.id, topic: 'Duplicate', template: 'template-1' }, database);
@@ -130,8 +126,9 @@ test('teacher note update rejects malformed content and duplicate component ids'
       { content: [{ type: 'teacherNote', id: 'same-note', text: 'Two' }] },
     ],
   }, database);
-  assert.throws(() => updateTeacherNote({
-    id: duplicateDraft.id, ownerAdminId: owner.id, noteId: 'same-note', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: duplicateDraft.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'same-note',
+    changes: { text: 'Text' },
   }, database), /несколько/);
   database.close();
 });
@@ -149,36 +146,24 @@ test('composite teacher note update edits custom text and keeps only its own blo
     stages: [{ content: [{ type: 'teacherNote', id: 'composite-note', blocks }] }],
   }, database);
 
-  const updated = updateTeacherNote({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    noteId: 'composite-note',
-    text: ' My own note ',
-    retainedBlockIds: ['second-block'],
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'composite-note',
+    changes: { text: ' My own note ', retainedBlockIds: ['second-block'] },
   }, database).content.stages[0].content[0];
   assert.equal(updated.text, 'My own note');
   assert.deepEqual(updated.blocks, [blocks[1]]);
 
-  assert.throws(() => updateTeacherNote({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    noteId: 'composite-note',
-    text: 'Text',
-    retainedBlockIds: ['unknown-block'],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'composite-note',
+    changes: { text: 'Text', retainedBlockIds: ['unknown-block'] },
   }, database), /неизвестный подблок/);
-  assert.throws(() => updateTeacherNote({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    noteId: 'composite-note',
-    text: '',
-    retainedBlockIds: [],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'composite-note',
+    changes: { text: '', retainedBlockIds: [] },
   }, database), /текст или хотя бы один подблок/);
-  assert.throws(() => updateTeacherNote({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    noteId: 'composite-note',
-    text: 'Text',
-    retainedBlockIds: ['second-block', 'second-block'],
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'composite-note',
+    changes: { text: 'Text', retainedBlockIds: ['second-block', 'second-block'] },
   }, database), /повторяющиеся/);
   database.close();
 });
@@ -194,7 +179,10 @@ test('teacher note sub-blocks change icon, color and tip; new sub-blocks are add
   const ready = completeLessonDraft(pending.id, owner.id, {
     stages: [{ content: [{ type: 'teacherNote', id: 'styled-note', blocks: [first, second] }] }],
   }, database);
-  const update = changes => updateTeacherNote({ id: ready.id, ownerAdminId: owner.id, noteId: 'styled-note', ...changes }, database)
+  const update = changes => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'teacherNote', componentId: 'styled-note',
+    changes,
+  }, database)
     .content.stages[0].content[0];
 
   let note = update({ blocks: [{ ...first, icon: 'trophy', titleColor: '#2F80ED', tip: null }] });
@@ -225,13 +213,13 @@ test('task prompt fields and optional support can be updated in a review draft',
     }] }],
   }, database);
 
-  const withSupport = updateTaskPrompt({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    promptId: 'prompt-1',
-    title: ' Follow-up questions: ',
-    text: ' **Why?** ',
-    support: { title: ' Possible language: ', text: ' I think… ' },
+  const withSupport = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'taskPrompt', componentId: 'prompt-1',
+    changes: {
+      title: ' Follow-up questions: ',
+      text: ' **Why?** ',
+      support: { title: ' Possible language: ', text: ' I think… ' },
+    },
   }, database);
   const updated = withSupport.content.stages[0].content[0];
   assert.deepEqual(updated, {
@@ -243,20 +231,18 @@ test('task prompt fields and optional support can be updated in a review draft',
     support: { title: 'Possible language:', text: 'I think…' },
   });
 
-  const withoutSupport = updateTaskPrompt({
-    id: ready.id, ownerAdminId: owner.id, promptId: 'prompt-1', title: 'Next', text: 'Question', support: null,
+  const withoutSupport = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'taskPrompt', componentId: 'prompt-1',
+    changes: { title: 'Next', text: 'Question', support: null },
   }, database);
   assert.equal(withoutSupport.content.stages[0].content[0].support, undefined);
-  assert.throws(() => updateTaskPrompt({
-    id: ready.id, ownerAdminId: owner.id, promptId: 'prompt-1', title: '', text: 'Question', support: null,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'taskPrompt', componentId: 'prompt-1',
+    changes: { title: '', text: 'Question', support: null },
   }, database), /не могут быть пустыми/);
-  assert.throws(() => updateTaskPrompt({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    promptId: 'prompt-1',
-    title: 'Title',
-    text: 'Question',
-    support: { title: 'Support', text: '' },
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'taskPrompt', componentId: 'prompt-1',
+    changes: { title: 'Title', text: 'Question', support: { title: 'Support', text: '' } },
   }, database), /дополнительной секции/);
   database.close();
 });
@@ -273,12 +259,9 @@ test('markdown card title and text can be updated without changing presentation 
     }] }],
   }, database);
 
-  const updated = updateMarkdownCard({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'lead-in-answers',
-    title: ' Updated answers ',
-    text: '  1. **Updated**\n2. Personal answer.  ',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'lead-in-answers',
+    changes: { title: ' Updated answers ', text: '  1. **Updated**\n2. Personal answer.  ' },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'markdownCard',
@@ -289,32 +272,37 @@ test('markdown card title and text can be updated without changing presentation 
     accentColor: '#1EAD58',
     studentVisibility: 'controlled',
   });
-  const restyled = updateMarkdownCard({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'lead-in-answers',
-    title: 'Updated answers',
-    text: 'Text',
-    icon: 'trophy',
-    accentColor: '#6545f5',
-    studentVisibility: 'always',
+  const restyled = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'lead-in-answers',
+    changes: {
+      title: 'Updated answers',
+      text: 'Text',
+      icon: 'trophy',
+      accentColor: '#6545f5',
+      studentVisibility: 'always',
+    },
   }, database).content.stages[0].content[0];
   assert.deepEqual([restyled.icon, restyled.accentColor, restyled.studentVisibility], ['trophy', '#6545F5', 'always']);
-  assert.throws(() => updateMarkdownCard({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'lead-in-answers', title: 'Title', text: 'Text', icon: 'rocket',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'lead-in-answers',
+    changes: { title: 'Title', text: 'Text', icon: 'rocket' },
   }, database), /не могут быть пустыми или некорректными/);
-  assert.throws(() => updateMarkdownCard({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'lead-in-answers', title: '', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'lead-in-answers',
+    changes: { title: '', text: 'Text' },
   }, database), /не могут быть пустыми/);
-  assert.throws(() => updateMarkdownCard({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing', title: 'Title', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'missing',
+    changes: { title: 'Title', text: 'Text' },
   }, database), /не найден/);
-  assert.throws(() => updateMarkdownCard({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'lead-in-answers', title: 'Title', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'markdownCard', componentId: 'lead-in-answers',
+    changes: { title: 'Title', text: 'Text' },
   }, database), /Черновик урока не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateMarkdownCard({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'lead-in-answers', title: 'Title', text: 'Too late',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'lead-in-answers',
+    changes: { title: 'Title', text: 'Too late' },
   }, database), /только черновик на проверке/);
 
   const duplicatePending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Duplicates', template: 'template-1' }, database);
@@ -324,8 +312,9 @@ test('markdown card title and text can be updated without changing presentation 
       { content: [{ type: 'markdownCard', id: 'same-answers', title: 'Two', text: 'Two' }] },
     ],
   }, database);
-  assert.throws(() => updateMarkdownCard({
-    id: duplicate.id, ownerAdminId: owner.id, componentId: 'same-answers', title: 'Title', text: 'Text',
+  assert.throws(() => updateDraftComponent({
+    id: duplicate.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'same-answers',
+    changes: { title: 'Title', text: 'Text' },
   }, database), /несколько/);
   database.close();
 });
@@ -345,15 +334,15 @@ test('sectioned markdown cards can edit, add, remove, and reorder sections witho
     }] }],
   }, database);
 
-  const updated = updateMarkdownCard({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'quick-rule',
-    title: ' Updated Rule ',
-    sections: [
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'quick-rule',
+    changes: {
+      title: ' Updated Rule ',
+      sections: [
       { id: 'second-rule', title: ' SECOND UPDATED ', text: ' - Updated second ' },
       { id: 'section-3', title: 'THIRD', text: '- Third rule' },
     ],
+    },
   }, database).content.stages[0].content[0];
   assert.deepEqual(updated, {
     type: 'markdownCard', id: 'quick-rule', title: 'Updated Rule', layout: 'columns',
@@ -363,13 +352,18 @@ test('sectioned markdown cards can edit, add, remove, and reorder sections witho
     ],
     icon: 'bulb', accentColor: '#6545F5', studentVisibility: 'always',
   });
-  assert.throws(() => updateMarkdownCard({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'quick-rule', title: 'Rule', text: 'Wrong format',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'quick-rule',
+    changes: { title: 'Rule', text: 'Wrong format' },
   }, database), /Формат содержимого/);
-  assert.throws(() => updateMarkdownCard({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'quick-rule', title: 'Rule', sections: [
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'markdownCard', componentId: 'quick-rule',
+    changes: {
+      title: 'Rule',
+      sections: [
       { id: 'same', title: 'One', text: 'One' }, { id: 'same', title: 'Two', text: 'Two' },
     ],
+    },
   }, database), /не могут быть пустыми или некорректными/);
   database.close();
 });
@@ -1240,18 +1234,22 @@ test('task prompt update rejects missing, duplicate, and immutable draft targets
     ],
   }, database);
   const changes = { title: 'Title', text: 'Text', support: null };
-  assert.throws(() => updateTaskPrompt({
-    id: ready.id, ownerAdminId: owner.id, promptId: 'missing', ...changes,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'taskPrompt', componentId: 'missing',
+    changes,
   }, database), /не найден/);
-  assert.throws(() => updateTaskPrompt({
-    id: ready.id, ownerAdminId: owner.id, promptId: 'same-prompt', ...changes,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'taskPrompt', componentId: 'same-prompt',
+    changes,
   }, database), /несколько/);
-  assert.throws(() => updateTaskPrompt({
-    id: ready.id, ownerAdminId: outsider.id, promptId: 'same-prompt', ...changes,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'taskPrompt', componentId: 'same-prompt',
+    changes,
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateTaskPrompt({
-    id: ready.id, ownerAdminId: owner.id, promptId: 'same-prompt', ...changes,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'taskPrompt', componentId: 'same-prompt',
+    changes,
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -1267,46 +1265,44 @@ test('text panel content and background can be updated in an owned review draft'
     }] }],
   }, database);
 
-  const updated = updateTextPanel({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    panelId: 'panel-one',
-    text: ' **Updated** ',
-    backgroundColor: ' #abcdef ',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textPanel', componentId: 'panel-one',
+    changes: { text: ' **Updated** ', backgroundColor: ' #abcdef ' },
   }, database);
   assert.equal(updated.content.stages[0].content[0].text, '**Updated**');
   assert.equal(updated.content.stages[0].content[0].backgroundColor, '#ABCDEF');
   assert.equal(updated.content.stages[0].content[0].accentColor, undefined);
   assert.equal(updated.content.stages[0].content[0].showBorder, undefined);
-  const styled = updateTextPanel({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    panelId: 'panel-one',
-    text: '**Styled**',
-    backgroundColor: '#ffffff',
-    accentColor: ' #20a85b ',
-    showBorder: false,
+  const styled = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textPanel', componentId: 'panel-one',
+    changes: { text: '**Styled**', backgroundColor: '#ffffff', accentColor: ' #20a85b ', showBorder: false },
   }, database);
   assert.equal(styled.content.stages[0].content[0].accentColor, '#20A85B');
   assert.equal(styled.content.stages[0].content[0].showBorder, false);
-  assert.throws(() => updateTextPanel({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', text: '', backgroundColor: '#FFFFFF',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textPanel', componentId: 'panel-one',
+    changes: { text: '', backgroundColor: '#FFFFFF' },
   }, database), /не может быть пустым/);
-  assert.throws(() => updateTextPanel({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', text: 'Text', backgroundColor: '#fff',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textPanel', componentId: 'panel-one',
+    changes: { text: 'Text', backgroundColor: '#fff' },
   }, database), /#RRGGBB/);
-  assert.throws(() => updateTextPanel({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', text: 'Text', backgroundColor: '#FFFFFF', accentColor: '#123',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textPanel', componentId: 'panel-one',
+    changes: { text: 'Text', backgroundColor: '#FFFFFF', accentColor: '#123' },
   }, database), /#RRGGBB/);
-  assert.throws(() => updateTextPanel({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', text: 'Text', backgroundColor: '#FFFFFF', showBorder: 'no',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textPanel', componentId: 'panel-one',
+    changes: { text: 'Text', backgroundColor: '#FFFFFF', showBorder: 'no' },
   }, database), /boolean/);
-  assert.throws(() => updateTextPanel({
-    id: ready.id, ownerAdminId: outsider.id, panelId: 'panel-one', text: 'Text', backgroundColor: '#FFFFFF',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'textPanel', componentId: 'panel-one',
+    changes: { text: 'Text', backgroundColor: '#FFFFFF' },
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateTextPanel({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', text: 'Late', backgroundColor: '#FFFFFF',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textPanel', componentId: 'panel-one',
+    changes: { text: 'Late', backgroundColor: '#FFFFFF' },
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -1322,19 +1318,17 @@ test('illustrated text panel content and background update independently from pl
     ] }],
   }, database);
 
-  const updated = updateIllustratedTextPanel({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    panelId: 'illustrated-panel',
-    text: 'Updated illustration',
-    backgroundColor: '#abcdef',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'illustratedTextPanel', componentId: 'illustrated-panel',
+    changes: { text: 'Updated illustration', backgroundColor: '#abcdef' },
   }, database);
   assert.equal(updated.content.stages[0].content[0].text, 'Plain');
   assert.equal(updated.content.stages[0].content[1].text, 'Updated illustration');
   assert.equal(updated.content.stages[0].content[1].backgroundColor, '#ABCDEF');
-  assert.throws(() => updateTextPanel({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'illustrated-panel', text: 'Wrong type', backgroundColor: '#FFFFFF',
-  }, database), /не найдена/);
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'textPanel', componentId: 'illustrated-panel',
+    changes: { text: 'Wrong type', backgroundColor: '#FFFFFF' },
+  }, database), /не найден/);
   database.close();
 });
 
@@ -1349,8 +1343,9 @@ test('scene panel label is saved, removed and allowed only in the scene and post
       { type: 'illustratedTextPanel', id: 'poster-panel', text: 'Poster', backgroundColor: '#252A38', layout: 'poster' },
     ] }],
   }, database);
-  const save = (panelId, label) => updateIllustratedTextPanel({
-    id: ready.id, ownerAdminId: owner.id, panelId, text: 'Text', backgroundColor: '#252A38', label,
+  const save = (panelId, label) => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'illustratedTextPanel', componentId: panelId,
+    changes: { text: 'Text', backgroundColor: '#252A38', label },
   }, database).content.stages[0].content;
 
   assert.equal(save('scene-panel', ' The Situation ')[0].label, 'The Situation');
@@ -1507,11 +1502,9 @@ test('audio player title and audio slot can be updated only in an owned review d
     }] }],
   }, database);
 
-  const updated = updateAudioPlayer({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'listening-audio',
-    title: '  Play the dialogue  ',
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'listening-audio',
+    changes: { title: '  Play the dialogue  ' },
   }, database);
   assert.deepEqual(updated.content.stages[0].content[0], {
     type: 'audioPlayer',
@@ -1520,12 +1513,9 @@ test('audio player title and audio slot can be updated only in an owned review d
     script: 'Alex: Hello.\nMia: Hi.',
   });
 
-  const transcriptUpdated = updateAudioPlayer({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'listening-audio',
-    title: '  Play the updated dialogue  ',
-    script: '  Alex: Updated.\nMia: Saved.  ',
+  const transcriptUpdated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'listening-audio',
+    changes: { title: '  Play the updated dialogue  ', script: '  Alex: Updated.\nMia: Saved.  ' },
   }, database);
   assert.deepEqual(transcriptUpdated.content.stages[0].content[0], {
     type: 'audioPlayer',
@@ -1546,20 +1536,25 @@ test('audio player title and audio slot can be updated only in an owned review d
   assert.equal(removed.previousAudioSrc, '/audio.mp3');
   assert.equal(removed.draft.content.stages[0].content[0].audioSrc, undefined);
 
-  assert.throws(() => updateAudioPlayer({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'listening-audio', title: '',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'listening-audio',
+    changes: { title: '' },
   }, database), /requires title/);
-  assert.throws(() => updateAudioPlayer({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'listening-audio', script: '  ',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'listening-audio',
+    changes: { script: '  ' },
   }, database), /requires script/);
-  assert.throws(() => updateAudioPlayer({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'listening-audio', script: '**Markup**',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'listening-audio',
+    changes: { script: '**Markup**' },
   }, database), /HTML or Markdown in script/);
-  assert.throws(() => updateAudioPlayer({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'listening-audio', title: 'Title',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'audioPlayer', componentId: 'listening-audio',
+    changes: { title: 'Title' },
   }, database), /Черновик урока не найден/);
-  assert.throws(() => updateAudioPlayer({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing-audio', title: 'Title',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'missing-audio',
+    changes: { title: 'Title' },
   }, database), /не найден/);
 
   const duplicatePending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Duplicate audio', template: 'template-1' }, database);
@@ -1569,13 +1564,15 @@ test('audio player title and audio slot can be updated only in an owned review d
       { content: [{ type: 'audioPlayer', id: 'same-audio', title: 'Two', script: 'Two' }] },
     ],
   }, database);
-  assert.throws(() => updateAudioPlayer({
-    id: duplicate.id, ownerAdminId: owner.id, componentId: 'same-audio', title: 'Title',
+  assert.throws(() => updateDraftComponent({
+    id: duplicate.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'same-audio',
+    changes: { title: 'Title' },
   }, database), /несколько/);
 
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateAudioPlayer({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'listening-audio', title: 'Late',
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'listening-audio',
+    changes: { title: 'Late' },
   }, database), /только черновик на проверке/);
   assert.throws(() => updateAudioPlayerAudio({
     id: ready.id, ownerAdminId: owner.id, componentId: 'listening-audio', audioSrc: '/late.mp3',
@@ -1724,13 +1721,9 @@ test('mini situation copy and slots update without clobbering the nested situati
     }] }],
   }, database);
 
-  const updated = updateMiniSituation({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'grammar-focus-mini-situation',
-    title: ' Task 3. Updated ',
-    instruction: ' Write 3 sentences. ',
-    sentenceCount: 3,
+  const updated = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'miniSituation', componentId: 'grammar-focus-mini-situation',
+    changes: { title: ' Task 3. Updated ', instruction: ' Write 3 sentences. ', sentenceCount: 3 },
   }, database).content.stages[0].content[0];
   assert.equal(updated.title, 'Task 3. Updated');
   assert.equal(updated.instruction, 'Write 3 sentences.');
@@ -1738,12 +1731,9 @@ test('mini situation copy and slots update without clobbering the nested situati
   assert.equal(updated.situation.text, 'Original situation');
   assert.equal(updated.situation.leadingPicture.imageSrc, '/tent.png');
 
-  const situation = updateIllustratedTextPanel({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    panelId: 'grammar-focus-mini-situation-prompt',
-    text: 'Updated situation',
-    backgroundColor: '#ece6ff',
+  const situation = updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'illustratedTextPanel', componentId: 'grammar-focus-mini-situation-prompt',
+    changes: { text: 'Updated situation', backgroundColor: '#ece6ff' },
   }, database).content.stages[0].content[0].situation;
   assert.equal(situation.text, 'Updated situation');
   assert.equal(situation.backgroundColor, '#ECE6FF');
@@ -1762,26 +1752,22 @@ test('mini situation copy and slots update without clobbering the nested situati
     '/tent-2.png',
   );
 
-  assert.throws(() => updateMiniSituation({
-    id: ready.id,
-    ownerAdminId: owner.id,
-    componentId: 'grammar-focus-mini-situation',
-    title: 'Too few',
-    instruction: 'Write.',
-    sentenceCount: 2,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'miniSituation', componentId: 'grammar-focus-mini-situation',
+    changes: { title: 'Too few', instruction: 'Write.', sentenceCount: 2 },
   }, database), /between 3 and 8/);
-  assert.throws(() => updateMiniSituation({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'grammar-focus-mini-situation',
-    title: 'Task', instruction: 'Write.', sentenceCount: 4,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: outsider.id, type: 'miniSituation', componentId: 'grammar-focus-mini-situation',
+    changes: { title: 'Task', instruction: 'Write.', sentenceCount: 4 },
   }, database), /не найден/);
-  assert.throws(() => updateMiniSituation({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'missing',
-    title: 'Task', instruction: 'Write.', sentenceCount: 4,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'miniSituation', componentId: 'missing',
+    changes: { title: 'Task', instruction: 'Write.', sentenceCount: 4 },
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateMiniSituation({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'grammar-focus-mini-situation',
-    title: 'Late', instruction: 'Write.', sentenceCount: 4,
+  assert.throws(() => updateDraftComponent({
+    id: ready.id, ownerAdminId: owner.id, type: 'miniSituation', componentId: 'grammar-focus-mini-situation',
+    changes: { title: 'Late', instruction: 'Write.', sentenceCount: 4 },
   }, database), /только черновик на проверке/);
   database.close();
 });

@@ -199,7 +199,7 @@ test('template two creation and editing update the answer key atomically', async
   assert.equal(savedCorrectionKey.title, 'Answer key');
   assert.equal(savedCorrectionKey.studentVisibility, 'teacherOnly');
   assert.match(savedCorrectionKey.sections[0].text, /Leo used to play games\. \/ Leo used to play video games\./);
-  const keyPatch = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/markdown-cards/${savedCorrectionKey.id}`, {
+  const keyPatch = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/markdownCard/${savedCorrectionKey.id}`, {
     method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'Wrong', sections: savedCorrectionKey.sections }),
   });
@@ -232,7 +232,7 @@ test('template two creation and editing update the answer key atomically', async
   for (const [component, route, changes] of [
     [prediction, 'components/multipleChoice', { title: 'Updated prediction', instruction: prediction.instruction,
       items: [{ ...prediction.items[0], options: ['A superhero', 'A lizard', 'A teenager'] }] }],
-    [discussion, 'markdown-cards', { title: discussion.title,
+    [discussion, 'components/markdownCard', { title: discussion.title,
       sections: discussion.sections.map(section => ({ ...section, text: section.text + ' More.' })) }],
   ]) {
     const edited = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/${route}/${component.id}`, {
@@ -259,7 +259,7 @@ test('template two creation and editing update the answer key atomically', async
   assert.deepEqual(grammarSaved[6], grammar[6]);
   const sections = structuredClone(grammar[6].sections);
   sections[1].text = 'Correct sentences: 3, 5, 6.';
-  const grammarKeyResponse = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/markdown-cards/${grammar[6].id}`, {
+  const grammarKeyResponse = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/markdownCard/${grammar[6].id}`, {
     method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: grammar[6].title, sections }),
   });
@@ -332,7 +332,7 @@ test('template two creation and editing update the answer key atomically', async
   assert.equal(saved[1].items[0].answer, 'powerful');
   assert.match(saved[2].text, /\*\*powerful\*\*/);
   assert.equal(saved[2].studentVisibility, 'teacherOnly');
-  const keyEdit = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/markdown-cards/${saved[2].id}`, {
+  const keyEdit = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/markdownCard/${saved[2].id}`, {
     method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'Wrong key', text: 'Wrong answer' }),
   });
@@ -357,7 +357,7 @@ test('template two creation and editing update the answer key atomically', async
   const factSaved = (await factResponse.json()).draft.content.stages[1].content;
   assert.match(factSaved[3].text, /1\. \*\*MYTH\*\* — He has got a black cape/);
   assert.match(factSaved[3].text, /GUESS/);
-  const factKeyEdit = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/markdown-cards/${factSaved[3].id}`, {
+  const factKeyEdit = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/markdownCard/${factSaved[3].id}`, {
     method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'Wrong key', text: 'Wrong answer' }),
   });

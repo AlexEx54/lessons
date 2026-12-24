@@ -123,22 +123,8 @@
   const ANSWER_KEY_TYPES = ['oddOneOut', 'factOrMyth', 'sentenceCorrection'];
 
   const componentOptions = {
-    teacherNote: () => ({
-      onSave: state.draftStatus === 'review' ? saveTeacherNote : undefined,
-      onDirtyChange: (dirty, noteId) => {
-        if (dirty) state.dirtyComponents.add(noteId);
-        else state.dirtyComponents.delete(noteId);
-      },
-      onError: showToast,
-    }),
-    taskPrompt: () => ({
-      onSave: state.draftStatus === 'review' ? saveTaskPrompt : undefined,
-      onDirtyChange: (dirty, promptId) => {
-        if (dirty) state.dirtyComponents.add(promptId);
-        else state.dirtyComponents.delete(promptId);
-      },
-      onError: showToast,
-    }),
+    teacherNote: () => formOptions('teacherNote'),
+    taskPrompt: () => formOptions('taskPrompt'),
     thisOrThat: () => ({
       onUpload: state.draftStatus === 'review' ? uploadThisOrThatImage : undefined,
       onDelete: state.draftStatus === 'review' ? deleteThisOrThatImage : undefined,
@@ -165,32 +151,16 @@
     selfAssessment: () => formOptions('selfAssessment'),
     embeddedActivity: () => formOptions('embeddedActivity'),
     homeworkWriting: () => formOptions('homeworkWriting'),
-    textPanel: () => ({
-      onSave: state.draftStatus === 'review' ? saveTextPanel : undefined,
-      onDirtyChange: (dirty, panelId) => {
-        if (dirty) state.dirtyComponents.add(panelId);
-        else state.dirtyComponents.delete(panelId);
-      },
-      onMessage: showToast,
-    }),
+    textPanel: () => ({ ...formOptions('textPanel'), onMessage: showToast }),
     illustratedTextPanel: () => ({
-      onSave: state.draftStatus === 'review' ? saveIllustratedTextPanel : undefined,
-      onDirtyChange: (dirty, panelId) => {
-        if (dirty) state.dirtyComponents.add(panelId);
-        else state.dirtyComponents.delete(panelId);
-      },
+      ...formOptions('illustratedTextPanel'),
       onUpload: state.draftStatus === 'review' ? uploadIllustratedTextPanelImage : undefined,
       onDelete: state.draftStatus === 'review' ? deleteIllustratedTextPanelImage : undefined,
       onMessage: showToast,
     }),
     miniSituation: () => ({
-      onSave: state.draftStatus === 'review' ? saveMiniSituation : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-      onSituationSave: state.draftStatus === 'review' ? saveIllustratedTextPanel : undefined,
+      ...formOptions('miniSituation'),
+      onSituationSave: formOptions('illustratedTextPanel').onSave,
       onSituationUpload: state.draftStatus === 'review' ? uploadIllustratedTextPanelImage : undefined,
       onSituationDelete: state.draftStatus === 'review' ? deleteIllustratedTextPanelImage : undefined,
       onMessage: showToast,
@@ -215,40 +185,18 @@
     videoPlayer: () => ({
       viewerRole: 'teacher',
       onSaveQuestions: state.draftStatus === 'review' ? saveVideoQuestions : undefined,
-      onDirtyChange: (dirty, id) => { if (dirty) state.dirtyComponents.add(id); else state.dirtyComponents.delete(id); },
+      onDirtyChange: trackDirty,
       onUpload: state.draftStatus === 'review' ? (file, id) => updateVideo('PUT', id, file) : undefined,
       onDelete: state.draftStatus === 'review' ? id => updateVideo('DELETE', id) : undefined,
     }),
     audioPlayer: () => ({
-      onSave: state.draftStatus === 'review' ? saveAudioPlayer : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
+      ...formOptions('audioPlayer'),
       onUpload: state.draftStatus === 'review' ? uploadAudioPlayerAudio : undefined,
       onDelete: state.draftStatus === 'review' ? deleteAudioPlayerAudio : undefined,
       onMessage: showToast,
     }),
-    markdownCard: () => ({
-      viewerRole: 'teacher',
-      studentVisible: false,
-      onSave: state.draftStatus === 'review' ? saveMarkdownCard : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
-    cardRow: () => ({
-      viewerRole: 'teacher',
-      studentVisible: false,
-      onSave: state.draftStatus === 'review' ? saveMarkdownCard : undefined,
-      onDirtyChange: (dirty, componentId) => {
-        if (dirty) state.dirtyComponents.add(componentId);
-        else state.dirtyComponents.delete(componentId);
-      },
-      onError: showToast,
-    }),
+    markdownCard: () => ({ viewerRole: 'teacher', studentVisible: false, ...formOptions('markdownCard') }),
+    cardRow: () => ({ viewerRole: 'teacher', studentVisible: false, ...formOptions('markdownCard') }),
   };
 
   function showToast(message) {
@@ -285,28 +233,12 @@
     return match || null;
   }
 
-  function findTeacherNote(lesson, noteId) {
-    return findComponent(lesson, 'teacherNote', noteId);
-  }
-
-  function findTaskPrompt(lesson, promptId) {
-    return findComponent(lesson, 'taskPrompt', promptId);
-  }
-
   function findThisOrThat(lesson, componentId) {
     return findComponent(lesson, 'thisOrThat', componentId);
   }
 
-  function findTextPanel(lesson, panelId) {
-    return findComponent(lesson, 'textPanel', panelId);
-  }
-
   function findIllustratedTextPanel(lesson, panelId) {
     return findComponent(lesson, 'illustratedTextPanel', panelId);
-  }
-
-  function findMiniSituation(lesson, componentId) {
-    return findComponent(lesson, 'miniSituation', componentId);
   }
 
   function findTextReading(lesson, componentId) {
@@ -315,10 +247,6 @@
 
   function findAudioPlayer(lesson, componentId) {
     return findComponent(lesson, 'audioPlayer', componentId);
-  }
-
-  function findMarkdownCard(lesson, componentId) {
-    return findComponent(lesson, 'markdownCard', componentId);
   }
 
   function thisOrThatImageUrl(componentId, itemId, optionId) {
@@ -525,181 +453,6 @@
 
   function deleteAudioPlayerAudio(componentId) {
     return updateAudioPlayerAudio('DELETE', componentId);
-  }
-
-  async function saveTeacherNote(changes, noteId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/teacher-notes/${encodeURIComponent(noteId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Teacher’s Notes.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const savedNote = findTeacherNote(state.lesson, noteId);
-      if (!savedNote) throw new Error('Сохранённая Teacher’s Notes не найдена в черновике.');
-      showToast('Teacher’s Notes сохранена.');
-      return savedNote;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Teacher’s Notes.');
-      throw error;
-    }
-  }
-
-  async function saveTaskPrompt(changes, promptId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/task-prompts/${encodeURIComponent(promptId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить блок задания.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const savedPrompt = findTaskPrompt(state.lesson, promptId);
-      if (!savedPrompt) throw new Error('Сохранённый блок задания не найден в черновике.');
-      showToast('Блок задания сохранён.');
-      return savedPrompt;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить блок задания.');
-      throw error;
-    }
-  }
-
-  async function saveTextPanel(changes, panelId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/text-panels/${encodeURIComponent(panelId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить текстовую панель.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const savedPanel = findTextPanel(state.lesson, panelId);
-      if (!savedPanel) throw new Error('Сохранённая текстовая панель не найдена в черновике.');
-      showToast('Текстовая панель сохранена.');
-      return savedPanel;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить текстовую панель.');
-      throw error;
-    }
-  }
-
-  async function saveMiniSituation(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/mini-situation/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить Mini Situation.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findMiniSituation(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый Mini Situation не найден в черновике.');
-      showToast('Mini Situation сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить Mini Situation.');
-      throw error;
-    }
-  }
-
-  async function saveIllustratedTextPanel(changes, panelId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/illustrated-text-panels/${encodeURIComponent(panelId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить иллюстрированную текстовую панель.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const savedPanel = findIllustratedTextPanel(state.lesson, panelId);
-      if (!savedPanel) throw new Error('Сохранённая иллюстрированная текстовая панель не найдена в черновике.');
-      showToast('Иллюстрированная текстовая панель сохранена.');
-      return savedPanel;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить иллюстрированную текстовую панель.');
-      throw error;
-    }
-  }
-
-  async function saveAudioPlayer(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/audio-player/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить аудиоплеер.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findAudioPlayer(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённый аудиоплеер не найден в черновике.');
-      showToast('Аудиоплеер сохранён.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить аудиоплеер.');
-      throw error;
-    }
-  }
-
-  async function saveMarkdownCard(changes, componentId) {
-    try {
-      const response = await fetch(
-        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/markdown-cards/${encodeURIComponent(componentId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(changes),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить карточку.');
-      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
-      state.lesson = payload.draft.content;
-      state.draftStatus = payload.draft.status;
-      const saved = findMarkdownCard(state.lesson, componentId);
-      if (!saved) throw new Error('Сохранённая карточка не найдена в черновике.');
-      showToast('Карточка сохранена.');
-      return saved;
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить карточку.');
-      throw error;
-    }
   }
 
   // Saves the form of any block listed in lib/draft-component-edits.js.
