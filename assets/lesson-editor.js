@@ -57,21 +57,22 @@
     syncImageGenerationBannerHeight();
   }
 
+  // Puts the pictures drawn since the last look into the lesson; says whether there were any.
   function mergeGeneratedImages(target, fresh) {
-    if (!target || !fresh || typeof target !== 'object' || typeof fresh !== 'object') return;
-    if (!Array.isArray(target) && !Array.isArray(fresh)
-      && typeof target.imagePrompt === 'string'
+    if (!target || !fresh || typeof target !== 'object' || typeof fresh !== 'object'
+      || Array.isArray(target) !== Array.isArray(fresh)) return false;
+    let changed = false;
+    if (typeof target.imagePrompt === 'string'
       && target.imagePrompt.trim() === String(fresh.imagePrompt || '').trim()
-      && typeof fresh.imageSrc === 'string' && fresh.imageSrc.trim()) {
+      && typeof fresh.imageSrc === 'string' && fresh.imageSrc.trim()
+      && target.imageSrc !== fresh.imageSrc) {
       target.imageSrc = fresh.imageSrc;
+      changed = true;
     }
-    if (Array.isArray(target) && Array.isArray(fresh)) {
-      target.forEach((item, index) => mergeGeneratedImages(item, fresh[index]));
-      return;
+    for (const key of Object.keys(target)) {
+      if (mergeGeneratedImages(target[key], fresh[key])) changed = true;
     }
-    if (!Array.isArray(target) && !Array.isArray(fresh)) {
-      Object.keys(target).forEach(key => mergeGeneratedImages(target[key], fresh[key]));
-    }
+    return changed;
   }
 
   function scheduleImageGenerationPoll() {
@@ -89,8 +90,9 @@
       if (!response.ok || !payload.draft) throw new Error(payload.error || 'Не удалось обновить изображения.');
       state.imageGeneration = payload.draft.imageGeneration;
       if (state.lesson && payload.draft.content) {
-        mergeGeneratedImages(state.lesson, payload.draft.content);
-        if (state.dirtyComponents.size === 0) renderStageContent(state.lesson.stages[state.activeIndex]);
+        const changed = mergeGeneratedImages(state.lesson, payload.draft.content);
+        // Drawn anew, a stage starts its games and answers over.
+        if (changed && state.dirtyComponents.size === 0) renderStageContent(state.lesson.stages[state.activeIndex]);
       }
       updateImageGenerationBanner();
     } catch (_error) {
