@@ -132,6 +132,7 @@
     }),
     matchWords: () => ({ ...itemImageOptions('matchWords'), viewerRole: 'teacher' }),
     anagrams: () => itemImageOptions('anagrams'),
+    fastWords: () => ({ ...itemImageOptions('fastWords'), viewerRole: 'teacher' }),
     dropdownChoice: () => formOptions('dropdownChoice'),
     gapFill: () => formOptions('gapFill'),
     sentenceMatching: () => ({ viewerRole: 'teacher', ...formOptions('sentenceMatching') }),
@@ -290,6 +291,7 @@
   const ITEM_IMAGE_COMPONENTS = {
     matchWords: { path: 'match-words', name: 'Match the Words' },
     anagrams: { path: 'anagrams', name: 'Анаграммы' },
+    fastWords: { path: 'fast-words', name: 'Быстрые слова' },
   };
 
   function itemImageOptions(type) {

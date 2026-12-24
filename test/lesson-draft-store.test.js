@@ -1651,7 +1651,7 @@ test('match words image URL can be added and removed only from an owned review d
   database.close();
 });
 
-test('anagram pictures are replaced per word, one file per prompt, only in an owned review draft', () => {
+test('pictures of word games are replaced per word, one file per prompt, only in an owned review draft', () => {
   const database = openDatabase(':memory:');
   const owner = admin(database, 'anagram-image-owner');
   const outsider = admin(database, 'anagram-image-outsider');
@@ -1669,6 +1669,10 @@ test('anagram pictures are replaced per word, one file per prompt, only in an ow
       type: 'matchWords',
       id: 'match-words',
       items: [{ id: 'word-1', term: 'Sofa', imagePrompt: 'A sofa' }],
+    }, {
+      type: 'fastWords',
+      id: 'fast-words',
+      items: [{ id: 'word-1', word: 'sofa', imagePrompt: 'A sofa' }],
     }] }],
   }, database);
   const update = (fields, by = owner) => updateItemImage({
@@ -1678,14 +1682,14 @@ test('anagram pictures are replaced per word, one file per prompt, only in an ow
 
   const added = update({ imageSrc: '/sofa-one.webp' });
   assert.deepEqual(added.unusedImageSrcs, []);
-  assert.deepEqual(pictures(added.draft), ['/sofa-one.webp', '/sofa-one.webp']);
+  assert.deepEqual(pictures(added.draft), ['/sofa-one.webp', '/sofa-one.webp', '/sofa-one.webp']);
   assert.equal(added.draft.content.stages[0].content[0].items[1].imageSrc, undefined);
-  const replaced = update({ imageSrc: '/sofa-two.webp' });
+  const replaced = update({ componentType: 'fastWords', componentId: 'fast-words', imageSrc: '/sofa-two.webp' });
   assert.deepEqual(replaced.unusedImageSrcs, ['/sofa-one.webp']);
-  assert.deepEqual(pictures(replaced.draft), ['/sofa-two.webp', '/sofa-two.webp']);
+  assert.deepEqual(pictures(replaced.draft), ['/sofa-two.webp', '/sofa-two.webp', '/sofa-two.webp']);
   const removed = update({ imageSrc: null });
   assert.deepEqual(removed.unusedImageSrcs, ['/sofa-two.webp']);
-  assert.deepEqual(pictures(removed.draft), [undefined, undefined]);
+  assert.deepEqual(pictures(removed.draft), [undefined, undefined, undefined]);
 
   assert.throws(() => update({ imageSrc: '/other.webp' }, outsider), /Черновик урока не найден/);
   assert.throws(() => update({ itemId: 'missing', imageSrc: '/missing.webp' }), /Элемент «Анаграммы» не найден/);

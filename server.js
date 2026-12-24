@@ -833,10 +833,11 @@ function getThisOrThatImageRouteParams(pathname) {
 const ITEM_IMAGE_ROUTE_COMPONENTS = {
   'match-words': 'matchWords',
   anagrams: 'anagrams',
+  'fast-words': 'fastWords',
 };
 
 function getItemImageRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/(match-words|anagrams)\/([^/]+)\/items\/([^/]+)\/image$/);
+  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/(match-words|anagrams|fast-words)\/([^/]+)\/items\/([^/]+)\/image$/);
   if (!match) return null;
   try {
     const values = match.slice(1).map(value => decodeURIComponent(value).trim());

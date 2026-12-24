@@ -5,6 +5,7 @@
   const exercises = load('ExerciseState', './exercise-state.js');
   const gameSound = load('GameSound', './game-sound.js');
   const speech = load('WordSpeech', './word-speech.js');
+  const picturesEditor = load('ItemPicturesEditor', './item-pictures-editor.js');
   // How often the board looks at the clock while a game is on.
   const TICK_MS = 100;
   // The bar turns red when less than this is left.
@@ -26,7 +27,8 @@
   // The board is a picture of that state at the current moment, so a timer only repaints it.
   function renderFastWords(data, options, documentRef) {
     const settings = options || {}, doc = documentRef || root.document;
-    const task = settings.presentation || (author => model.presentation(author, exercises.createLayout(author)))(model.normalizeFastWords(data));
+    const author = settings.presentation ? null : model.normalizeFastWords(data);
+    const task = settings.presentation || model.presentation(author, exercises.createLayout(author));
     const items = new Map(task.items.map(item => [item.id, item]));
     const teacher = settings.viewerRole === 'teacher';
     // In a class the word is said on the student's side only: two voices would echo through the call.
@@ -77,6 +79,20 @@
     section.append(el('h2', 'title', task.title), el('p', 'instruction', task.instruction), board, status);
     const pace = teacher ? paceControl() : null;
     if (pace) section.append(pace.node);
+    // Only the draft's editor passes `onUpload`: a class or library page never shows this list.
+    if (author && typeof settings.onUpload === 'function') {
+      section.append(picturesEditor.renderItemPicturesEditor(doc, author.items, {
+        onUpload: (file, itemId) => settings.onUpload(file, task.id, itemId),
+        onDelete: settings.onDelete && (itemId => settings.onDelete(task.id, itemId)),
+        onMessage: settings.onMessage,
+        onPictures(saved) {
+          for (const { id, imageSrc } of saved) items.get(id).imageSrc = imageSrc;
+          // The question on the board is drawn anew with the new pictures.
+          shown = null;
+          paint();
+        },
+      }));
+    }
 
     function paceControl() {
       const node = el('div', 'pace'), value = el('output', 'pace-value');

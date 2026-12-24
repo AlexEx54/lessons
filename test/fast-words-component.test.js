@@ -117,6 +117,29 @@ test('a picture that is not drawn yet is replaced by its word', t => {
   }
 });
 
+test('the draft puts new pictures into the running game; class and library pages get no list', async t => {
+  const calls = [], saved = { ...source(), items: source().items.map(item => ({ ...item, imageSrc: '/new.webp' })) };
+  const { node, pass } = clockedBoard(t, { viewerRole: 'teacher',
+    onUpload: async (file, componentId, itemId) => { calls.push([file.name, componentId, itemId]); return saved; } });
+  start(node, 'slow');
+  pass(1800);
+  const word = text(node, 'word'), ids = picturesOf(node).map(picture => picture.dataset.itemId);
+  const row = node.querySelector('.item-pictures__row'), input = row.querySelector('input');
+  assert.equal(row.querySelector('.item-pictures__word').textContent, 'lamp');
+  input.files = [{ name: 'lamp.png' }];
+  input.listeners.change.forEach(listener => listener());
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, [['lamp.png', 'fast-words', 'word-1']]);
+  assert.deepEqual([phaseOf(node), text(node, 'word'), picturesOf(node).map(picture => picture.dataset.itemId)], ['question', word, ids]);
+  assert.ok(picturesOf(node).every(picture => picture.children[0].src === '/new.webp'));
+
+  const plain = renderFastWords(source(), {}, createDocument());
+  assert.equal(plain.querySelector('.item-pictures'), null);
+  plain.dispose();
+  t.mock.timers.reset();
+  assert.equal(classBoard(t, 'teacher').node.querySelector('.item-pictures'), null);
+});
+
 test('leaving a game brings back the choice, and a page that cannot act does nothing', t => {
   const { node, pass, sent } = classBoard(t, 'student');
   start(node, 'fast');

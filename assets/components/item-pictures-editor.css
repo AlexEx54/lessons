@@ -1,0 +1,22 @@
+/* Draft only: the list where the pictures of a word game are put in by hand, one row per word.
+   The game around it is the size container. */
+.item-pictures{margin-top:16px;padding:12px;border:1px solid #e1e6f0;border-radius:12px;background:#fbfcfe;font-family:system-ui,sans-serif}
+.item-pictures[aria-busy=true]{opacity:.72}
+.item-pictures__title{margin:0 0 10px;color:#172651;font-size:14px;font-weight:750}
+.item-pictures__list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.item-pictures__row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px;border:1px solid #e9edf4;border-radius:10px;background:#fff}
+.item-pictures__picture{display:grid;place-items:center;width:64px;height:64px;overflow:hidden;border-radius:8px}
+.item-pictures__picture img{width:100%;height:100%;object-fit:cover}
+.item-pictures__picture--empty{background:#eaf4fc;color:#8aa3b8;font-size:20px;font-weight:800}
+.item-pictures__word{color:#172651;font-size:14px}
+.item-pictures__prompt{margin:3px 0 0;color:#656a80;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.item-pictures__actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.item-pictures__action{min-height:31px;padding:0 10px;border:1px solid #d8d2f4;border-radius:7px;background:#fff;color:#4c35bd;font:750 12px/1 system-ui,sans-serif;cursor:pointer}
+.item-pictures__action:disabled{cursor:default;opacity:.6}
+.item-pictures__action--remove{border-color:#f2c9cd;color:#d53f4b}
+
+@container (max-width:520px){
+  .item-pictures__row{grid-template-columns:56px minmax(0,1fr)}
+  .item-pictures__picture{width:56px;height:56px}
+  .item-pictures__actions{grid-column:1/-1;justify-content:flex-start}
+}

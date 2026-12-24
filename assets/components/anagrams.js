@@ -3,6 +3,7 @@
   const model = root.AnagramsModel || (typeof require === 'function' ? require('./anagrams-model.js') : null);
   const exercises = root.ExerciseState || (typeof require === 'function' ? require('./exercise-state.js') : null);
   const gameSound = root.GameSound || (typeof require === 'function' ? require('./game-sound.js') : null);
+  const picturesEditor = root.ItemPicturesEditor || (typeof require === 'function' ? require('./item-pictures-editor.js') : null);
   // A solved word stays on the board this long before the next one comes.
   const CELEBRATION_MS = 1200;
   // After a round's last word the next round is announced for this long before its letters come.
@@ -75,15 +76,15 @@
     const pictures = el('ol', 'pictures');
     pictures.setAttribute('aria-label', 'Pictures');
     // A word's picture, or its number while it has none.
-    function showPicture(holder, item, emptyClass) {
+    function showPicture(holder, item) {
       const index = task.items.indexOf(item), image = item.imageSrc ? el('img') : null;
       if (image) { image.src = item.imageSrc; image.alt = `Picture ${index + 1}`; image.draggable = false; }
       holder.replaceChildren(image || doc.createTextNode(String(index + 1)));
-      holder.classList.toggle(emptyClass, !image);
+      holder.classList.toggle('anagrams__picture--empty', !image);
     }
     const thumbs = new Map(task.items.map(item => {
       const thumb = el('li', 'picture');
-      showPicture(thumb, item, 'anagrams__picture--empty');
+      showPicture(thumb, item);
       pictures.append(thumb);
       return [item.id, thumb];
     }));
@@ -99,75 +100,18 @@
     board.append(done, idleCat, happyCat, pictures, timer, score, roundLabel, banner);
     section.append(el('h2', 'title', task.title), el('p', 'instruction', task.instruction), board, status);
     // Only the draft's editor passes `onUpload`: a class or library page never shows this list.
-    if (author && typeof settings.onUpload === 'function') section.append(pictureEditor());
-
-    // The pictures are put in by hand, one row per word, while the game on the board goes on.
-    function pictureEditor() {
-      const box = el('div', 'editor'), list = el('ol', 'edit-list');
-      box.append(el('h3', 'edit-title', 'Картинки к словам'), list);
-      const notify = message => settings.onMessage?.(message);
-      let saving = false;
-      const rows = author.items.map(source => {
-        const item = itemOf(source.id);
-        const row = el('li', 'edit-row'), picture = el('span', 'edit-picture'), text = el('div', 'edit-text');
-        const copy = el('button', 'edit-action', 'Скопировать промт');
-        const upload = el('button', 'edit-action'), remove = el('button', 'edit-action', 'Удалить');
-        remove.classList.add('anagrams__edit-action--remove');
-        const input = el('input'); input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp'; input.hidden = true;
-        const actions = el('div', 'edit-actions');
-        text.append(el('strong', 'edit-word', source.word), el('p', 'edit-prompt', source.imagePrompt));
-        actions.append(copy, upload, remove, input);
-        row.append(picture, text, actions);
-        list.append(row);
-        copy.addEventListener('click', async () => {
-          try {
-            await root.navigator.clipboard.writeText(source.imagePrompt);
-            notify('Промт скопирован.');
-          } catch {
-            notify('Не удалось скопировать промт.');
-          }
-        });
-        upload.addEventListener('click', () => input.click());
-        input.addEventListener('change', () => {
-          const file = input.files?.[0];
-          input.value = '';
-          if (file) save(() => settings.onUpload(file, task.id, item.id));
-        });
-        remove.addEventListener('click', () => {
-          if (typeof root.confirm === 'function' && !root.confirm(`Удалить картинку к слову «${source.word}»?`)) return;
-          save(() => settings.onDelete(task.id, item.id));
-        });
-        return { item, picture, upload, remove, buttons: [copy, upload, remove] };
-      });
-      function paintRows() {
-        box.setAttribute('aria-busy', String(saving));
-        for (const { item, picture, upload, remove, buttons } of rows) {
-          showPicture(picture, item, 'anagrams__edit-picture--empty');
-          upload.textContent = item.imageSrc ? 'Заменить' : 'Загрузить';
-          remove.hidden = !item.imageSrc || typeof settings.onDelete !== 'function';
-          for (const button of buttons) button.disabled = saving;
-        }
-      }
-      // The saved component brings every word's picture: one file can stand for several words.
-      async function save(change) {
-        if (saving) return;
-        saving = true; paintRows();
-        try {
-          const saved = model.normalizeAnagrams(await change());
-          for (const { id, imageSrc } of saved.items) {
-            const item = itemOf(id);
-            if (!item || item.imageSrc === imageSrc) continue;
-            if (imageSrc) item.imageSrc = imageSrc; else delete item.imageSrc;
-            showPicture(thumbs.get(id), item, 'anagrams__picture--empty');
-          }
-        } catch {
-          // The editor has already shown the error.
-        } finally {
-          saving = false; paintRows();
-        }
-      }
-      paintRows();
-      return box;
+    if (author && typeof settings.onUpload === 'function') {
+      section.append(picturesEditor.renderItemPicturesEditor(doc, author.items, {
+        onUpload: (file, itemId) => settings.onUpload(file, task.id, itemId),
+        onDelete: settings.onDelete && (itemId => settings.onDelete(task.id, itemId)),
+        onMessage: settings.onMessage,
+        onPictures: saved => saved.forEach(({ id, imageSrc }) => {
+          const item = itemOf(id);
+          if (!item || item.imageSrc === imageSrc) return;
+          item.imageSrc = imageSrc;
+          showPicture(thumbs.get(id), item);
+        }),
+      }));
     }
 
     function makeTile(tile) {
