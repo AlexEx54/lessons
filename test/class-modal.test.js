@@ -326,3 +326,28 @@ test('a teacher without own lessons is told how to get them', async t => {
   page.setView('picks');
   assert.equal(page.byId('recommendation-status').textContent, '');
 });
+
+test('without the own lessons the library ones are still planned, and the own ones can be asked for again', async t => {
+  const page = await openPicker(t, {}, undefined, { own: OWN });
+  page.fail('/api/teacher-lessons');
+  page.window.ClassModal.open({ classId: 'club' });
+  await page.settle();
+  const retry = page.byId('class-retry-lessons');
+  assert.deepEqual(page.titles(), ['One', 'Two', 'Three', 'Four']);
+  assert.equal(retry.hidden, true);
+  page.cards()[0].click();
+  assert.equal(page.byId('attach-lesson-button').disabled, false);
+
+  page.setView('own');
+  assert.match(page.byId('recommendation-status').textContent, /Не удалось загрузить ваши уроки/);
+  assert.equal(retry.hidden, false);
+  page.setView('picks');
+  assert.equal(retry.hidden, true);
+  page.setView('own');
+  page.fail(null);
+  retry.click();
+  await page.settle();
+  assert.deepEqual(page.titles(), ['Mine', 'Yours']);
+  assert.equal(retry.hidden, true);
+  assert.equal(page.byId('chosen-lesson-title').textContent, 'One');
+});

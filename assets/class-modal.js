@@ -64,6 +64,7 @@
   // The library lessons in the order of the plan, and the teacher's own lessons («Мои материалы»), last changed first.
   let allRecommendations = [];
   let ownLessons = [];
+  let ownLessonsFailed = false;
   // What ClassPlan made of the library lessons for the class (null until they are loaded), and the grammar program it was made with.
   let plan = null;
   let grammar = [];
@@ -452,6 +453,7 @@
   }
 
   function emptyText(query) {
+    if (lessonView === 'own' && ownLessonsFailed) return 'Не удалось загрузить ваши уроки. Попробуйте ещё раз.';
     if (lessonView === 'own' && !ownLessons.length) return 'Своих уроков пока нет. Откройте урок в библиотеке и нажмите «В мои материалы».';
     if (lessonView !== 'own' && !allRecommendations.length) return 'Пока нет опубликованных уроков, доступных для назначения.';
     return query ? 'По вашему запросу уроков не найдено.' : `На уровне ${programLevel} пока нет уроков.`;
@@ -478,6 +480,7 @@
     else if (lessonView === 'own') recommendationTrack.replaceChildren(...matching(ownLessons).map(createLessonCard));
     else renderPicks(matching(allRecommendations), query);
     recommendationStatus.textContent = lessonOptions().length ? '' : emptyText(query);
+    retryLessonsButton.hidden = !(lessonView === 'own' && ownLessonsFailed);
     lessonPickerList.scrollTop = 0;
   }
 
@@ -558,8 +561,12 @@
   function clearLessons() {
     allRecommendations = [];
     ownLessons = [];
+    ownLessonsFailed = false;
     plan = null;
   }
+
+  // Without the teacher's own lessons the library ones can still be planned.
+  const loadOwnLessons = () => fetchJson('/api/teacher-lessons').then(({ lessons }) => lessons, () => null);
 
   async function loadRecommendations() {
     const request = ++recommendationRequest;
@@ -571,7 +578,7 @@
     recommendationStatus.textContent = 'Загружаем рекомендации…';
     renderLessons();
     try {
-      const [library, own, program, loadedClass] = await Promise.all([fetchJson('/api/library'), fetchJson('/api/teacher-lessons'), loadProgram(), loadPlannedClass()]);
+      const [library, own, program, loadedClass] = await Promise.all([fetchJson('/api/library'), loadOwnLessons(), loadProgram(), loadPlannedClass()]);
       if (request !== recommendationRequest) return;
       loadingRecommendations = false;
       grammar = program.grammar;
@@ -583,7 +590,8 @@
       // The lesson the window was opened with goes first, so it stays among the visible ones.
       const preferredFirst = (a, b) => (b.id === preferredLessonId) - (a.id === preferredLessonId);
       allRecommendations = plan.items.map(item => item.lesson).sort(preferredFirst);
-      ownLessons = own.lessons.sort(preferredFirst);
+      ownLessonsFailed = !own;
+      ownLessons = (own ?? []).sort(preferredFirst);
       openLessonView();
       // Where the whole window scrolls it opens at its top, with the date and the levels in view.
       if (listScrollsAlone()) revealProgramStart();
