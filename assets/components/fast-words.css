@@ -1,0 +1,113 @@
+/* Fast words: a word on top, its picture among others below, and the cat running along the time bar.
+   Sizes follow the board width (cqw), so the game keeps its proportions from phone to projector. */
+.fast-words{--fw-ink:#4b5563;--fw-green:#3c8a5a;--fw-orange:#f08a3c;--fw-frame:#d4e8f8;position:relative;min-width:0;margin:10px 0 30px;container-type:inline-size;color:var(--fw-ink);font-family:ui-rounded,'Arial Rounded MT Bold',system-ui,sans-serif}
+.fast-words *{box-sizing:border-box}
+.fast-words [hidden]{display:none!important}
+.fast-words button{font-family:inherit;cursor:pointer}
+.fast-words button:disabled{cursor:default}
+.fast-words button:focus-visible{outline:3px solid #4c8dff;outline-offset:3px}
+.fast-words__title{margin:0;font-size:18px;font-weight:750;color:#172651}
+.fast-words__instruction{margin:3px 0 14px;color:#656a80;font-size:13px;line-height:1.5}
+.fast-words__status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.fast-words__board{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/10;border:.5cqw solid #fff;border-radius:4cqw;background:#cfe9fb url(/assets/fast-words/scene.webp) center bottom/cover no-repeat;box-shadow:0 0 0 2px var(--fw-frame),0 18px 34px #2a405720;user-select:none;-webkit-user-select:none}
+
+/* The top line: leave and counter on the left, the word in the middle, score and sound on the right. */
+.fast-words__leave,.fast-words__sound{position:absolute;top:3cqw;display:grid;place-items:center;width:7cqw;height:7cqw;padding:0;border:0;border-radius:1.8cqw;color:#fff}
+.fast-words__leave{left:3cqw;background:#8fa3b5;box-shadow:0 .5cqw 0 #6f8598;font-size:3cqw;font-weight:800;line-height:1}
+.fast-words__sound{right:3cqw;background:var(--fw-orange);box-shadow:0 .5cqw 0 #c8661f}
+.fast-words__sound svg{width:58%;height:58%}
+.fast-words__sound .fast-words__sound-off{display:none}
+.fast-words__sound[aria-pressed=false]{background:#a7b1bb;box-shadow:0 .5cqw 0 #808b96}
+.fast-words__sound[aria-pressed=false] .fast-words__sound-on{display:none}
+.fast-words__sound[aria-pressed=false] .fast-words__sound-off{display:block}
+.fast-words__counter,.fast-words__score{position:absolute;top:3.5cqw;display:grid;place-items:center;height:6cqw;border-radius:3cqw;background:#ffffffe0;font-size:2.6cqw;font-weight:800;font-variant-numeric:tabular-nums}
+.fast-words__counter{left:11.5cqw;width:11cqw}
+.fast-words__score{right:11.5cqw;width:11cqw;color:var(--fw-orange)}
+.fast-words__word{position:absolute;top:2.5cqw;left:50%;translate:-50% 0;min-width:34cqw;max-width:50cqw;min-height:8.5cqw;padding:.8cqw 3cqw;border:.4cqw solid var(--fw-frame);border-radius:4.2cqw;background:#fff;box-shadow:0 .6cqw 0 #c9dcec;color:#26364a;font-size:4cqw;font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+/* A small speaker says that the word can be heard again. */
+.fast-words__word::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.35em;vertical-align:-.08em;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f08a3c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5h3.5L12 5.5v13l-4.5-4H4z' fill='%23f08a3c'/%3E%3Cpath d='M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11'/%3E%3C/svg%3E")}
+
+/* Two rows for five and six pictures. A picture that has gone keeps its place, so the others do not move. */
+.fast-words__pictures{--fw-picture:24cqw;position:absolute;top:13cqw;bottom:13cqw;left:3cqw;right:3cqw;display:flex;flex-wrap:wrap;place-content:center;gap:2cqw 3cqw}
+.fast-words__pictures[data-count='4']{--fw-picture:20.5cqw}
+.fast-words__pictures[data-count='5'],.fast-words__pictures[data-count='6']{--fw-picture:16cqw;padding:0 15cqw}
+.fast-words__picture{position:relative;display:grid;place-items:center;width:var(--fw-picture);height:var(--fw-picture);padding:0;border:.6cqw solid #fff;border-radius:3cqw;background:#fff;box-shadow:0 0 0 .25cqw var(--fw-frame),0 1cqw 2cqw #2a405726;transition:transform .15s,opacity .25s;touch-action:manipulation;animation:fast-words-pop .28s cubic-bezier(.2,.8,.2,1.2) both}
+.fast-words__image{width:100%;height:100%;object-fit:cover;border-radius:2.4cqw}
+.fast-words__picture-word{padding:1cqw;color:#7890a5;font-size:2.6cqw;font-weight:800;overflow-wrap:anywhere}
+.fast-words__picture:hover:enabled{transform:translateY(-.6cqw)}
+.fast-words__picture:active:enabled{transform:scale(.96)}
+.fast-words__picture--gone{opacity:0;transform:scale(.8)}
+.fast-words__picture--wrong{border-color:#f6b7b7;animation:fast-words-shake .35s both}
+.fast-words__picture--wrong .fast-words__image{opacity:.35;filter:grayscale(1)}
+.fast-words__picture--right{border-color:#8fd18a;transform:scale(1.05)}
+.fast-words__picture--wrong::after,.fast-words__picture--right::after{position:absolute;display:grid;place-items:center;border:.4cqw solid #fff;border-radius:50%;color:#fff;font-weight:800}
+.fast-words__picture--right::after{content:'✓';top:-1.6cqw;right:-1.6cqw;width:6cqw;height:6cqw;background:#4fb46a;font-size:3.6cqw}
+.fast-words__picture--wrong::after{content:'✕';width:7cqw;height:7cqw;background:#e2686b;font-size:3.6cqw}
+@keyframes fast-words-pop{from{opacity:0;transform:scale(.8)}}
+@keyframes fast-words-shake{25%{transform:translateX(-1cqw)}50%{transform:translateX(1cqw)}75%{transform:translateX(-.6cqw)}}
+
+.fast-words__ready{position:absolute;top:40%;left:50%;translate:-50% -50%;padding:1.6cqw 5cqw;border-radius:4cqw;background:#fff;box-shadow:0 .8cqw 0 #f3c983;color:var(--fw-orange);font-size:7cqw;font-weight:800;line-height:1;white-space:nowrap;animation:fast-words-pop .4s cubic-bezier(.2,.8,.2,1.3) both}
+
+/* The cat runs at the end of what is left of the time, or of the questions already answered in the slow game. */
+.fast-words__track{--fw-part:1;position:absolute;bottom:3cqw;left:5cqw;right:5cqw;height:4cqw;padding:.5cqw;border-radius:2cqw;background:#ffffffe6;box-shadow:0 .5cqw 1.2cqw #2a405726}
+.fast-words__fill{width:max(3cqw,calc(var(--fw-part)*100%));height:100%;border-radius:1.5cqw;background:linear-gradient(#59c37a,#3fa863);transition:width .1s linear,background-color .3s}
+.fast-words__track--low .fast-words__fill{background:linear-gradient(#ff8a70,#e9573f)}
+.fast-words__track--slow .fast-words__fill{background:linear-gradient(#7ab8f5,#4f93dc)}
+.fast-words__runner{position:absolute;bottom:2.4cqw;left:calc(var(--fw-part)*(100% - 11cqw));width:11cqw;pointer-events:none;transition:left .1s linear;animation:fast-words-run .45s ease-in-out infinite alternate}
+.fast-words__track--slow .fast-words__fill,.fast-words__track--slow .fast-words__runner{transition-duration:.5s}
+@keyframes fast-words-run{to{transform:translateY(-.9cqw) rotate(-3deg)}}
+
+.fast-words__menu{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2cqw;padding-bottom:6cqw}
+.fast-words__menu-title{color:#fff;font-size:8.5cqw;font-weight:800;line-height:1;--fw-outline:.8cqw;text-shadow:var(--fw-outline) 0 #4f7fb5,calc(var(--fw-outline)*-1) 0 #4f7fb5,0 var(--fw-outline) #4f7fb5,0 calc(var(--fw-outline)*-1) #4f7fb5,calc(var(--fw-outline)*.7) calc(var(--fw-outline)*.7) #4f7fb5,calc(var(--fw-outline)*-.7) calc(var(--fw-outline)*.7) #4f7fb5,calc(var(--fw-outline)*.7) calc(var(--fw-outline)*-.7) #4f7fb5,calc(var(--fw-outline)*-.7) calc(var(--fw-outline)*-.7) #4f7fb5;filter:drop-shadow(0 .6cqw 0 #2f5a8a33)}
+.fast-words__result{margin:0;padding:1cqw 3cqw;border-radius:3cqw;background:#ffffffe6;color:var(--fw-green);font-size:max(13px,2.8cqw);font-weight:800;font-variant-numeric:tabular-nums}
+.fast-words__choice{display:flex;gap:3cqw;margin-top:1cqw}
+.fast-words__start{display:grid;gap:.4cqw;min-width:24cqw;padding:1.8cqw 3cqw;border:0;border-radius:3.5cqw;color:#fff;font-size:max(11px,2cqw);font-weight:700;transition:transform .15s}
+.fast-words__start strong{font-size:5cqw;line-height:1}
+.fast-words__start--fast{background:var(--fw-orange);box-shadow:0 .8cqw 0 #c8661f}
+.fast-words__start--slow{background:#5a9fe0;box-shadow:0 .8cqw 0 #3b78b4}
+.fast-words__start:hover:enabled{transform:translateY(-.5cqw)}
+.fast-words__start:disabled{opacity:.6}
+.fast-words__menu-cat{position:absolute;left:3cqw;bottom:1.5cqw;width:21cqw;max-height:24cqw;object-fit:contain;object-position:bottom;pointer-events:none;filter:drop-shadow(0 .8cqw .8cqw #2a405722)}
+
+/* The teacher's own line under the board. */
+.fast-words__pace{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-family:system-ui,sans-serif;font-size:13px}
+.fast-words__pace-label{color:#172651;font-weight:700}
+.fast-words__pace-step{min-height:34px;padding:0 12px;border:1px solid #d8d2f4;border-radius:8px;background:#fff;color:#4c35bd;font-size:13px;font-weight:700;white-space:nowrap}
+.fast-words__pace-step:hover:enabled{background:#f5f2ff}
+.fast-words__pace-step:disabled{opacity:.45}
+.fast-words__pace-value{min-width:48px;color:#172651;font-size:15px;font-weight:750;text-align:center;font-variant-numeric:tabular-nums}
+.fast-words__pace-note{color:#8a90a3;font-size:12px}
+
+/* Phones: a taller board, the word under the buttons, pictures two in a row. */
+@container (max-width:520px){
+  .fast-words__board{aspect-ratio:4/5;border-radius:6cqw;background-position:40% bottom}
+  .fast-words__leave,.fast-words__sound{top:4cqw;width:12cqw;height:12cqw;border-radius:3cqw}
+  .fast-words__leave{left:4cqw;font-size:5cqw}
+  .fast-words__sound{right:4cqw}
+  .fast-words__counter,.fast-words__score{top:5cqw;height:10cqw;border-radius:5cqw;font-size:4.6cqw}
+  .fast-words__counter{left:19cqw;width:20cqw}
+  .fast-words__score{right:19cqw;width:20cqw}
+  .fast-words__word{top:19cqw;min-width:60cqw;max-width:88cqw;min-height:14cqw;border-radius:7cqw;font-size:7cqw}
+  .fast-words__pictures{--fw-picture:32cqw;top:35cqw;bottom:19cqw;gap:3cqw 6cqw}
+  .fast-words__pictures[data-count='4']{--fw-picture:32cqw;padding:0 10cqw}
+  .fast-words__pictures[data-count='5'],.fast-words__pictures[data-count='6']{--fw-picture:27cqw;gap:3cqw 4cqw;padding:0}
+  .fast-words__picture{border-radius:5cqw;border-width:1cqw}
+  .fast-words__image{border-radius:4cqw}
+  .fast-words__picture-word{font-size:4.6cqw}
+  .fast-words__picture--right::after,.fast-words__picture--wrong::after{width:10cqw;height:10cqw;font-size:6cqw}
+  .fast-words__ready{font-size:11cqw}
+  .fast-words__track{height:6cqw;border-radius:3cqw;padding:.8cqw}
+  .fast-words__fill{border-radius:2.2cqw}
+  .fast-words__runner{bottom:3.4cqw;left:calc(var(--fw-part)*(100% - 17cqw));width:17cqw}
+  .fast-words__menu{gap:4cqw;padding-bottom:26cqw}
+  .fast-words__menu-title{--fw-outline:1.3cqw;font-size:13cqw}
+  .fast-words__result{max-width:86cqw;text-align:center}
+  .fast-words__start{min-width:38cqw;padding:3.4cqw 3cqw;border-radius:5cqw}
+  .fast-words__start strong{font-size:8cqw}
+  .fast-words__menu-cat{width:36cqw;max-height:36cqw}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .fast-words *{animation:none!important;transition:none!important}
+}

@@ -9,6 +9,7 @@
     gapFill: ['GapFillComponent', 'renderGapFill'],
     sentenceBuilder: ['SentenceBuilderComponent', 'renderSentenceBuilder'],
     anagrams: ['AnagramsComponent', 'renderAnagrams'],
+    fastWords: ['FastWordsComponent', 'renderFastWords'],
     spinWheel: ['SpinWheelComponent', 'renderSpinWheel'],
     taskCards: ['TaskCardsComponent', 'renderTaskCards'],
     sentenceMatching: ['SentenceMatchingComponent', 'renderSentenceMatching'],

@@ -45,7 +45,7 @@
       paint();
     });
     paint();
-    return { button, play };
+    return { button, play, isOn: () => on };
   }
   function icon(doc, name, path) {
     const svg = doc.createElementNS(SVG, 'svg');
