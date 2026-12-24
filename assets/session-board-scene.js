@@ -78,14 +78,15 @@
   }
 
   function applyChange(pages, change) {
-    if (change.kind === 'add-page') return [...pages, { id: change.pageId, objects: [] }];
     const index = pages.findIndex(page => page.id === change.pageId);
+    if (change.kind === 'add-page') return index < 0 ? [...pages, { id: change.pageId, objects: [] }] : pages;
     if (index < 0) return pages;
     if (change.kind === 'remove-page') return pages.toSpliced(index, 1);
     const objects = applyToObjects(pages[index].objects, change);
     return objects === pages[index].objects ? pages : pages.with(index, { ...pages[index], objects });
   }
 
+  // A change of something that is already gone does nothing: its sheet or object was removed by another author.
   const apply = (pages, changes) => changes.reduce(applyChange, pages);
 
   // The next saved state, the same one for an already known revision, or null after a missed one.

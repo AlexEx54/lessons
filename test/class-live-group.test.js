@@ -134,12 +134,12 @@ test('group students cannot change or see the private board, including when join
   await teacher.next('snapshot');
   const masha = connect('sessions', student('Маша'));
   await masha.next('snapshot');
-  const edit = { type: 'board-edit', id: 'prepare', expectedRevision: 0, changes: [{ kind: 'add-page', pageId: 'private-page' }] };
+  const edit = { type: 'board-edit', id: 'prepare', changes: [{ kind: 'add-page', pageId: 'private-page' }] };
   teacher.send(JSON.stringify(edit));
   assert.equal((await teacher.next('board-saved')).revision, 1);
   const petya = connect('sessions', student('Петя'));
   assert.ok(!JSON.stringify(await petya.next('snapshot')).includes('private-page'));
-  const next = { ...edit, expectedRevision: 1, changes: [{ kind: 'add-page', pageId: 'extra' }] };
+  const next = { ...edit, changes: [{ kind: 'add-page', pageId: 'extra' }] };
   masha.send(JSON.stringify({ ...next, id: 'student' }));
   assert.deepEqual(await masha.next('board-error'), { type: 'board-error', id: 'student', error: 'Доску редактирует преподаватель.' });
   teacher.send(JSON.stringify({ ...next, id: 'teacher' }));
@@ -161,7 +161,7 @@ test('teacher navigation and edits reach the group, late arrivals get the curren
   const view = { type: 'board-view', mode: 'board', pageId: 'first' };
   teacher.send(JSON.stringify(view));
   const changes = [{ kind: 'add-page', pageId: 'second' }];
-  teacher.send(JSON.stringify({ type: 'board-edit', id: 'new', expectedRevision: 0, changes }));
+  teacher.send(JSON.stringify({ type: 'board-edit', id: 'new', changes }));
   const split = { mode: 'split', pageId: 'second' };
   teacher.send(JSON.stringify({ ...view, ...split }));
   for (const viewer of viewers) {

@@ -1,8 +1,11 @@
-/* Keeps the board of one lesson in step with the server.
+/* Keeps the board of one lesson in step with the server while several people change it.
    `saved` is the last confirmed state, `flight` is the batch waiting for its answer and `pages` is the state
    to be saved. Whatever differs between them is still to be sent, so there is no separate queue.
-   `draft` lies on top: a line being drawn or an object being dragged. The class sees it at once, nobody keeps it.
-   Finished changes are collected for a moment and saved together, until then the class sees them as a draft too. */
+   The server puts the batches of all authors in one order. A batch of another author goes under the changes made
+   here, which are then sent on top of it.
+   `draft` lies above: a line being drawn or an object being dragged here, and `drafts` are those of the others.
+   Everybody sees them at once, nobody keeps them.
+   Finished changes are collected for a moment and saved together, until then the others see them as a draft too. */
 (() => {
   'use strict';
 
@@ -13,9 +16,9 @@
   const SAVE_DELAY_MS = 1000;
   // Save earlier when a draft would have little room left for the line being drawn.
   const MAX_WAITING_BYTES = MAX_MESSAGE_BYTES / 2;
-  // The class sees the teacher's hand about 20 times a second, a heavy line less often.
+  // The others see the author's hand about 20 times a second, a heavy line less often.
   const DRAFT_INTERVAL_MS = 50, DRAFT_BYTES_PER_MS = 50;
-  // A viewer drops a draft that was never finished, for example when the teacher lost the connection.
+  // A viewer drops a draft that was never finished, for example when its author lost the connection.
   const DRAFT_LIFETIME_MS = 10000;
   const encoder = new TextEncoder();
   const bytes = value => encoder.encode(JSON.stringify(value)).length;
@@ -26,25 +29,38 @@
   // `beforeLoad` lets the page put unfinished work into the board, `onChange` redraws it.
   function create({ sessionId, role, send, beforeLoad, onChange }) {
     const teacher = role === 'teacher';
-    let connected = false, loading = null, conflict = false, readError = null, writeError = null;
+    let connected = false, loading = null, readError = null, writeError = null;
     let saved = null, flight = null, pages = [], saveTimer = null;
     let draft = [], draftTimer = null, draftSize = 0, draftShown = false;
+    // By the author: the changes and the timer that drops them.
+    const drafts = new Map();
 
-    const editable = () => Boolean(teacher && connected && saved && !loading && !readError && !conflict);
+    const editable = () => Boolean(teacher && connected && saved && !loading && !readError);
     const isSaved = pageId => Boolean(saved?.pages.some(page => page.id === pageId));
-    const visible = () => apply(pages, draft);
+    // The board with the work of this page only, and as it looks with what the others are doing.
+    const local = () => apply(pages, draft);
+    const visible = () => apply(apply(pages, [...drafts.values()].flatMap(({ changes }) => changes)), draft);
     // A new label without words is not worth saving or showing yet.
     const sendable = change => change.kind !== 'put' || validObject(change.object);
+    // The confirmed state together with the batch on its way.
+    const sent = () => flight ? apply(saved.pages, flight.changes) : saved.pages;
     // What the server has not been told yet.
-    const waiting = state => saved ? diff((flight ?? saved).pages, state).filter(sendable) : [];
-    const unsaved = () => Boolean(flight || waiting(visible()).length);
+    const waiting = state => saved ? diff(sent(), state).filter(sendable) : [];
+    const unsaved = () => Boolean(flight || waiting(local()).length);
+
+    // Take a newer state of the server and keep the changes it does not know yet on top.
+    function adopt(next) {
+      const own = saved ? [...(flight?.changes ?? []), ...diff(sent(), pages)] : [];
+      saved = next;
+      pages = apply(next.pages, own);
+    }
 
     // Save now, or right after the answer to the batch on its way.
     function flush() {
       window.clearTimeout(saveTimer);
       saveTimer = null;
       if (!editable() || writeError || flight) return;
-      const batch = { type: 'board-edit', id: crypto.randomUUID(), expectedRevision: saved.revision, changes: [] };
+      const batch = { type: 'board-edit', id: crypto.randomUUID(), changes: [] };
       let size = bytes(batch);
       // Any single change fits into a message, the rest waits for the answer.
       for (const change of diff(saved.pages, pages)) {
@@ -52,7 +68,7 @@
         if (size > MAX_MESSAGE_BYTES) break;
         batch.changes.push(change);
       }
-      if (batch.changes.length && send(batch)) flight = { id: batch.id, pages: apply(saved.pages, batch.changes) };
+      if (batch.changes.length && send(batch)) flight = { id: batch.id, changes: batch.changes };
     }
 
     // The class can open a new sheet only after it is saved, so sheets do not wait.
@@ -71,10 +87,19 @@
       onChange();
     }
 
+    // Go back to what is saved.
+    function discard() {
+      flight = null;
+      writeError = null;
+      draft = [];
+      if (saved) pages = saved.pages;
+      onChange();
+    }
+
     function sendDraft() {
       draftTimer = null;
       if (!connected || !saved) return;
-      const changes = waiting(visible()).filter(change => !isPageChange(change) && isSaved(change.pageId));
+      const changes = waiting(local()).filter(change => !isPageChange(change) && isSaved(change.pageId));
       if (!changes.length && !draftShown) return;
       const message = { type: 'board-draft', changes };
       draftSize = bytes(message);
@@ -91,25 +116,19 @@
       onChange();
     }
 
-    function receiveDraft({ changes }) {
+    function forgetDraft(author) {
+      window.clearTimeout(drafts.get(author)?.timer);
+      drafts.delete(author);
+    }
+    const forgetDrafts = () => [...drafts.keys()].forEach(forgetDraft);
+
+    function receiveDraft({ author, changes }) {
       if (loading || !saved) return;
-      draft = changes;
-      window.clearTimeout(draftTimer);
-      draftTimer = window.setTimeout(() => { draft = []; onChange(); }, DRAFT_LIFETIME_MS);
-      onChange();
-    }
-
-    function receiveSaved({ revision }) {
-      saved = { revision, pages: flight.pages };
-      flight = null;
-      if (!saveTimer) flush();
-      onChange();
-    }
-
-    function receiveError(message) {
-      if (message.conflict) return load();
-      flight = null;
-      writeError = unsaved() ? message.error : null;
+      forgetDraft(author);
+      if (changes.length) {
+        const timer = window.setTimeout(() => { forgetDraft(author); onChange(); }, DRAFT_LIFETIME_MS);
+        drafts.set(author, { changes, timer });
+      }
       onChange();
     }
 
@@ -119,11 +138,24 @@
       const updated = advance(saved, message);
       if (!updated) return load();
       if (updated === saved) return;
-      saved = updated;
-      pages = saved.pages;
-      // Keep only what is still in the teacher's hand.
+      adopt(updated);
+      // Keep only what is still in somebody's hand.
       const written = new Set(message.changes.map(targetId));
-      draft = draft.filter(change => !written.has(targetId(change)));
+      for (const item of drafts.values()) item.changes = item.changes.filter(change => !written.has(targetId(change)));
+      onChange();
+    }
+
+    // The answer stands in the common order, so the own batch is received like any other.
+    function receiveSaved({ revision }) {
+      receiveChanged({ revision, changes: flight.changes });
+      flight = null;
+      if (!saveTimer) flush();
+      onChange();
+    }
+
+    function receiveError({ error }) {
+      flight = null;
+      writeError = unsaved() ? error : null;
       onChange();
     }
 
@@ -135,27 +167,12 @@
       else receiveError(message);
     }
 
-    // Decide what the fresh snapshot means for the changes that are not saved yet.
-    function accept(snapshot, discard) {
-      const keep = !discard && unsaved();
-      if (keep && snapshot.revision !== saved.revision) {
-        // The answer can be lost after the batch was written. Accept it only if the entire state matches.
-        const written = flight && snapshot.revision === saved.revision + 1 &&
-          JSON.stringify(snapshot.pages) === JSON.stringify(flight.pages);
-        if (!written) { conflict = true; return; }
-      }
-      saved = snapshot;
-      flight = null;
-      conflict = false;
-      writeError = null;
-      if (!keep) pages = saved.pages;
-    }
-
-    async function load(discard = false) {
+    async function load() {
       const request = { controller: new AbortController(), updates: [] };
       loading = request;
       beforeLoad();
       draft = [];
+      forgetDrafts();
       readError = null;
       onChange();
       try {
@@ -163,12 +180,13 @@
         let snapshot = await response.json();
         if (request !== loading) return;
         if (!response.ok) throw new Error(snapshot.error);
-        // A change can reach a viewer over the socket before an older HTTP response arrives.
+        // A change can arrive over the socket before an older HTTP response.
         for (const message of request.updates) {
           snapshot = advance(snapshot, message);
           if (!snapshot) return load();
         }
-        accept(snapshot, discard);
+        adopt(snapshot);
+        writeError = null;
       } catch (error) {
         if (request !== loading) return;
         readError = error.message || 'Не удалось загрузить доску.';
@@ -179,13 +197,13 @@
     }
 
     return {
-      edit, preview, flush, receive, load, editable, unsaved, isSaved,
+      edit, preview, discard, flush, receive, load, editable, unsaved, isSaved,
       get pages() { return pages; },
+      get local() { return local(); },
       get visible() { return visible(); },
       get ready() { return Boolean(saved); },
       get loading() { return Boolean(loading); },
       get connected() { return connected; },
-      get conflict() { return conflict; },
       get readError() { return readError; },
       get writeError() { return writeError; },
       retry() {
@@ -197,6 +215,8 @@
       connect() { connected = true; },
       disconnect() {
         connected = false;
+        // Its answer is lost. The changes are still in `pages`, the next load shows whether they were written.
+        flight = null;
         loading?.controller.abort();
         loading = null;
       },

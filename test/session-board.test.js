@@ -21,7 +21,7 @@ const { startServer } = require('./helpers/server.js');
 const blank = { revision: 0, pages: [{ id: 'first', objects: [] }] };
 const add = pageId => ({ kind: 'add-page', pageId });
 const put = (text, pageId = 'first', id = 'word') => ({ kind: 'put', pageId, object: { kind: 'text', id, x: 120, y: 80, text } });
-const edit = (expectedRevision, ...changes) => ({ type: 'board-edit', id: randomUUID(), expectedRevision, changes });
+const edit = (...changes) => ({ type: 'board-edit', id: randomUUID(), changes });
 
 function setup(db) {
   const account = email => {
@@ -82,16 +82,13 @@ test('one committed revision per batch, scoped to the scheduled session and reta
   assert.deepEqual(await board(), blank);
   assert.equal(db.prepare('SELECT 1 FROM session_boards').get(), undefined);
   const first = await connect();
-  const write = edit(0, add('second'), put('went', 'second'), put('go', 'second', 'infinitive'));
+  const write = edit(add('second'), put('went', 'second'), put('go', 'second', 'infinitive'));
   first.send(write);
   assert.deepEqual(await first.next(), { type: 'board-saved', id: write.id, revision: 1 });
   const closed = once(first.socket, 'close');
   const replacement = await connect();
   assert.equal((await closed)[0], 4001);
-  replacement.send(write);
-  const conflict = await replacement.next();
-  assert.deepEqual(conflict, { type: 'board-error', id: write.id, conflict: true, error: 'Доска изменилась.' });
-  const update = edit(1, put('saw', 'second'), put('see'));
+  const update = edit(put('saw', 'second'), put('see'));
   replacement.send(update);
   assert.deepEqual(await replacement.next(), { type: 'board-saved', id: update.id, revision: 2 });
   const saved = { revision: 2, pages: [
@@ -104,7 +101,7 @@ test('one committed revision per batch, scoped to the scheduled session and reta
   try { assert.deepEqual(readBoard(lesson.id, reopened), saved); } finally { reopened.close(); }
   updateClassSession(lesson.id, { status: 'cancelled' }, teacher.id, db);
   const cancelled = once(replacement.socket, 'close');
-  replacement.send(edit(2, add('third')));
+  replacement.send(edit(add('third')));
   assert.equal((await cancelled)[0], 4004);
   assert.deepEqual(readBoard(lesson.id, db), saved);
   clearClassSessions(teacher.id, db);
@@ -115,15 +112,15 @@ test('remove targets one object on one page and rolls back an invalid batch', as
   const { connect, board } = await fixture(t);
   const owner = await connect();
   const remove = { kind: 'remove', pageId: 'first', objectId: 'word' };
-  owner.send(edit(0, add('other'), put('erase'), put('keep', 'other'), put('also keep', 'first', 'second')));
+  owner.send(edit(add('other'), put('erase'), put('keep', 'other'), put('also keep', 'first', 'second')));
   assert.equal((await owner.next()).type, 'board-saved');
   const before = await board();
-  for (const invalid of [{ ...remove, objectId: 'missing' }, { ...remove, extra: true }, { ...remove, objectId: null }, { ...remove, pageId: 'unknown' }]) {
-    owner.send(edit(1, { ...remove, pageId: 'other' }, invalid));
+  for (const invalid of [{ ...remove, extra: true }, { ...remove, objectId: null }, { ...remove, pageId: 'bad id' }]) {
+    owner.send(edit({ ...remove, pageId: 'other' }, invalid));
     assert.equal((await owner.next()).type, 'board-error');
   }
   assert.deepEqual(await board(), before);
-  owner.send(edit(1, remove));
+  owner.send(edit(remove));
   assert.equal((await owner.next()).type, 'board-saved');
   assert.deepEqual(await board(), { revision: 2, pages: [
     { id: 'first', objects: [put('also keep', 'first', 'second').object] },
@@ -147,7 +144,7 @@ test('only the owner can read or edit, and private changes never reach the lesso
   const answer = { type: 'choose-option', stageId: 'reading', componentId: 'reading-gist-quiz', itemId: 'main-idea',
     value: 'The writer discovered that an exchange week was challenging but rewarding.' };
   const secret = 'private-board-word';
-  owner.send(edit(0, put(secret)));
+  owner.send(edit(put(secret)));
   assert.equal((await owner.next()).type, 'board-saved');
   // The next lesson message fences off all earlier sends on this connection.
   student.send(answer);
@@ -166,7 +163,7 @@ test('only the owner can read or edit, and private changes never reach the lesso
   for (const cookie of ['', guest, account('other@test.local').cookie]) {
     assert.equal((await api('board?role=teacher', cookie)).status, 403);
   }
-  for (const action of [edit(0, null), edit(1, put('overwrite')), edit(1, { kind: 'remove', pageId: 'first', objectId: 'word' })]) {
+  for (const action of [edit(null), edit(put('overwrite')), edit({ kind: 'remove', pageId: 'first', objectId: 'word' })]) {
     late.send(action);
     assert.deepEqual(await late.next(), { type: 'board-error', id: action.id, error: 'Доску редактирует преподаватель.' });
   }
@@ -203,7 +200,7 @@ test('only an explicit teacher open grants durable read access, even to a blank 
   const late = await connect('student', guest);
   assert.deepEqual(late.snapshot.board, { shared: true, view: { mode: 'board', pageId: 'first' } });
   const split = { ...show('first'), mode: 'split' };
-  for (const action of [show('first'), split, task, edit(0, add('bad'))]) {
+  for (const action of [show('first'), split, task, edit(add('bad'))]) {
     late.send(action);
     assert.equal((await late.next()).type, 'board-error');
   }
@@ -242,7 +239,7 @@ test('opening prepared pages preserves revision, streams only committed changes 
   const guest = invite.headers.get('set-cookie').split(';')[0];
   const owner = await connect();
   const viewer = await connect('student', guest);
-  owner.send(edit(0, add('second'), put('example', 'second')));
+  owner.send(edit(add('second'), put('example', 'second')));
   assert.equal((await owner.next()).revision, 1);
   owner.send(show('second'));
   assert.deepEqual(await owner.next(), show('second'));
@@ -251,16 +248,16 @@ test('opening prepared pages preserves revision, streams only committed changes 
   assert.equal(prepared.revision, 1);
   assert.equal(prepared.pages[1].objects[0].text, 'example');
   assert.deepEqual(await (await api('board?role=student', guest)).json(), prepared);
-  owner.send(edit(1, put('lost'), add('second')));
+  owner.send(edit(put('lost'), add('second')));
   assert.equal((await owner.next()).type, 'board-error');
-  const batch = edit(1, put('go'), { kind: 'remove', pageId: 'second', objectId: 'word' }, add('third'));
+  const batch = edit(put('go'), { kind: 'remove', pageId: 'second', objectId: 'word' }, add('third'));
   owner.send(batch);
   assert.equal((await owner.next()).revision, 2);
   assert.deepEqual(await viewer.next(), { type: 'board-changed', revision: 2, changes: batch.changes });
   assert.deepEqual(await (await api('board?role=student', guest)).json(), await board());
   db.exec('DELETE FROM class_guest_sessions');
   const closed = once(viewer.socket, 'close');
-  owner.send(edit(2, put('restricted')));
+  owner.send(edit(put('restricted')));
   assert.equal((await owner.next()).revision, 3);
   assert.equal((await closed)[0], 4004);
 });
@@ -279,21 +276,21 @@ test('every kind of object keeps its own fields, a partial change is checked aga
   ];
   const write = object => ({ kind: 'put', pageId: 'first', object });
   const change = (objectId, fields) => ({ kind: 'set', pageId: 'first', objectId, fields });
-  teacher.send(edit(0, ...objects.map(write)));
+  teacher.send(edit(...objects.map(write)));
   assert.equal((await teacher.next()).type, 'board-saved');
   const [text, , note, , stroke, sticker] = objects;
   for (const invalid of [
     write({ ...text, points: [0, 0] }), write({ ...note, w: undefined }), write({ ...note, color: '#ff0000' }),
     write({ ...stroke, points: [0, 0, 1] }), write({ ...stroke, points: [0, NaN] }), write({ ...stroke, marker: false }),
     write({ ...sticker, sticker: 'two words' }), write({ ...sticker, kind: 'constructor' }),
-    change('missing', { x: 1 }), change('text', {}), change('text', { x: -1 }), change('text', { id: 'other' }), change('text', { text: ' ' }),
+    change('text', {}), change('text', { x: -1 }), change('text', { id: 'other' }), change('text', { text: ' ' }),
     change('note', { points: [0, 0] }), change('text', { __proto__: null, toString: 1 }), change('text', ['x']),
   ]) {
-    teacher.send(edit(1, change('card', { x: 500 }), invalid));
+    teacher.send(edit(change('card', { x: 500 }), invalid));
     assert.equal((await teacher.next()).type, 'board-error', JSON.stringify(invalid));
   }
   assert.deepEqual((await board()).pages[0].objects, objects);
-  teacher.send(edit(1, change('text', { x: 700, color: 'green' })));
+  teacher.send(edit(change('text', { x: 700, color: 'green' })));
   assert.equal((await teacher.next()).revision, 2);
   assert.deepEqual((await board()).pages[0].objects[0], { ...text, x: 700, color: 'green' });
 });
@@ -304,14 +301,13 @@ test('a sheet is removed with everything on it, the last one stays', t => {
   const { lesson } = setup(db);
   const access = { role: 'teacher', sessionId: lesson.id };
   const remove = pageId => ({ kind: 'remove-page', pageId });
-  const save = (revision, ...changes) => applyBoardEdit(access, edit(revision, ...changes), db);
-  save(0, add('second'), put('went', 'second'));
-  save(1, remove('first'));
+  const save = (...changes) => applyBoardEdit(access, edit(...changes), db);
+  save(add('second'), put('went', 'second'));
+  save(remove('first'));
   assert.deepEqual(readBoard(lesson.id, db).pages.map(page => page.id), ['second']);
-  assert.throws(() => save(2, remove('second')), /хотя бы один лист/);
-  assert.throws(() => save(2, remove('first')), /не найден/);
-  assert.throws(() => save(2, { ...remove('second'), objectId: 'word' }), /Некорректное/);
-  save(2, remove('second'), add('third'));
+  assert.throws(() => save(remove('second')), /хотя бы один лист/);
+  assert.throws(() => save({ ...remove('second'), objectId: 'word' }), /Некорректное/);
+  save(remove('second'), add('third'));
   assert.deepEqual(readBoard(lesson.id, db).pages, [{ id: 'third', objects: [] }]);
 });
 
@@ -399,9 +395,9 @@ test('pictures belong to one board: only its teacher adds them, the class sees t
 
   const owner = await connect();
   const image = name => ({ kind: 'put', pageId: 'first', object: { id: 'image', kind: 'image', x: 0, y: 0, w: 60, h: 30, asset: name } });
-  owner.send(edit(0, image('f'.repeat(64) + '.webp')));
+  owner.send(edit(image('f'.repeat(64) + '.webp')));
   assert.equal((await owner.next()).type, 'board-error');
-  owner.send(edit(0, image(asset)));
+  owner.send(edit(image(asset)));
   assert.equal((await owner.next()).type, 'board-saved');
   owner.send(show('first'));
   await owner.next();
@@ -417,7 +413,7 @@ test('a picture is forgotten a day after it left the board', t => {
   const [kept, removed] = ['a', 'b'].map(letter => letter.repeat(64) + '.webp');
   for (const name of [kept, removed]) addBoardImage(lesson.id, name, db);
   const object = { id: 'image', kind: 'image', x: 0, y: 0, w: 60, h: 30, asset: kept };
-  applyBoardEdit(access, edit(0, { kind: 'put', pageId: 'first', object }), db);
+  applyBoardEdit(access, edit({ kind: 'put', pageId: 'first', object }), db);
   forgetUnusedBoardImages(db);
   assert.ok(hasBoardImage(lesson.id, removed, db));
   forgetUnusedBoardImages(db, Date.now() + 25 * 60 * 60 * 1000);
@@ -430,22 +426,21 @@ test('a malformed change rejects the whole batch without resetting the lesson or
   const text = put('hello');
   const invalidObjects = [{ id: '' }, { kind: 'html' }, { x: -1 }, { y: 2000 }, { x: '10' }, { text: '  ' },
     { text: 'я'.repeat(1500) }, { text: 10 }, { html: '<b>hello</b>' }];
-  const invalid = [null, add('first'), add('bad id'), add('a'.repeat(200)), put('lost', 'missing'), { ...add('new'), objects: [] },
+  const invalid = [null, add('first'), add('bad id'), add('a'.repeat(200)), { ...add('new'), objects: [] },
     { kind: 'delete', pageId: 'first' }, ...invalidObjects.map(fields => ({ ...text, object: { ...text.object, ...fields } }))];
-  for (const action of [edit(0), edit(-1, text), edit('0', text), { ...edit(0, text), role: 'teacher' },
-    ...invalid.map(change => edit(0, add('second'), change))]) {
+  for (const action of [edit(), { ...edit(text), role: 'teacher' }, { ...edit(text), expectedRevision: 0 },
+    ...invalid.map(change => edit(add('second'), change))]) {
     teacher.send(action);
     const error = await teacher.next();
     assert.equal(error.type, 'board-error');
     assert.equal(error.id, action.id);
-    assert.equal(error.conflict, undefined);
   }
-  teacher.send({ ...edit(0, text), id: { invalid: true } });
+  teacher.send({ ...edit(text), id: { invalid: true } });
   const error = await teacher.next();
   assert.equal(error.type, 'board-error');
   assert.ok(!Object.hasOwn(error, 'id'));
   assert.deepEqual(await board(), blank);
-  teacher.send(edit(0, text));
+  teacher.send(edit(text));
   assert.equal((await teacher.next()).type, 'board-saved');
   teacher.send({ type: 'select-stage', stageId: 'reading' });
   assert.equal((await teacher.next()).state.activeStageId, 'reading');
@@ -458,7 +453,7 @@ test('limits reject growth but allow replacing content on a full page and shrink
   const access = { role: 'teacher', sessionId: lesson.id };
   let revision = 0;
   function save(...changes) {
-    revision = applyBoardEdit(access, edit(revision, ...changes), db);
+    revision = applyBoardEdit(access, edit(...changes), db);
   }
   // Fill up to each limit without assuming a specific page or object count.
   assert.throws(() => {

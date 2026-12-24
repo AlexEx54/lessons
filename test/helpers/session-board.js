@@ -23,6 +23,8 @@ function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
   const wide = new window.EventTarget();
   wide.matches = true;
   let server = saved, resizeFrame, collecting = false;
+  // The last revision the page heard of.
+  let revision = 0;
   Object.assign(window, {
     ResizeObserver: class { constructor(callback) { resizeFrame = callback; } observe() {} },
     TextEncoder, clearTimeout,
@@ -35,6 +37,7 @@ function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
     fetch: async url => {
       requests.push(url);
       const data = await server;
+      revision = data.revision ?? revision;
       return { ok: !data.error, json: async () => data };
     },
   });
@@ -63,13 +66,18 @@ function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
     el('editor').blur();
   }
   function ack(batch = sent.at(-1)) {
-    board.receive({ type: 'board-saved', id: batch.id, revision: batch.expectedRevision + 1 });
+    board.receive({ type: 'board-saved', id: batch.id, revision: ++revision });
   }
-  return { window, document, el, paper, board, requests, sent, views, drafts, notices, click, tool, type, write, ack,
+  // Another author's batch, written by the server before the one on its way from this page.
+  function others(...changes) {
+    board.receive({ type: 'board-changed', revision: ++revision, changes });
+  }
+  return { window, document, el, paper, board, requests, sent, views, drafts, notices, click, tool, type, write, ack, others,
     frame(width, height) { resizeFrame([{ borderBoxSize: [{ inlineSize: width, blockSize: height }] }]); },
     resize(matches) { wide.matches = matches; wide.dispatchEvent(new window.Event('change')); },
     open() { click('toggle'); return tick(); },
     reply(data) { server = data; },
+    sheetText: () => el('sheet').textContent,
     label() { return el('sheet').querySelector('.board-label'); },
     toolButton(name) { return document.querySelector(`button[data-tool="${name}"]`); },
     select(node = this.label()) {

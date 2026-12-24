@@ -82,7 +82,6 @@ test('one outstanding edit, latest text after a pause, no partial IME input, rem
   f.board.receive({ type: 'board-saved', id: 'unrelated', revision: 14 });
   assert.equal(f.sent.length, 1);
   f.ack();
-  assert.equal(f.sent[1].expectedRevision, 1);
   assert.equal(f.sent[1].changes.length, 1);
   assert.equal(words(f.sent[1])[0], 'went\n去了');
   assert.equal(f.sent[1].changes[0].objectId, original.changes[0].object.id);
@@ -131,7 +130,6 @@ test('queued edits split at the socket byte budget without splitting Unicode or 
   for (const value of texts) f.write(value);
   for (let i = 0; i < f.sent.length; i++) {
     const message = f.sent[i];
-    assert.equal(message.expectedRevision, i);
     assert.ok(Buffer.byteLength(JSON.stringify(message)) <= 8192);
     f.ack(message);
   }
@@ -157,7 +155,6 @@ for (const committed of [false, true]) test('disconnect ' + (committed ? 'after 
   f.board.connect();
   await tick();
   assert.equal(f.sent.length, 2);
-  assert.equal(f.sent[1].expectedRevision, committed ? 1 : 0);
   assert.deepEqual(words(f.sent[1]), ['two']);
   f.ack();
   await f.open();
@@ -165,28 +162,79 @@ for (const committed of [false, true]) test('disconnect ' + (committed ? 'after 
   assert.equal(f.mayLeave(), true);
 });
 
-test('a different server edit freezes local work until explicit reload, including after a failed read', async t => {
+test('a batch of another author goes under the unsaved changes, undo takes back only the own ones', async t => {
   const f = fixture(t);
   await f.open();
-  f.write('local');
-  const batch = f.sent[0];
-  f.reply(snapshot({ ...batch.changes[0].object, text: 'remote' }));
-  f.board.receive({ type: 'board-error', id: batch.id, conflict: true });
-  await tick();
-  assert.equal(f.label().textContent, 'local');
-  assert.ok(f.el('add').disabled && f.toolButton('text').disabled);
-  assert.equal(f.mayLeave(), false);
-  f.window.confirm = () => true;
-  f.reply({ error: 'Ошибка чтения' });
-  f.click('reload');
-  await tick();
-  assert.equal(f.label().textContent, 'local');
-  f.reply(snapshot({ ...batch.changes[0].object, text: 'remote' }));
-  f.click('reload');
-  await tick();
-  assert.equal(f.label().textContent, 'remote');
-  assert.equal(f.sent.length, 1);
+  const texts = () => [...f.el('sheet').querySelectorAll('.board-label')].map(label => label.textContent);
+  const theirs = fields => ({ kind: 'set', pageId: 'first', objectId: 'theirs', fields });
+  f.write('one');
+  f.write('two');
+  f.others({ kind: 'put', pageId: 'first', object: { id: 'theirs', kind: 'text', x: 5, y: 5, z: 99, text: 'theirs' } });
+  assert.deepEqual(texts().sort(), ['one', 'theirs', 'two']);
+  f.ack();
+  assert.deepEqual(words(f.sent[1]), ['two']);
+  // Both sides change the same words: the batch that reaches the server later wins.
+  f.edit();
+  f.type('mine');
+  f.others(theirs({ text: 'theirs too' }), { ...theirs({ text: 'lost' }), objectId: f.sent[0].changes[0].object.id });
+  f.el('editor').blur();
+  f.ack();
+  f.ack();
+  assert.deepEqual(texts().sort(), ['mine', 'theirs too', 'two']);
+  assert.deepEqual([f.sent.length, f.mayLeave()], [3, true]);
+
+  f.click('undo');
+  f.ack();
+  assert.deepEqual(texts().sort(), ['one', 'theirs too', 'two']);
+  f.click('undo');
+  f.click('undo');
+  f.ack();
+  f.ack();
+  assert.deepEqual([texts(), f.el('undo').disabled], [['theirs too'], true]);
+  assert.equal(f.requests.length, 1, 'nothing is read again');
+});
+
+test('changes made over a batch on its way survive its answer and the batches of others', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.write('one');
+  f.click('undo');
+  f.others({ kind: 'put', pageId: 'first', object: { id: 'theirs', kind: 'text', x: 5, y: 5, text: 'theirs' } });
+  f.ack();
+  assert.equal(f.sheetText(), 'theirs');
+  assert.deepEqual(f.sent[1].changes.map(change => change.kind), ['remove']);
+  f.ack();
   assert.equal(f.mayLeave(), true);
+});
+
+test('what another author removes is gone: an object being changed, a sheet with the words being typed', async t => {
+  const f = fixture(t, 'teacher', { saved: { revision: 1, pages: [{ id: 'first', objects: [] }, { id: 'second', objects: [word('second')] }] } });
+  await f.open();
+  f.click('next');
+  f.edit();
+  f.type('unfinished');
+  f.others({ kind: 'remove-page', pageId: 'second' });
+  assert.deepEqual([f.el('editor').hidden, f.el('count').textContent, f.sheetText()], [true, 'Лист 1 из 1', '']);
+  f.ack();
+  f.write('here');
+  f.ack();
+  assert.equal(f.sheetText(), 'here');
+  f.others({ kind: 'remove', pageId: 'first', objectId: f.sent.at(-1).changes[0].object.id });
+  f.click('undo');
+  assert.deepEqual([f.sheetText(), f.mayLeave()], ['', true]);
+});
+
+test('a refused batch can be dropped in favour of the saved board', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.write('kept');
+  f.ack();
+  f.write('refused');
+  f.board.receive({ type: 'board-error', id: f.sent.at(-1).id, error: 'Превышен размер доски.' });
+  assert.equal(f.el('status').textContent, 'Превышен размер доски.');
+  f.window.confirm = () => true;
+  f.click('reload');
+  assert.deepEqual([f.sheetText(), f.el('status').textContent, f.el('undo').disabled, f.mayLeave()], ['kept', '', true, true]);
 });
 
 test('read retry, stale responses, write retry and correction preserve unsaved changes', async t => {

@@ -53,7 +53,8 @@
       const canvas = byId('canvas');
       const history = window.SessionBoardHistory.create();
       const undo = byId('undo'), redo = byId('redo');
-      const objects = () => page()?.objects ?? [];
+      // What the others are still drawing cannot be touched until it is finished, and what they are taking away is gone.
+      const objects = () => (sync.local[index]?.objects ?? []).filter(({ id }) => view.node(id));
       const onPage = (changes, pageId = page().id) => changes.map(change => ({ ...change, pageId }));
       const saved = () => sync.pages[index].objects;
       const depths = () => objects().map(object => object.z ?? 0);
@@ -67,7 +68,8 @@
         objects, notify,
         editable: sync.editable,
         pageId: () => page().id,
-        isKept: id => saved().some(object => object.id === id),
+        // The saved object as a list, empty when there is none.
+        kept: id => saved().filter(object => object.id === id),
         top: () => Math.max(0, ...depths()) + 1,
         bottom: () => Math.min(0, ...depths()) - 1,
         hasRoom(count = 1) {
@@ -77,13 +79,13 @@
         },
         preview: changes => sync.preview(onPage(changes)),
         edit: changes => sync.edit(onPage(changes)),
-        remember: before => { history.record(page().id, before, saved()); refreshTools(); },
+        remember(before, after) { history.record(page().id, before, after); refreshTools(); },
         commit(changes) {
           const before = saved();
-          const created = changes.filter(({ kind, object }) => kind === 'put' && !desk.isKept(object.id));
+          const created = changes.filter(({ kind, object }) => kind === 'put' && !desk.kept(object.id).length);
           if (!changes.length || (created.length && !desk.hasRoom(created.length))) { sync.preview([]); return false; }
           desk.edit(changes);
-          desk.remember(before);
+          desk.remember(before, saved());
           return true;
         },
         freePlace,
@@ -181,8 +183,8 @@
       remove.setAttribute('aria-label', remove.title);
       const teacherIndex = sync.pages.findIndex(item => item.id === teacherPage);
       byId('teacher-page').textContent = teacherIndex < 0 || teacherIndex === index ? '' : `Учитель на листе ${teacherIndex + 1}`;
-      const { connected, loading, conflict, readError, writeError } = sync;
-      const error = readError || viewError || (conflict ? 'Версии различаются. Скопируйте нужный текст перед загрузкой.' : writeError);
+      const { connected, loading, readError, writeError } = sync;
+      const error = readError || viewError || writeError;
       const unsaved = teacher && sync.unsaved();
       const message = !connected ? (unsaved ? 'Нет связи. Изменения не сохранены' : 'Нет связи')
         : loading ? '' : error || '';
@@ -191,8 +193,8 @@
         // A closed board has no status line in sight.
         if (message && connected && board.hidden && (unsaved || viewError)) notify(message);
       }
-      retry.hidden = !connected || loading || !(readError || viewError || (writeError && !conflict));
-      reload.hidden = !connected || loading || !(conflict || writeError);
+      retry.hidden = !connected || loading || !error;
+      reload.hidden = !connected || loading || !writeError;
       toggle.toggleAttribute('data-unsaved', unsaved);
       toggle.title = unsaved ? 'Доска — ' + (message || 'Сохраняем…') : 'Доска';
     }
@@ -243,6 +245,9 @@
       if (send(message)) presentedView = { mode, pageId };
     }
 
+    // The words being typed belong to the open sheet. Finish them before another author takes it away.
+    const removesOpenPage = ({ changes = [] }) => changes.some(({ kind, pageId }) => kind === 'remove-page' && pageId === openPage);
+
     function receive(message) {
       if (message.type === 'board-view') {
         if (teacher) return;
@@ -258,7 +263,10 @@
       } else if (message.type === 'board-error' && !message.id) {
         viewError = message.error;
         update();
-      } else sync.receive(message);
+      } else {
+        if (removesOpenPage(message)) tools?.leavePage();
+        sync.receive(message);
+      }
     }
 
     function select(pageIndex) {
@@ -287,11 +295,10 @@
       if (viewError && !sync.readError) { present(); update(); }
       else sync.retry();
     });
-    reload.addEventListener('click', async () => {
+    reload.addEventListener('click', () => {
       if (!window.confirm('Загрузить сохранённую доску? Несохранённые изменения пропадут.')) return;
-      await sync.load(true);
-      if (!sync.conflict) tools.forget();
-      tools.refresh();
+      tools.forget();
+      sync.discard();
     });
 
     lesson.addEventListener('focusin', event => { focus = event.target; });

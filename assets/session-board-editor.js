@@ -32,7 +32,7 @@
     function open(object, { isNew = false } = {}) {
       finish();
       // A blank note is worth keeping, a label without words is not.
-      editing = { object, before: desk.objects(), changed: isNew && mayBeBlank(object.kind) };
+      editing = { object, before: desk.kept(object.id), changed: isNew && mayBeBlank(object.kind) };
       field.value = object.text;
       show();
       field.hidden = false;
@@ -47,7 +47,7 @@
       editing.changed = false;
       const { object } = editing;
       if (object.text.trim() || mayBeBlank(object.kind)) desk.edit([{ kind: 'put', object }]);
-      else if (desk.isKept(object.id)) desk.edit([{ kind: 'remove', objectId: object.id }]);
+      else if (desk.kept(object.id).length) desk.edit([{ kind: 'remove', objectId: object.id }]);
     }
 
     function finish() {
@@ -58,8 +58,8 @@
       view.node(object.id)?.classList.remove('board-editing');
       field.hidden = true;
       desk.preview([]);
-      // The whole visit to the text is one step to undo.
-      desk.remember(before);
+      // The whole visit to the text is one step to undo. Meanwhile others may have changed the rest of the sheet.
+      desk.remember(before, desk.kept(object.id));
     }
 
     function input(event) {
