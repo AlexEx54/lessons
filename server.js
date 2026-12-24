@@ -1,5 +1,4 @@
 const http = require('http');
-const { receiveVideo } = require('./lib/video-assets.js');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -75,19 +74,13 @@ const {
   completeLessonDraft,
   createLessonDraft,
   deleteLessonDraft,
+  editLessonDraft,
   failLessonDraft,
   findLessonDraft,
   findLessonDraftTemplate,
   listLessonDrafts,
+  requireReviewDraft,
   retryLessonDraft,
-  updateAudioPlayerAudio,
-  updateVideoPlayerVideo,
-  updateVideoPlayerQuestions,
-  updateIllustratedTextPanelImage,
-  updateDraftComponent,
-  updateItemImage,
-  updateTextReadingImage,
-  updateThisOrThatImage,
 } = require('./lib/lesson-draft-store.js');
 const {
   completeLessonGeneration,
@@ -116,6 +109,10 @@ const { recoverLessonGeneration } = require('./lib/lesson-generation-recovery.js
 const { stopInterruptedLessonImageGenerations } = require('./lib/lesson-image-generation-store.js');
 const { LessonImageGenerator } = require('./lib/lesson-image-generator.js');
 const { toWebp } = require('./lib/webp.js');
+const { json, readImageBody, readJsonBody, readRawBody } = require('./lib/http.js');
+const { createDraftFiles } = require('./lib/draft-files.js');
+const { createLessonEditRoutes } = require('./lib/lesson-edit-routes.js');
+const { readDraftNotes, saveDraftNotes } = require('./lib/lesson-notes-schema.js');
 const { LEVELS, isAgeGroup } = require('./lib/learner-profile.js');
 const { mediaPath, saveMedia, sweepUnusedMedia } = require('./lib/media-store.js');
 const { LESSON_MODEL_OPTIONS, OPENROUTER_BASE_URL } = require('./lib/ai-lesson-generator.js');
@@ -135,6 +132,21 @@ if (sweptMedia > 0) console.log(`Removed ${sweptMedia} unused media file(s).`);
 const lessonImageGenerator = new LessonImageGenerator({
   database,
   assetsDirectory: DRAFT_ASSETS_DIR,
+});
+const draftFiles = createDraftFiles(DRAFT_ASSETS_DIR);
+const draftEditRoutes = createLessonEditRoutes({
+  prefix: '/api/lesson-drafts',
+  requireUser: requireAdminAuth,
+  files: draftFiles,
+  lessons: {
+    open: (id, user) => requireReviewDraft(id, user.id, database),
+    edit: (id, user, change) => {
+      const { draft, result } = editLessonDraft(id, user.id, change, database);
+      return { payload: { draft }, result };
+    },
+    readNotes: (id, user) => readDraftNotes(id, user.id, database),
+    saveNotes: (id, user, input) => saveDraftNotes(id, user.id, input, database),
+  },
 });
 const generationControllers = new Map();
 const generationSubscribers = new Map();
@@ -173,60 +185,6 @@ const resetVerifyLimiter = createRateLimiter({ limit: 50, windowMs: 60 * 60 * 10
 // Generous for a real conversation, but stops a script from flooding every admin's bell.
 const supportMessageLimiter = createRateLimiter({ limit: 20, windowMs: 10 * 60 * 1000 });
 const promoCheckLimiter = createRateLimiter({ limit: 20, windowMs: 10 * 60 * 1000 });
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_DRAFT_AUDIO_BYTES = 20 * 1024 * 1024;
-const IMAGE_TYPES = Object.freeze({
-  'image/jpeg': { extension: '.jpg', matches: buffer => buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff },
-  'image/png': { extension: '.png', matches: buffer => buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
-  'image/webp': { extension: '.webp', matches: buffer => buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP' },
-});
-const DRAFT_AUDIO_TYPES = Object.freeze({
-  'audio/mpeg': {
-    extension: '.mp3',
-    matches: buffer => buffer.length >= 3 && (
-      (buffer[0] === 0x49 && buffer[1] === 0x44 && buffer[2] === 0x33)
-      || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)
-    ),
-  },
-  'audio/mp3': {
-    extension: '.mp3',
-    matches: buffer => buffer.length >= 3 && (
-      (buffer[0] === 0x49 && buffer[1] === 0x44 && buffer[2] === 0x33)
-      || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)
-    ),
-  },
-  'audio/wav': {
-    extension: '.wav',
-    matches: buffer => buffer.length >= 12
-      && buffer.toString('ascii', 0, 4) === 'RIFF'
-      && buffer.toString('ascii', 8, 12) === 'WAVE',
-  },
-  'audio/wave': {
-    extension: '.wav',
-    matches: buffer => buffer.length >= 12
-      && buffer.toString('ascii', 0, 4) === 'RIFF'
-      && buffer.toString('ascii', 8, 12) === 'WAVE',
-  },
-  'audio/x-wav': {
-    extension: '.wav',
-    matches: buffer => buffer.length >= 12
-      && buffer.toString('ascii', 0, 4) === 'RIFF'
-      && buffer.toString('ascii', 8, 12) === 'WAVE',
-  },
-  'audio/mp4': {
-    extension: '.m4a',
-    matches: buffer => buffer.length >= 12
-      && buffer.toString('ascii', 4, 8) === 'ftyp'
-      && ['M4A ', 'M4B ', 'mp41', 'mp42', 'isom', 'MSNV'].includes(buffer.toString('ascii', 8, 12)),
-  },
-  'audio/x-m4a': {
-    extension: '.m4a',
-    matches: buffer => buffer.length >= 12
-      && buffer.toString('ascii', 4, 8) === 'ftyp'
-      && ['M4A ', 'M4B ', 'mp41', 'mp42', 'isom', 'MSNV'].includes(buffer.toString('ascii', 8, 12)),
-  },
-});
-
 function writeGenerationEvent(res, event, payload) {
   if (res.writableEnded || res.destroyed) return;
   res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
@@ -412,15 +370,6 @@ async function runAiLessonGeneration({
   }
 }
 
-function json(res, status, payload, extraHeaders = {}) {
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    ...extraHeaders,
-  });
-  res.end(JSON.stringify(payload));
-}
-
 function getContentType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.html') return 'text/html; charset=utf-8';
@@ -499,75 +448,6 @@ function serveLibraryLessonPage(res, user) {
       { canSchedule: canScheduleLessons(user) },
     ),
   );
-}
-
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', chunk => {
-      raw += chunk;
-      if (raw.length > 1_000_000) {
-        reject(new Error('Payload too large'));
-        req.destroy();
-      }
-    });
-    req.on('end', () => {
-      try {
-        const parsed = raw ? JSON.parse(raw) : {};
-        resolve(parsed);
-      } catch (error) {
-        reject(new Error('Invalid JSON'));
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-function readRawBody(req, maxBytes) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let length = 0;
-    let settled = false;
-    req.on('data', chunk => {
-      if (settled) return;
-      length += chunk.length;
-      if (length > maxBytes) {
-        settled = true;
-        const error = new Error('Изображение превышает 5 МБ.');
-        error.statusCode = 413;
-        reject(error);
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (settled) return;
-      settled = true;
-      resolve(Buffer.concat(chunks));
-    });
-    req.on('error', error => {
-      if (settled) return;
-      settled = true;
-      reject(error);
-    });
-  });
-}
-
-async function readImageBody(req) {
-  const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-  const imageType = IMAGE_TYPES[contentType];
-  if (!imageType) {
-    const error = new Error('Разрешены только JPEG, PNG и WebP.');
-    error.statusCode = 415;
-    throw error;
-  }
-  const buffer = await readRawBody(req, MAX_IMAGE_BYTES);
-  if (!buffer.length || !imageType.matches(buffer)) {
-    const error = new Error('Содержимое файла не соответствует формату изображения.');
-    error.statusCode = 415;
-    throw error;
-  }
-  return { buffer, extension: imageType.extension };
 }
 
 function requireTeacherAuth(req, res) {
@@ -769,104 +649,6 @@ function getLessonIdFromPath(pathname, prefix, suffix = '') {
   return decodeURIComponent(pathname.slice(prefix.length, end)).trim();
 }
 
-// The one address for every block whose form is listed in lib/draft-component-edits.js.
-function getDraftComponentRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/components\/([^/]+)\/([^/]+)$/);
-  if (!match) return null;
-  try {
-    const [draftId, type, componentId] = match.slice(1).map(part => decodeURIComponent(part).trim());
-    return draftId && type && componentId ? { draftId, type, componentId } : null;
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getAudioPlayerAudioRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/audio-player\/([^/]+)\/audio$/);
-  if (!match) return null;
-  try {
-    const values = match.slice(1).map(value => decodeURIComponent(value).trim());
-    if (values.some(value => !value)) return null;
-    return { draftId: values[0], componentId: values[1] };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getTextReadingImageRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/text-readings\/([^/]+)\/pictures\/(header|text)\/image$/);
-  if (!match) return null;
-  try {
-    const values = match.slice(1).map(value => decodeURIComponent(value).trim());
-    if (values.some(value => !value)) return null;
-    return { draftId: values[0], componentId: values[1], side: values[2] };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getIllustratedTextPanelImageRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/illustrated-text-panels\/([^/]+)\/pictures\/(leading|trailing)\/image$/);
-  if (!match) return null;
-  try {
-    const values = match.slice(1).map(value => decodeURIComponent(value).trim());
-    if (values.some(value => !value)) return null;
-    return { draftId: values[0], panelId: values[1], side: values[2] };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function getThisOrThatImageRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/this-or-that\/([^/]+)\/items\/([^/]+)\/options\/([^/]+)\/image$/);
-  if (!match) return null;
-  try {
-    const values = match.slice(1).map(value => decodeURIComponent(value).trim());
-    if (values.some(value => !value)) return null;
-    return { draftId: values[0], componentId: values[1], itemId: values[2], optionId: values[3] };
-  } catch (_error) {
-    return null;
-  }
-}
-
-// URL segment → component type for pictures of list items.
-const ITEM_IMAGE_ROUTE_COMPONENTS = {
-  'match-words': 'matchWords',
-  anagrams: 'anagrams',
-  'fast-words': 'fastWords',
-};
-
-function getItemImageRouteParams(pathname) {
-  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/(match-words|anagrams|fast-words)\/([^/]+)\/items\/([^/]+)\/image$/);
-  if (!match) return null;
-  try {
-    const values = match.slice(1).map(value => decodeURIComponent(value).trim());
-    if (values.some(value => !value)) return null;
-    return {
-      draftId: values[0],
-      componentType: ITEM_IMAGE_ROUTE_COMPONENTS[values[1]],
-      componentId: values[2],
-      itemId: values[3],
-    };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function draftAssetPath(draftId, fileName) {
-  if (!/^[a-f0-9-]{36}$/i.test(draftId) || !/^[a-f0-9-]{36}\.(?:jpg|png|webp|mp3|wav|m4a|mp4)$/i.test(fileName)) {
-    return null;
-  }
-  const draftDirectory = path.join(DRAFT_ASSETS_DIR, draftId);
-  const absolute = path.join(draftDirectory, fileName);
-  return absolute.startsWith(`${draftDirectory}${path.sep}`) ? absolute : null;
-}
-
-function assetFileFromUrl(value) {
-  const match = String(value || '').match(/^\/api\/lesson-draft-assets\/([a-f0-9-]{36})\/([a-f0-9-]{36}\.(?:jpg|png|webp|mp3|wav|m4a|mp4))$/i);
-  return match ? draftAssetPath(match[1], match[2]) : null;
-}
-
 function parseByteRange(header, total) {
   const match = String(header || '').trim().match(/^bytes=(\d*)-(\d*)$/i);
   if (!match || total < 1) return null;
@@ -946,23 +728,7 @@ async function handleRequest(req, res) {
   if (await videoCallChat.handle(req, res, requestUrl)) return;
   if (await sessionChat.handle(req, res, requestUrl)) return;
 
-  const notesDraft = pathname.match(/^\/api\/lesson-drafts\/([a-f0-9-]{36})\/notes$/i);
-  if (notesDraft && ['GET', 'PUT'].includes(req.method)) {
-    const user = requireAdminAuth(req, res);
-    if (!user) return;
-    if (req.method === 'PUT' && req.headers.origin) {
-      let allowed = false;
-      try { allowed = new URL(req.headers.origin).host === req.headers.host; } catch {}
-      if (!allowed) { json(res, 403, { error: 'Недопустимый источник запроса.' }); return; }
-    }
-    try {
-      const { readDraftNotes, saveDraftNotes } = require('./lib/lesson-notes-schema.js');
-      const notes = req.method === 'GET' ? readDraftNotes(notesDraft[1], user.id, database)
-        : saveDraftNotes(notesDraft[1], user.id, await readJsonBody(req), database);
-      json(res, 200, notes);
-    } catch (error) { json(res, error.statusCode || 400, { error: error.message }); }
-    return;
-  }
+  if (await draftEditRoutes.handle(req, res, pathname)) return;
 
   if (req.method === 'GET' && LEGAL_PAGES.has(pathname)) {
     serveStatic(`${pathname}.html`, res);
@@ -2040,7 +1806,7 @@ async function handleRequest(req, res) {
     } catch (_error) {
       // Invalid encoded path is handled as not found below.
     }
-    const absolute = draftAssetPath(draftId, fileName);
+    const absolute = draftFiles.path(draftId, fileName);
     if (!absolute || !findLessonDraft(draftId, user.id, database)) {
       json(res, 404, { error: 'Файл не найден.' });
       return;
@@ -2424,205 +2190,6 @@ async function handleRequest(req, res) {
       json(res, error.statusCode || 500, {
         error: error.message || 'Не удалось изменить генерацию изображений.',
       });
-    }
-    return;
-  }
-
-  const videoQuestionsRoute = pathname.match(/^\/api\/lesson-drafts\/([a-f0-9-]{36})\/video-player\/([a-z0-9-]+)\/questions$/i);
-  if (req.method === 'PUT' && videoQuestionsRoute) {
-    const user = requireAdminAuth(req, res);
-    if (!user) return;
-    try {
-      const body = await readJsonBody(req);
-      const draft = updateVideoPlayerQuestions({ id: videoQuestionsRoute[1], ownerAdminId: user.id,
-        componentId: videoQuestionsRoute[2], questions: body?.questions, expectedVideoSrc: body?.expectedVideoSrc }, database);
-      json(res, 200, { draft });
-    } catch (error) { json(res, error.statusCode || 500, { error: error.message }); }
-    return;
-  }
-
-  if ((req.method === 'PUT' || req.method === 'DELETE') && pathname.startsWith('/api/lesson-drafts/')) {
-    const videoRoute = pathname.match(/^\/api\/lesson-drafts\/([a-f0-9-]{36})\/video-player\/([a-z0-9-]+)\/video$/i);
-    if (videoRoute) {
-      const user = requireAdminAuth(req, res);
-      if (!user) return;
-      let newFile;
-      try {
-        const identity = { id: videoRoute[1], ownerAdminId: user.id, componentId: videoRoute[2] };
-        updateVideoPlayerVideo(identity, database); // Authorize before receiving bytes.
-        let videoSrc = null, durationMs;
-        if (req.method === 'PUT') {
-          const fileName = `${crypto.randomUUID()}.mp4`;
-          newFile = draftAssetPath(identity.id, fileName);
-          fs.mkdirSync(path.dirname(newFile), { recursive: true });
-          ({ durationMs } = await receiveVideo(req, newFile));
-          videoSrc = `/api/lesson-draft-assets/${identity.id}/${fileName}`;
-        }
-        const result = updateVideoPlayerVideo({ ...identity, videoSrc, durationMs }, database);
-        const previous = assetFileFromUrl(result.previousVideoSrc);
-        if (previous) fs.rmSync(previous, { force: true });
-        json(res, 200, { draft: result.draft });
-      } catch (error) {
-        if (newFile) fs.rmSync(newFile, { force: true });
-        json(res, error.statusCode || 500, { error: error.message });
-      }
-      return;
-    }
-
-    const audioPlayerAudioRoute = getAudioPlayerAudioRouteParams(pathname);
-    if (audioPlayerAudioRoute) {
-      const user = requireAdminAuth(req, res);
-      if (!user) return;
-      let newFile = null;
-      try {
-        if (!/^[a-f0-9-]{36}$/i.test(audioPlayerAudioRoute.draftId)) {
-          const error = new Error('Некорректный идентификатор черновика.');
-          error.statusCode = 400;
-          throw error;
-        }
-        let audioSrc = null;
-        if (req.method === 'PUT') {
-          const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-          const audioType = DRAFT_AUDIO_TYPES[contentType];
-          if (!audioType) {
-            const error = new Error('Разрешены только MP3, WAV и M4A.');
-            error.statusCode = 415;
-            throw error;
-          }
-          const buffer = await readRawBody(req, MAX_DRAFT_AUDIO_BYTES);
-          if (!buffer.length || !audioType.matches(buffer)) {
-            const error = new Error('Содержимое файла не соответствует формату аудио.');
-            error.statusCode = 415;
-            throw error;
-          }
-          const fileName = `${crypto.randomUUID()}${audioType.extension}`;
-          newFile = draftAssetPath(audioPlayerAudioRoute.draftId, fileName);
-          if (!newFile) throw new Error('Некорректный путь аудио.');
-          fs.mkdirSync(path.dirname(newFile), { recursive: true });
-          const temporaryFile = `${newFile}.tmp-${crypto.randomUUID()}`;
-          fs.writeFileSync(temporaryFile, buffer, { flag: 'wx' });
-          fs.renameSync(temporaryFile, newFile);
-          audioSrc = `/api/lesson-draft-assets/${encodeURIComponent(audioPlayerAudioRoute.draftId)}/${encodeURIComponent(fileName)}`;
-        }
-        const result = updateAudioPlayerAudio({
-          id: audioPlayerAudioRoute.draftId,
-          ownerAdminId: user.id,
-          componentId: audioPlayerAudioRoute.componentId,
-          audioSrc,
-        }, database);
-        const previousFile = assetFileFromUrl(result.previousAudioSrc);
-        if (previousFile && previousFile !== newFile) fs.rmSync(previousFile, { force: true });
-        json(res, 200, { draft: result.draft });
-      } catch (error) {
-        if (newFile) fs.rmSync(newFile, { force: true });
-        json(res, error.statusCode || 500, { error: error.message || 'Не удалось сохранить аудио.' });
-      }
-      return;
-    }
-
-    const thisOrThatImageRoute = getThisOrThatImageRouteParams(pathname);
-    const itemImageRoute = getItemImageRouteParams(pathname);
-    const illustratedTextPanelImageRoute = getIllustratedTextPanelImageRouteParams(pathname);
-    const textReadingImageRoute = getTextReadingImageRouteParams(pathname);
-    const imageRoute = thisOrThatImageRoute || itemImageRoute || illustratedTextPanelImageRoute || textReadingImageRoute;
-    if (imageRoute) {
-      const user = requireAdminAuth(req, res);
-      if (!user) return;
-      let newFile = null;
-      try {
-        if (!/^[a-f0-9-]{36}$/i.test(imageRoute.draftId)) {
-          const error = new Error('Некорректный идентификатор черновика.');
-          error.statusCode = 400;
-          throw error;
-        }
-        let imageSrc = null;
-        if (req.method === 'PUT') {
-          const image = await toWebp((await readImageBody(req)).buffer);
-          const fileName = `${crypto.randomUUID()}.webp`;
-          newFile = draftAssetPath(imageRoute.draftId, fileName);
-          if (!newFile) throw new Error('Некорректный путь изображения.');
-          fs.mkdirSync(path.dirname(newFile), { recursive: true });
-          const temporaryFile = `${newFile}.tmp-${crypto.randomUUID()}`;
-          fs.writeFileSync(temporaryFile, image, { flag: 'wx' });
-          fs.renameSync(temporaryFile, newFile);
-          imageSrc = `/api/lesson-draft-assets/${encodeURIComponent(imageRoute.draftId)}/${encodeURIComponent(fileName)}`;
-        }
-        let result;
-        if (thisOrThatImageRoute) {
-          result = updateThisOrThatImage({
-            id: imageRoute.draftId,
-            ownerAdminId: user.id,
-            componentId: imageRoute.componentId,
-            itemId: imageRoute.itemId,
-            optionId: imageRoute.optionId,
-            imageSrc,
-          }, database);
-        } else if (itemImageRoute) {
-          result = updateItemImage({
-            id: imageRoute.draftId,
-            ownerAdminId: user.id,
-            componentType: imageRoute.componentType,
-            componentId: imageRoute.componentId,
-            itemId: imageRoute.itemId,
-            imageSrc,
-          }, database);
-        } else {
-          if (textReadingImageRoute) {
-            result = updateTextReadingImage({
-              id: imageRoute.draftId,
-              ownerAdminId: user.id,
-              componentId: imageRoute.componentId,
-              side: imageRoute.side,
-              imageSrc,
-            }, database);
-          } else {
-          result = updateIllustratedTextPanelImage({
-            id: imageRoute.draftId,
-            ownerAdminId: user.id,
-            panelId: imageRoute.panelId,
-            side: imageRoute.side,
-            imageSrc,
-          }, database);
-          }
-        }
-        // Only files no slot shows any more: one picture can stand in several slots.
-        for (const src of result.unusedImageSrcs) {
-          const unusedFile = assetFileFromUrl(src);
-          if (unusedFile && unusedFile !== newFile) fs.rmSync(unusedFile, { force: true });
-        }
-        json(res, 200, { draft: result.draft });
-      } catch (error) {
-        if (newFile) fs.rmSync(newFile, { force: true });
-        json(res, error.statusCode || 500, { error: error.message || 'Не удалось сохранить изображение.' });
-      }
-      return;
-    }
-  }
-
-  if (req.method === 'PATCH' && pathname.startsWith('/api/lesson-drafts/')) {
-    const user = requireAdminAuth(req, res);
-    if (!user) return;
-    const route = getDraftComponentRouteParams(pathname);
-    if (!route) {
-      json(res, 404, { error: 'Редактируемый компонент не найден.' });
-      return;
-    }
-
-    let body;
-    try {
-      body = await readJsonBody(req);
-    } catch (error) {
-      json(res, 400, { error: error.message || 'Некорректный запрос.' });
-      return;
-    }
-
-    try {
-      const draft = updateDraftComponent({
-        id: route.draftId, ownerAdminId: user.id, type: route.type, componentId: route.componentId, changes: body,
-      }, database);
-      json(res, 200, { draft });
-    } catch (error) {
-      json(res, error.statusCode || 500, { error: error.message || 'Не удалось сохранить компонент.' });
     }
     return;
   }

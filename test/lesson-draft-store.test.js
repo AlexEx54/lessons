@@ -12,13 +12,8 @@ const {
   listLessonDrafts,
   publishLessonDraft,
   retryLessonDraft,
-  updateDraftComponent,
-  updateAudioPlayerAudio,
-  updateIllustratedTextPanelImage,
-  updateItemImage,
-  updateTextReadingImage,
-  updateThisOrThatImage,
 } = require('../lib/lesson-draft-store.js');
+const { updateDraftAudio, updateDraftComponent, updateDraftPicture } = require('./helpers/draft-edits.js');
 const { createUser } = require('../lib/user-store.js');
 
 function admin(database, suffix) {
@@ -1372,22 +1367,22 @@ test('text panel image URL changes only an existing requested side', () => {
     }] }],
   }, database);
 
-  const added = updateIllustratedTextPanelImage({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', side: 'leading', imageSrc: '/asset.png',
+  const added = updateDraftPicture({
+    id: ready.id, type: 'illustratedTextPanel', ownerAdminId: owner.id, componentId: 'panel-one', side: 'leading', imageSrc: '/asset.png',
   }, database);
   assert.deepEqual(added.unusedImageSrcs, []);
   assert.equal(added.draft.content.stages[0].content[0].leadingPicture.imageSrc, '/asset.png');
-  const removed = updateIllustratedTextPanelImage({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', side: 'leading', imageSrc: null,
+  const removed = updateDraftPicture({
+    id: ready.id, type: 'illustratedTextPanel', ownerAdminId: owner.id, componentId: 'panel-one', side: 'leading', imageSrc: null,
   }, database);
   assert.deepEqual(removed.unusedImageSrcs, ['/asset.png']);
   assert.equal(removed.draft.content.stages[0].content[0].leadingPicture.imageSrc, undefined);
-  assert.throws(() => updateIllustratedTextPanelImage({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', side: 'middle', imageSrc: '/bad.png',
-  }, database), /Неизвестная сторона/);
-  assert.throws(() => updateIllustratedTextPanelImage({
-    id: ready.id, ownerAdminId: owner.id, panelId: 'panel-one', side: 'trailing', imageSrc: '/missing.png',
-  }, database), /Слот изображения/);
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, type: 'illustratedTextPanel', ownerAdminId: owner.id, componentId: 'panel-one', side: 'middle', imageSrc: '/bad.png',
+  }, database), /нет места для изображения/);
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, type: 'illustratedTextPanel', ownerAdminId: owner.id, componentId: 'panel-one', side: 'trailing', imageSrc: '/missing.png',
+  }, database), /нет места для изображения/);
   database.close();
 });
 
@@ -1440,23 +1435,23 @@ test('text reading fields and image slots can be updated only in an owned review
     changes: { title: 'Title', text: 'Text' },
   }, database), /не найден/);
 
-  const headerAdded = updateTextReadingImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'header', imageSrc: '/header.png',
+  const headerAdded = updateDraftPicture({
+    id: ready.id, type: 'textReading', ownerAdminId: owner.id, componentId: 'reading-text', side: 'header', imageSrc: '/header.png',
   }, database);
   assert.deepEqual(headerAdded.unusedImageSrcs, []);
   assert.equal(headerAdded.draft.content.stages[0].content[0].headerImage.imageSrc, '/header.png');
-  const textAdded = updateTextReadingImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'text', imageSrc: '/text.png',
+  const textAdded = updateDraftPicture({
+    id: ready.id, type: 'textReading', ownerAdminId: owner.id, componentId: 'reading-text', side: 'text', imageSrc: '/text.png',
   }, database);
   assert.equal(textAdded.draft.content.stages[0].content[0].textImage.imageSrc, '/text.png');
-  const headerRemoved = updateTextReadingImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'header', imageSrc: null,
+  const headerRemoved = updateDraftPicture({
+    id: ready.id, type: 'textReading', ownerAdminId: owner.id, componentId: 'reading-text', side: 'header', imageSrc: null,
   }, database);
   assert.deepEqual(headerRemoved.unusedImageSrcs, ['/header.png']);
   assert.equal(headerRemoved.draft.content.stages[0].content[0].headerImage.imageSrc, undefined);
-  assert.throws(() => updateTextReadingImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'middle', imageSrc: '/bad.png',
-  }, database), /Неизвестная область/);
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, type: 'textReading', ownerAdminId: owner.id, componentId: 'reading-text', side: 'middle', imageSrc: '/bad.png',
+  }, database), /нет места для изображения/);
   const duplicatePending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Duplicate reading', template: 'template-1' }, database);
   const duplicate = completeLessonDraft(duplicatePending.id, owner.id, {
     stages: [
@@ -1473,17 +1468,17 @@ test('text reading fields and image slots can be updated only in an owned review
   const missingSlot = completeLessonDraft(missingSlotPending.id, owner.id, {
     stages: [{ content: [{ type: 'textReading', id: 'reading-without-header', title: 'Title', text: 'Text' }] }],
   }, database);
-  assert.throws(() => updateTextReadingImage({
-    id: missingSlot.id, ownerAdminId: owner.id, componentId: 'reading-without-header', side: 'header', imageSrc: '/bad.png',
-  }, database), /Слот изображения/);
+  assert.throws(() => updateDraftPicture({
+    id: missingSlot.id, type: 'textReading', ownerAdminId: owner.id, componentId: 'reading-without-header', side: 'header', imageSrc: '/bad.png',
+  }, database), /нет места для изображения/);
 
   publishLessonDraft(ready.id, owner.id, database);
   assert.throws(() => updateDraftComponent({
     id: ready.id, ownerAdminId: owner.id, type: 'textReading', componentId: 'reading-text',
     changes: { title: 'Late', text: 'Text' },
   }, database), /только черновик на проверке/);
-  assert.throws(() => updateTextReadingImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'reading-text', side: 'text', imageSrc: '/late.png',
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, type: 'textReading', ownerAdminId: owner.id, componentId: 'reading-text', side: 'text', imageSrc: '/late.png',
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -1524,16 +1519,16 @@ test('audio player title and audio slot can be updated only in an owned review d
     script: 'Alex: Updated.\nMia: Saved.',
   });
 
-  const added = updateAudioPlayerAudio({
+  const added = updateDraftAudio({
     id: ready.id, ownerAdminId: owner.id, componentId: 'listening-audio', audioSrc: '/audio.mp3',
   }, database);
-  assert.equal(added.previousAudioSrc, null);
+  assert.deepEqual(added.unusedAudioSrcs, []);
   assert.equal(added.draft.content.stages[0].content[0].audioSrc, '/audio.mp3');
   assert.equal(added.draft.content.stages[0].content[0].script, 'Alex: Updated.\nMia: Saved.');
-  const removed = updateAudioPlayerAudio({
+  const removed = updateDraftAudio({
     id: ready.id, ownerAdminId: owner.id, componentId: 'listening-audio', audioSrc: null,
   }, database);
-  assert.equal(removed.previousAudioSrc, '/audio.mp3');
+  assert.deepEqual(removed.unusedAudioSrcs, ['/audio.mp3']);
   assert.equal(removed.draft.content.stages[0].content[0].audioSrc, undefined);
 
   assert.throws(() => updateDraftComponent({
@@ -1574,7 +1569,7 @@ test('audio player title and audio slot can be updated only in an owned review d
     id: ready.id, ownerAdminId: owner.id, type: 'audioPlayer', componentId: 'listening-audio',
     changes: { title: 'Late' },
   }, database), /только черновик на проверке/);
-  assert.throws(() => updateAudioPlayerAudio({
+  assert.throws(() => updateDraftAudio({
     id: ready.id, ownerAdminId: owner.id, componentId: 'listening-audio', audioSrc: '/late.mp3',
   }, database), /только черновик на проверке/);
   database.close();
@@ -1593,25 +1588,25 @@ test('this or that image URL can be added and removed only from an owned review 
       ] }],
     }] }],
   }, database);
-  const added = updateThisOrThatImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: '/asset.png',
+  const added = updateDraftPicture({
+    id: ready.id, type: 'thisOrThat', ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: '/asset.png',
   }, database);
   assert.deepEqual(added.unusedImageSrcs, []);
   assert.equal(added.draft.content.stages[0].content[0].items[0].options[0].imageSrc, '/asset.png');
-  const removed = updateThisOrThatImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: null,
+  const removed = updateDraftPicture({
+    id: ready.id, type: 'thisOrThat', ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: null,
   }, database);
   assert.deepEqual(removed.unusedImageSrcs, ['/asset.png']);
   assert.equal(removed.draft.content.stages[0].content[0].items[0].options[0].imageSrc, undefined);
-  assert.throws(() => updateThisOrThatImage({
-    id: ready.id, ownerAdminId: outsider.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: '/other.png',
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, type: 'thisOrThat', ownerAdminId: outsider.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: '/other.png',
   }, database), /не найден/);
-  assert.throws(() => updateThisOrThatImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'missing', imageSrc: '/missing.png',
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, type: 'thisOrThat', ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'missing', imageSrc: '/missing.png',
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateThisOrThatImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: '/late.png',
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, type: 'thisOrThat', ownerAdminId: owner.id, componentId: 'choices', itemId: 'pair-one', optionId: 'left', imageSrc: '/late.png',
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -1628,25 +1623,25 @@ test('match words image URL can be added and removed only from an owned review d
       items: [{ id: 'first-word', term: 'First', imagePrompt: 'First prompt' }],
     }] }],
   }, database);
-  const added = updateItemImage({
-    id: ready.id, ownerAdminId: owner.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/asset.png',
+  const added = updateDraftPicture({
+    id: ready.id, ownerAdminId: owner.id, type: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/asset.png',
   }, database);
   assert.deepEqual(added.unusedImageSrcs, []);
   assert.equal(added.draft.content.stages[0].content[0].items[0].imageSrc, '/asset.png');
-  const removed = updateItemImage({
-    id: ready.id, ownerAdminId: owner.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: null,
+  const removed = updateDraftPicture({
+    id: ready.id, ownerAdminId: owner.id, type: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: null,
   }, database);
   assert.deepEqual(removed.unusedImageSrcs, ['/asset.png']);
   assert.equal(removed.draft.content.stages[0].content[0].items[0].imageSrc, undefined);
-  assert.throws(() => updateItemImage({
-    id: ready.id, ownerAdminId: outsider.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/other.png',
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, ownerAdminId: outsider.id, type: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/other.png',
   }, database), /не найден/);
-  assert.throws(() => updateItemImage({
-    id: ready.id, ownerAdminId: owner.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'missing', imageSrc: '/missing.png',
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, ownerAdminId: owner.id, type: 'matchWords', componentId: 'match-words', itemId: 'missing', imageSrc: '/missing.png',
   }, database), /не найден/);
   publishLessonDraft(ready.id, owner.id, database);
-  assert.throws(() => updateItemImage({
-    id: ready.id, ownerAdminId: owner.id, componentType: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/late.png',
+  assert.throws(() => updateDraftPicture({
+    id: ready.id, ownerAdminId: owner.id, type: 'matchWords', componentId: 'match-words', itemId: 'first-word', imageSrc: '/late.png',
   }, database), /только черновик на проверке/);
   database.close();
 });
@@ -1675,8 +1670,8 @@ test('pictures of word games are replaced per word, one file per prompt, only in
       items: [{ id: 'word-1', word: 'sofa', imagePrompt: 'A sofa' }],
     }] }],
   }, database);
-  const update = (fields, by = owner) => updateItemImage({
-    id: ready.id, ownerAdminId: by.id, componentType: 'anagrams', componentId: 'room-words', itemId: 'word-1', ...fields,
+  const update = (fields, by = owner) => updateDraftPicture({
+    id: ready.id, ownerAdminId: by.id, type: 'anagrams', componentId: 'room-words', itemId: 'word-1', ...fields,
   }, database);
   const pictures = draft => draft.content.stages[0].content.map(component => component.items[0].imageSrc);
 
@@ -1684,7 +1679,7 @@ test('pictures of word games are replaced per word, one file per prompt, only in
   assert.deepEqual(added.unusedImageSrcs, []);
   assert.deepEqual(pictures(added.draft), ['/sofa-one.webp', '/sofa-one.webp', '/sofa-one.webp']);
   assert.equal(added.draft.content.stages[0].content[0].items[1].imageSrc, undefined);
-  const replaced = update({ componentType: 'fastWords', componentId: 'fast-words', imageSrc: '/sofa-two.webp' });
+  const replaced = update({ type: 'fastWords', componentId: 'fast-words', imageSrc: '/sofa-two.webp' });
   assert.deepEqual(replaced.unusedImageSrcs, ['/sofa-one.webp']);
   assert.deepEqual(pictures(replaced.draft), ['/sofa-two.webp', '/sofa-two.webp', '/sofa-two.webp']);
   const removed = update({ imageSrc: null });
@@ -1692,10 +1687,10 @@ test('pictures of word games are replaced per word, one file per prompt, only in
   assert.deepEqual(pictures(removed.draft), [undefined, undefined, undefined]);
 
   assert.throws(() => update({ imageSrc: '/other.webp' }, outsider), /Черновик урока не найден/);
-  assert.throws(() => update({ itemId: 'missing', imageSrc: '/missing.webp' }), /Элемент «Анаграммы» не найден/);
-  assert.throws(() => update({ componentId: 'match-words', imageSrc: '/other-type.webp' }), /Элемент «Анаграммы» не найден/);
-  assert.throws(() => update({ itemId: 'word-3', imageSrc: '/no-prompt.webp' }), /Слот изображения «Анаграммы» повреждён/);
-  assert.throws(() => update({ componentType: 'thisOrThat', imageSrc: '/wrong.webp' }), /нет картинок у элементов/);
+  assert.throws(() => update({ itemId: 'missing', imageSrc: '/missing.webp' }), /не найден элемент блока «Анаграммы»/);
+  assert.throws(() => update({ componentId: 'match-words', imageSrc: '/other-type.webp' }), /не найден блок «Анаграммы»/);
+  assert.throws(() => update({ itemId: 'word-3', imageSrc: '/no-prompt.webp' }), /В блоке «Анаграммы» нет места для изображения/);
+  assert.throws(() => update({ type: 'thisOrThat', imageSrc: '/wrong.webp' }), /не найден блок «This or That»/);
   publishLessonDraft(ready.id, owner.id, database);
   assert.throws(() => update({ imageSrc: '/late.webp' }), /только черновик на проверке/);
   database.close();
@@ -1743,10 +1738,10 @@ test('mini situation copy and slots update without clobbering the nested situati
   assert.equal(situation.backgroundColor, '#ECE6FF');
   assert.equal(situation.leadingPicture.imageSrc, '/tent.png');
 
-  const image = updateIllustratedTextPanelImage({
-    id: ready.id,
+  const image = updateDraftPicture({
+    id: ready.id, type: 'illustratedTextPanel',
     ownerAdminId: owner.id,
-    panelId: 'grammar-focus-mini-situation-prompt',
+    componentId: 'grammar-focus-mini-situation-prompt',
     side: 'leading',
     imageSrc: '/tent-2.png',
   }, database);

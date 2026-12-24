@@ -15,7 +15,8 @@ const { createDocument } = require('./helpers/lesson-dom.js');
 const { openDatabase } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
 const { hashPassword } = require('../lib/password.js');
-const { completeLessonDraft, createLessonDraft, updateAudioPlayerAudio, updateDraftComponent } = require('../lib/lesson-draft-store.js');
+const { completeLessonDraft, createLessonDraft } = require('../lib/lesson-draft-store.js');
+const { updateDraftAudio, updateDraftComponent } = require('./helpers/draft-edits.js');
 
 const control = CONTROL_CATALOG.get('messageThread');
 function build(params, answer) {
@@ -73,7 +74,7 @@ test('the editor changes words only; speakers, voice messages and their recordin
   const thread = build({ messages: 4, stamps: 'day', voices: 1 });
   const voice = thread.messages.find(message => message.audio).audio;
   const draft = completeLessonDraft(pending.id, owner.id, { stages: [{ id: 'chat', title: 'Chat', content: [thread] }] }, database);
-  updateAudioPlayerAudio({ id: draft.id, ownerAdminId: owner.id, componentId: voice.id, audioSrc: '/voice.mp3' }, database);
+  updateDraftAudio({ id: draft.id, ownerAdminId: owner.id, componentId: voice.id, audioSrc: '/voice.mp3' }, database);
   const changes = {
     title: 'Read the messages.',
     people: ['Mia', 'Sam'],

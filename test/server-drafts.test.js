@@ -1037,7 +1037,7 @@ test('lesson draft pages and APIs are admin-only and owner-isolated', async t =>
       method: 'PUT', headers: { 'Content-Type': 'image/png', Cookie: firstAdminCookie }, body: png,
     });
     assert.equal(response.status, 404);
-    assert.ok((await response.json()).error.includes(`Элемент «${name}» не найден`));
+    assert.ok((await response.json()).error.includes(`не найден блок «${name}»`));
     assert.deepEqual(draftAssets(), assetsBeforeGames);
   }
 

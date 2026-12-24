@@ -12,8 +12,8 @@ const {
   createLessonDraft,
   findLessonDraft,
   installGeneratedImage,
-  updateThisOrThatImage,
 } = require('../lib/lesson-draft-store.js');
+const { updateDraftPicture } = require('./helpers/draft-edits.js');
 const {
   createLessonImageGeneration,
   findLessonImageGeneration,
@@ -180,15 +180,15 @@ test('slots with one prompt get one picture: generated once, counted once, repla
   assert.equal(scene.imageSrc, sceneAgain.imageSrc);
   assert.notEqual(scene.imageSrc, cat.imageSrc);
 
-  const replaced = updateThisOrThatImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'item-2', optionId: 'option-2', imageSrc: '/manual.png',
+  const replaced = updateDraftPicture({
+    id: ready.id, type: 'thisOrThat', ownerAdminId: owner.id, componentId: 'choices', itemId: 'item-2', optionId: 'option-2', imageSrc: '/manual.png',
   }, database);
   assert.deepEqual(replaced.unusedImageSrcs, [scene.imageSrc]);
   assert.deepEqual(imageSlots(replaced.draft.content).map(slot => slot.imageSrc), ['/manual.png', cat.imageSrc, '/manual.png']);
   assert.deepEqual(progressForContent(replaced.draft.content), { completed: 2, total: 2 });
 
-  const removed = updateThisOrThatImage({
-    id: ready.id, ownerAdminId: owner.id, componentId: 'choices', itemId: 'item-0', optionId: 'option-0', imageSrc: null,
+  const removed = updateDraftPicture({
+    id: ready.id, type: 'thisOrThat', ownerAdminId: owner.id, componentId: 'choices', itemId: 'item-0', optionId: 'option-0', imageSrc: null,
   }, database);
   assert.deepEqual(removed.unusedImageSrcs, ['/manual.png']);
   assert.equal(pendingImageSlots(removed.draft.content).length, 2);

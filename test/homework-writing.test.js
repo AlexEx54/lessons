@@ -7,7 +7,8 @@ const test = require('node:test');
 const { createDocument } = require('./helpers/lesson-dom.js');
 const { openDatabase } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
-const { completeLessonDraft, createLessonDraft, updateDraftComponent } = require('../lib/lesson-draft-store.js');
+const { completeLessonDraft, createLessonDraft } = require('../lib/lesson-draft-store.js');
+const { updateDraftComponent } = require('./helpers/draft-edits.js');
 const { checkStaticComponent, STATIC_BLOCKS } = require('../assets/lesson-template-statics.js');
 const { addLibraryLesson } = require('./helpers/library.js');
 const {
