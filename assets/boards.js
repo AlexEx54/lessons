@@ -39,10 +39,10 @@
     return payload;
   }
 
-  async function copyLink(board, message = 'Ссылка на доску скопирована.') {
+  async function copyLink(board) {
     try {
       await window.CopyText.copyText(new URL(board.linkPath, window.location.origin).href);
-      notify(message);
+      notify('Ссылка на доску скопирована.');
     } catch { notify('Не удалось скопировать ссылку.'); }
   }
 
@@ -114,7 +114,8 @@
   async function replaceLink(board) {
     const { board: changed } = await request(`/${board.id}/link`, { method: 'POST', failure: 'Не удалось сменить ссылку.' });
     replaceBoard(changed);
-    copyLink(changed, 'Новая ссылка скопирована.');
+    // Not copied here: after a request Safari no longer counts it as the teacher's own click.
+    notify('Ссылка изменена. Скопируйте новую и отправьте ученику.');
   }
   async function remove(board) {
     await request(`/${board.id}`, { method: 'DELETE', failure: 'Не удалось удалить доску.' });

@@ -32,7 +32,7 @@
   // What was selected on the board, from top to bottom, as cards. A single picture takes the words next to it.
   // Lines, frames and stickers stay on the board.
   function cardsFrom(objects) {
-    const sorted = objects.toSorted((a, b) => a.y - b.y || a.x - b.x);
+    const sorted = [...objects].sort((a, b) => a.y - b.y || a.x - b.x);
     const words = sorted.filter(({ kind, text }) => ['text', 'card', 'note'].includes(kind) && text.trim()).map(({ text }) => text.trim());
     const pictures = sorted.filter(({ kind }) => kind === 'image').map(({ asset }) => asset);
     if (pictures.length === 1) return [{ ...splitWords(words.join('\n')), picture: pictures[0] }];
