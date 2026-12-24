@@ -15,7 +15,8 @@
 /* The top line: leave and counter on the left, the word in the middle, score and sound on the right. */
 .fast-words__leave,.fast-words__sound{position:absolute;top:3cqw;display:grid;place-items:center;width:7cqw;height:7cqw;padding:0;border:0;border-radius:1.8cqw;color:#fff}
 .fast-words__leave{left:3cqw;background:#8fa3b5;box-shadow:0 .5cqw 0 #6f8598;font-size:3cqw;font-weight:800;line-height:1}
-.fast-words__sound{right:3cqw;background:var(--fw-orange);box-shadow:0 .5cqw 0 #c8661f}
+/* The menu covers the whole board, and the sound is chosen before a game too. */
+.fast-words__sound{z-index:1;right:3cqw;background:var(--fw-orange);box-shadow:0 .5cqw 0 #c8661f}
 .fast-words__sound svg{width:58%;height:58%}
 .fast-words__sound .fast-words__sound-off{display:none}
 .fast-words__sound[aria-pressed=false]{background:#a7b1bb;box-shadow:0 .5cqw 0 #808b96}
