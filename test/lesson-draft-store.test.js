@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const { createSentenceCorrectionAnswerKey } = require('../assets/components/sentence-correction.js');
 const { openDatabase } = require('../lib/db.js');
 const {
   completeLessonDraft,
@@ -674,6 +675,32 @@ test('the common draft form changes only the listed fields of one known block', 
     assert.throws(() => form(type, 'clip')(), error => error.statusCode === 404, `${type} has no common form`);
   }
   assert.deepEqual(findLessonDraft(ready.id, owner.id, database).content, before, 'a refused form changes nothing');
+  database.close();
+});
+
+test('an exercise and its key card are saved together, and the items of a fixed list stay in place', () => {
+  const database = openDatabase(':memory:');
+  const owner = admin(database, 'key-owner');
+  const pending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Key', template: 'template-2' }, database);
+  const task = { type: 'sentenceCorrection', id: 'fix', title: 'Fix it.', instruction: 'Rewrite.', accentColor: '#6545F5',
+    items: [{ id: 'one', text: 'He go.', answers: ['He goes.'] }, { id: 'two', text: 'She go.', answers: ['She goes.'] }] };
+  const key = createSentenceCorrectionAnswerKey(task);
+  const alone = { ...task, id: 'no-key' };
+  const ready = completeLessonDraft(pending.id, owner.id, { stages: [{ content: [task, key, alone] }] }, database);
+  const changes = { title: task.title, instruction: task.instruction, items: structuredClone(task.items) };
+  changes.items[0].answers = ['He is going.'];
+  const form = componentId => draftForm(database, { id: ready.id, ownerAdminId: owner.id, type: 'sentenceCorrection', componentId, changes });
+  const [saved, savedKey] = form('fix')().content.stages[0].content;
+  assert.deepEqual(saved, { ...task, ...changes });
+  assert.deepEqual(savedKey, createSentenceCorrectionAnswerKey(saved));
+  assert.match(savedKey.sections[0].text, /He is going\./);
+
+  const before = findLessonDraft(ready.id, owner.id, database).content;
+  for (const items of [[...changes.items].reverse(), changes.items.slice(1), [...changes.items, { ...changes.items[0], id: 'three' }]]) {
+    assert.throws(() => form('fix')({ items }), error => error.statusCode === 400 && /переставлять/.test(error.message));
+  }
+  assert.throws(() => form('no-key')(), error => error.statusCode === 409 && /ключ ответов/.test(error.message));
+  assert.deepEqual(findLessonDraft(ready.id, owner.id, database).content, before, 'a refused form changes neither the exercise nor its key');
   database.close();
 });
 

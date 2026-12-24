@@ -60,10 +60,10 @@
   }
 
   // Only the words change in the editor; speakers, the order and the recordings stay as they are.
-  function editMessageThread(data, { title, people, messages }) {
+  function mergeMessageThread(data, { title, people, messages }) {
     check(Array.isArray(people) && people.length === data.people.length
       && Array.isArray(messages) && messages.length === data.messages.length, 'Проверьте участников и сообщения.');
-    return normalizeMessageThread({
+    return {
       ...data,
       title,
       people,
@@ -76,7 +76,7 @@
           ...(message.audio ? { audio: message.audio } : { text: edited.text }),
         };
       }),
-    });
+    };
   }
 
   function renderMessageThread(data, settings = {}, doc = root.document) {
@@ -178,7 +178,7 @@
         const changes = { title: titleField.input.value, people: names.map(item => item.input.value), messages: messages.map(read => read()) };
         save.disabled = cancel.disabled = true;
         try {
-          editMessageThread(current, changes);
+          normalizeMessageThread(mergeMessageThread(current, changes));
           current = await settings.onSave(changes, current.id);
           close();
           paint();
@@ -197,7 +197,7 @@
     return section;
   }
 
-  const api = { normalizeMessageThread, messageThreadText, editMessageThread, renderMessageThread };
+  const api = { normalizeMessageThread, messageThreadText, mergeMessageThread, renderMessageThread };
   root.MessageThreadComponent = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

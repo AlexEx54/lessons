@@ -253,6 +253,17 @@
       return section;
     }
 
+    // Draws one component of the open stage again; its neighbours keep their nodes and open forms.
+    function redrawComponent(component) {
+      const node = mounted.get(component.id);
+      if (!node) return;
+      node.dispose?.();
+      const next = renderComponent(component, settings.componentOptions?.(component) || {});
+      node.replaceWith(next);
+      mounted.set(component.id, next);
+      mountedContent.set(component.id, JSON.stringify(component));
+    }
+
     function renderStageContent(stage, reconcile = false) {
       const container = byId('stage-components');
       const previous = new Map(mounted);
@@ -338,7 +349,7 @@
     byId('previous-stage').addEventListener('click', () => selectStage(state.activeIndex - 1));
     byId('next-stage').addEventListener('click', () => selectStage(state.activeIndex + 1));
     if (drawerPlan.matches) setPlanVisible(false);
-    return { render, renderStageContent, selectStage, refreshNavigation, setPlanAside, formatTime, mounted };
+    return { render, renderStageContent, redrawComponent, selectStage, refreshNavigation, setPlanAside, formatTime, mounted };
   }
   window.LessonView = { create: createLessonView, renderComponent, createStageIcon };
 })();

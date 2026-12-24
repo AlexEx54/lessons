@@ -160,10 +160,11 @@ test('template two creation and editing update the answer key atomically', async
   assert.deepEqual((await cardsSaved.json()).draft.content.stages[7].content.at(-1), { ...taskCards, ...cardsChanges });
   const communication = draft.content.stages[6].content[2];
   const communicationPatch = (items, auth = cookie) => fetch(
-    `${baseUrl}/api/lesson-drafts/${draft.id}/guided-communication-cards/${communication.id}`,
+    `${baseUrl}/api/lesson-drafts/${draft.id}/components/guidedCommunicationCards/${communication.id}`,
     { method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
   assert.equal((await communicationPatch(communication.items, otherCookie)).status, 404);
   assert.equal((await communicationPatch(communication.items.slice(1))).status, 400);
+  assert.equal((await communicationPatch([...communication.items].reverse())).status, 400);
   const communicationItems = structuredClone(communication.items);
   communicationItems[0].task.questions[0] = 'What is your **hero** called?';
   const communicationSaved = await communicationPatch(communicationItems);
@@ -183,7 +184,7 @@ test('template two creation and editing update the answer key atomically', async
   const correctionChanges = { title: correction.title, instruction: correction.instruction, items: structuredClone(correction.items) };
   correctionChanges.items[0].answers = ['Leo used to play games.', 'Leo used to play video games.'];
   const correctionPatch = (body, auth = cookie, componentId = correction.id) => fetch(
-    `${baseUrl}/api/lesson-drafts/${draft.id}/sentence-correction/${componentId}`,
+    `${baseUrl}/api/lesson-drafts/${draft.id}/components/sentenceCorrection/${componentId}`,
     { method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   assert.equal((await correctionPatch(correctionChanges, otherCookie)).status, 404);
   assert.equal((await correctionPatch(correctionChanges, cookie, 'missing')).status, 404);
@@ -211,7 +212,7 @@ test('template two creation and editing update the answer key atomically', async
   const matching = draft.content.stages[5].content.find(item => item.type === 'sentenceMatching');
   const matchingChanges = { title: matching.title, instruction: matching.instruction, items: structuredClone(matching.items) };
   matchingChanges.items[0].right = 'play board games every evening.';
-  const matchingPatch = (body, auth = cookie) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/sentence-matching/${matching.id}`, {
+  const matchingPatch = (body, auth = cookie) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/sentenceMatching/${matching.id}`, {
     method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   assert.equal((await matchingPatch(matchingChanges, otherCookie)).status, 404);
@@ -317,7 +318,7 @@ test('template two creation and editing update the answer key atomically', async
   const storyRead = await fetch(`${baseUrl}/api/lesson-drafts/${draft.id}`, { headers: { Cookie: cookie } });
   assert.deepEqual((await storyRead.json()).draft.content.stages[2].content[2], storySaved);
   const exercise = draft.content.stages[0].content[1];
-  const endpoint = `${baseUrl}/api/lesson-drafts/${draft.id}/odd-one-out/${exercise.id}`;
+  const endpoint = `${baseUrl}/api/lesson-drafts/${draft.id}/components/oddOneOut/${exercise.id}`;
   const patch = (body, auth = cookie) => fetch(endpoint, {
     method: 'PATCH', headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
@@ -343,7 +344,7 @@ test('template two creation and editing update the answer key atomically', async
   assert.equal(read.status, 200);
   assert.deepEqual((await read.json()).draft.content.stages[0].content, saved);
   const fact = draft.content.stages[1].content[1];
-  const factEndpoint = `${baseUrl}/api/lesson-drafts/${draft.id}/fact-or-myth/${fact.id}`;
+  const factEndpoint = `${baseUrl}/api/lesson-drafts/${draft.id}/components/factOrMyth/${fact.id}`;
   const factChanges = { title: fact.title, instruction: fact.instruction, items: structuredClone(fact.items) };
   const saveFact = (body, auth = cookie) => fetch(factEndpoint, { method: 'PATCH',
     headers: { Cookie: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

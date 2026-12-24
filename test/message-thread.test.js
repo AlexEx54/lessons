@@ -8,14 +8,14 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { CONTROL_CATALOG } = require('../lib/template-controls/index.js');
-const { normalizeMessageThread, messageThreadText, editMessageThread, renderMessageThread } = require('../assets/components/message-thread.js');
+const { normalizeMessageThread, messageThreadText, mergeMessageThread, renderMessageThread } = require('../assets/components/message-thread.js');
 const tree = require('../assets/components/component-tree.js');
 const rules = require('../assets/class-rules.js');
 const { createDocument } = require('./helpers/lesson-dom.js');
 const { openDatabase } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
 const { hashPassword } = require('../lib/password.js');
-const { completeLessonDraft, createLessonDraft, updateAudioPlayerAudio, updateMessageThread } = require('../lib/lesson-draft-store.js');
+const { completeLessonDraft, createLessonDraft, updateAudioPlayerAudio, updateDraftComponent } = require('../lib/lesson-draft-store.js');
 
 const control = CONTROL_CATALOG.get('messageThread');
 function build(params, answer) {
@@ -79,7 +79,10 @@ test('the editor changes words only; speakers, voice messages and their recordin
     people: ['Mia', 'Sam'],
     messages: thread.messages.map((message, index) => ({ day: 'Sat, 4 May', time: `09:0${index}`, text: `Line ${index + 1}`, speaker: 1 })),
   };
-  const saved = updateMessageThread({ id: draft.id, ownerAdminId: owner.id, componentId: thread.id, ...changes }, database);
+  const save = (componentId, form) => updateDraftComponent({
+    id: draft.id, ownerAdminId: owner.id, type: 'messageThread', componentId, changes: form,
+  }, database);
+  const saved = save(thread.id, changes);
   const [stored] = saved.content.stages[0].content;
   assert.deepEqual(stored.people, ['Mia', 'Sam']);
   assert.deepEqual(stored.messages.map(message => message.speaker), thread.messages.map(message => message.speaker));
@@ -87,11 +90,12 @@ test('the editor changes words only; speakers, voice messages and their recordin
   assert.deepEqual(storedVoice.audio, { ...voice, audioSrc: '/voice.mp3' });
   assert.equal(storedVoice.text, undefined);
   assert.equal(stored.messages[0].text, 'Line 1');
-  assert.throws(() => updateMessageThread({ id: draft.id, ownerAdminId: owner.id, componentId: thread.id, ...changes, people: ['Mia'] }, database),
+  assert.throws(() => save(thread.id, { ...changes, people: ['Mia'] }),
     error => error.statusCode === 400);
-  assert.throws(() => updateMessageThread({ id: draft.id, ownerAdminId: owner.id, componentId: 'missing', ...changes }, database),
+  assert.throws(() => save('missing', changes),
     error => error.statusCode === 404);
-  assert.throws(() => editMessageThread(stored, { ...changes, messages: changes.messages.map(message => ({ ...message, time: '9:00' })) }), /ЧЧ:ММ/);
+  const lateForm = { ...changes, messages: changes.messages.map(message => ({ ...message, time: '9:00' })) };
+  assert.throws(() => normalizeMessageThread(mergeMessageThread(stored, lateForm)), /ЧЧ:ММ/);
 });
 
 test('a voice message keeps the audio player rules in class: the transcript waits for the teacher', () => {
@@ -119,7 +123,7 @@ test('a voice message keeps the audio player rules in class: the transcript wait
   assert.ok(!JSON.stringify(student()).includes(voices[1].script));
 });
 
-test('the lesson editor saves the chat through its own route', async t => {
+test('the lesson editor saves the chat through the common draft route', async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'message-thread-'));
   const database = openDatabase(path.join(directory, 'app.sqlite'));
   const owner = createUser({ email: 'thread-route@example.com', displayName: 'Owner', passwordHash: await hashPassword('secret-pass'), role: 'admin' }, database);
@@ -142,7 +146,7 @@ test('the lesson editor saves the chat through its own route', async t => {
   const login = await fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'thread-route@example.com', password: 'secret-pass' }) });
   const cookie = login.headers.get('set-cookie').split(';')[0];
-  const patch = (id, body) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/message-thread/${id}`, {
+  const patch = (id, body) => fetch(`${baseUrl}/api/lesson-drafts/${draft.id}/components/messageThread/${id}`, {
     method: 'PATCH', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const changes = { title: 'Chat', people: thread.people, messages: thread.messages.map(() => ({ text: 'Hi!' })) };
   const response = await patch(thread.id, changes);

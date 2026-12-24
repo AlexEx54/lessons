@@ -1314,7 +1314,7 @@ The editor provides inline word inputs and one mode switch to mark the odd word.
 tracks the answer by position, so editing its spelling preserves the selection. Row movement
 and deletion live in collapsed row actions. Invalid or failed saves preserve the draft.
 
-`PATCH /api/lesson-drafts/:id/odd-one-out/:componentId` accepts `title`, `instruction`, `items`.
+`PATCH /api/lesson-drafts/:id/components/oddOneOut/:componentId` accepts `title`, `instruction`, `items`.
 It validates ownership and review status, then persists the exercise and its sibling key
 (`:componentId-answer-key`) together. Missing or duplicate keys produce 409 without saving.
 The derived key cannot be edited separately; its explanations come from the exercise.
@@ -1341,7 +1341,7 @@ lowercase kebab-case значения. `title`, `instruction`, `text` и отв�
 
 В review-редакторе меняются заголовок, инструкция, исходные предложения и
 варианты ответов (каждый с новой строки); число, порядок и ID пунктов
-сохраняются. `PATCH /api/lesson-drafts/:id/sentence-correction/:componentId`
+сохраняются. `PATCH /api/lesson-drafts/:id/components/sentenceCorrection/:componentId`
 проверяет владельца и статус review, валидирует данные и атомарно сохраняет
 задание вместе с ключом. Отдельное редактирование производного ключа запрещено.
 

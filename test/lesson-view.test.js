@@ -136,3 +136,20 @@ test('components render outside the lesson page, unknown ones as a placeholder',
   window.ThisOrThatComponent.renderThisOrThat = () => { throw new Error('broken'); };
   assert.equal(window.LessonView.renderComponent({ type: 'thisOrThat', id: 'choice' }).className, 'unsupported-component');
 });
+
+test('redrawing one component keeps the nodes of its neighbours', () => {
+  const { document, window, calls, lesson } = fixture();
+  lesson.stages[0].content.push({ type: 'thisOrThat', id: 'neighbour' });
+  const view = window.LessonView.create();
+  view.render(lesson);
+  const before = view.mounted.get('choice'), neighbour = view.mounted.get('neighbour');
+  let disposed = 0;
+  before.dispose = () => { disposed += 1; };
+  view.redrawComponent({ type: 'thisOrThat', id: 'choice', title: 'New' });
+  assert.equal(calls.at(-1).component.title, 'New');
+  assert.equal(disposed, 1);
+  assert.deepEqual([...document.getElementById('stage-components').children], [view.mounted.get('choice'), neighbour]);
+  assert.notEqual(view.mounted.get('choice'), before);
+  view.redrawComponent({ type: 'thisOrThat', id: 'elsewhere' });
+  assert.equal(calls.length, 3, 'a component of another stage is left alone');
+});
