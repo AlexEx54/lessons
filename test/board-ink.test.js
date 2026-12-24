@@ -1,8 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { toStroke, erase } = require('../assets/session-board-ink.js');
-const { validObject } = require('../assets/session-board-scene.js');
+const { toStroke, erase } = require('../assets/board-ink.js');
+const { validObject } = require('../assets/board-scene.js');
 
 const stroke = (points, width = 8) => ({ id: 'line', kind: 'stroke', ...toStroke(points), color: 'ink', width, z: 1 });
 const ends = ({ x, y, points }) => [x + points[0], y + points[1], x + points.at(-2), y + points.at(-1)];

@@ -13,8 +13,8 @@ const { createUser } = require('../lib/user-store.js');
 const { createSession } = require('../lib/session-store.js');
 const { createClassSession, updateClassSession, clearClassSessions } = require('../lib/class-store.js');
 const sharp = require('sharp');
-const { readBoard, applyBoardEdit, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('../lib/session-board-store.js');
-const Scene = require('../assets/session-board-scene.js');
+const { readBoard, applyBoardEdit, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('../lib/board-store.js');
+const Scene = require('../assets/board-scene.js');
 const { addLibraryLesson } = require('./helpers/library.js');
 const { syntheticLesson } = require('./helpers/synthetic-lessons.js');
 const { startServer } = require('./helpers/server.js');
@@ -37,7 +37,7 @@ function setup(db) {
 }
 
 async function fixture(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'session-board-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-'));
   const file = path.join(dir, 'app.sqlite');
   const db = openDatabase(file);
   const { teacher, lesson, schedule, account } = setup(db);

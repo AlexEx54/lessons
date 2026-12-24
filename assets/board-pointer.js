@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT } = window.SessionBoardScene;
+  const { WIDTH, HEIGHT } = window.BoardScene;
   // The class sees the spot move about 20 times a second.
   const SEND_INTERVAL_MS = 50;
   // A lifted finger cannot keep pointing, so its spot stays long enough to be noticed.
@@ -57,5 +57,5 @@
       setPage(pageId) { openPage = pageId; paint(); } };
   }
 
-  window.SessionBoardPointer = { create };
+  window.BoardPointer = { create };
 })();

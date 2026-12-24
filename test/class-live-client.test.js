@@ -473,7 +473,7 @@ test('a revoked lesson stops its call and never retries the socket', async () =>
 test('both roles mount the board, and board acknowledgements never advance the exercise queue', async () => {
   const events = [];
   let board;
-  const SessionBoard = { create(options) {
+  const Board = { create(options) {
     board = options;
     return {
       connect() { events.push('connect'); },
@@ -482,9 +482,9 @@ test('both roles mount the board, and board acknowledgements never advance the e
       receive(message) { events.push(message.type); },
     };
   } };
-  await fixture('student', null, { SessionBoard });
+  await fixture('student', null, { Board });
   assert.equal(board.role, 'student');
-  const teacher = await fixture('teacher', null, { SessionBoard }, { isGroup: true });
+  const teacher = await fixture('teacher', null, { Board }, { isGroup: true });
   const socket = teacher.sockets[0];
   assert.equal(board.role, 'teacher');
   const reset = teacher.document.getElementById('reset-stage-progress');
@@ -510,7 +510,7 @@ test('both roles mount the board, and board acknowledgements never advance the e
 test('student board follows teacher stage changes and live pointers, but not answers or replay', async () => {
   let open = false, snapshot;
   const messages = [];
-  const f = await fixture('student', null, { SessionBoard: { create(options) {
+  const f = await fixture('student', null, { Board: { create(options) {
     function show(mode) { open = mode !== 'task'; options.onModeChange(mode); }
     return {
       connect(info) { snapshot = info; },

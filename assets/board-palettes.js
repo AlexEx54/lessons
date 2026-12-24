@@ -1,4 +1,4 @@
-/* Which colours are offered for which objects. Their shades are in session-board.css. */
+/* Which colours are offered for which objects. Their shades are in board.css. */
 (() => {
   'use strict';
 
@@ -31,5 +31,5 @@
     for (const button of container.children) button.setAttribute('aria-pressed', String(button.dataset.color === current));
   }
 
-  window.SessionBoardPalettes = { of, fill };
+  window.BoardPalettes = { of, fill };
 })();

@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { MAX_TEXT, mayBeBlank } = window.SessionBoardScene;
+  const { MAX_TEXT, mayBeBlank } = window.BoardScene;
   const SAVE_DELAY_MS = 500;
 
   function create({ field, view, desk }) {
@@ -91,5 +91,5 @@
     return { open, finish, place, get id() { return editing?.object.id; } };
   }
 
-  window.SessionBoardEditor = { create };
+  window.BoardEditor = { create };
 })();

@@ -9,7 +9,7 @@
 (() => {
   'use strict';
 
-  const { apply, advance, diff, validObject } = window.SessionBoardScene;
+  const { apply, advance, diff, validObject } = window.BoardScene;
   // The lesson socket closes on a longer message.
   const MAX_MESSAGE_BYTES = 8192;
   // Quick strokes go together. What is still waiting here is lost when the teacher locks the board, so not for long.
@@ -242,5 +242,5 @@
     };
   }
 
-  window.SessionBoardSync = { create };
+  window.BoardSync = { create };
 })();

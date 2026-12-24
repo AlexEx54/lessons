@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  const { WIDTH, HEIGHT } = root.SessionBoardScene ?? require('./session-board-scene.js');
+  const { WIDTH, HEIGHT } = root.BoardScene ?? require('./board-scene.js');
 
   function union(boxes) {
     const x = Math.min(...boxes.map(box => box.x)), y = Math.min(...boxes.map(box => box.y));
@@ -57,7 +57,7 @@
     return { x: left ? anchorX - w : anchorX, y: top ? anchorY - h : anchorY, w, h };
   }
 
-  const SessionBoardGeometry = { union, between, overlap, contains, inside, freePlace, dragCorner };
-  if (typeof module !== 'undefined' && module.exports) module.exports = SessionBoardGeometry;
-  else root.SessionBoardGeometry = SessionBoardGeometry;
+  const BoardGeometry = { union, between, overlap, contains, inside, freePlace, dragCorner };
+  if (typeof module !== 'undefined' && module.exports) module.exports = BoardGeometry;
+  else root.BoardGeometry = BoardGeometry;
 })(typeof window !== 'undefined' ? window : globalThis);

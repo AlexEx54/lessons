@@ -4,14 +4,14 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, newId } = window.SessionBoardScene;
+  const { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, newId } = window.BoardScene;
   // Room for a few words.
   const LABEL = { w: 320, h: 80 };
 
   function create({ sessionId, role, send, notify, onModeChange }) {
     const teacher = role === 'teacher';
     const byId = id => document.getElementById('board-' + id);
-    const board = document.getElementById('session-board');
+    const board = document.getElementById('board');
     const lesson = document.getElementById('lesson-content');
     const toggle = byId('toggle'), sheet = byId('sheet');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
@@ -28,12 +28,12 @@
     // A page that has been connected knows its own view better than the server.
     let connectedBefore = false;
 
-    const sync = window.SessionBoardSync.create({ sessionId, role, send,
+    const sync = window.BoardSync.create({ sessionId, role, send,
       beforeLoad: () => tools.settle(), onChange: refresh });
     const page = () => sync.visible[index];
     const imagesUrl = `/api/sessions/${sessionId}/board/images`;
-    const view = window.SessionBoardView.create({ sheet, imageUrl: asset => `${imagesUrl}/${asset}?role=${role}` });
-    const zoom = window.SessionBoardZoom.create(paper, {
+    const view = window.BoardView.create({ sheet, imageUrl: asset => `${imagesUrl}/${asset}?role=${role}` });
+    const zoom = window.BoardZoom.create(paper, {
       onChange(enlarged) {
         board.classList.toggle('board-zoomed', enlarged);
         zoomButton.title = enlarged ? 'Показать весь лист' : 'Увеличить лист';
@@ -43,7 +43,7 @@
       canDrag: event => !sync.allowed() || (board.dataset.tool === 'select' && !event.shiftKey),
     });
     zoomButton.addEventListener('click', zoom.toggle);
-    const pointer = window.SessionBoardPointer.create({ spot: byId('point'), send });
+    const pointer = window.BoardPointer.create({ spot: byId('point'), send });
     // A student only watches the teacher's pointer.
     const hidePointer = () => { if (teacher) pointer.hide(); };
     // The sheets, the lock and the pointer stay with the teacher.
@@ -54,7 +54,7 @@
     // Everything that changes a sheet.
     function createTools() {
       const canvas = byId('canvas');
-      const history = window.SessionBoardHistory.create();
+      const history = window.BoardHistory.create();
       const undo = byId('undo'), redo = byId('redo');
       // What the others are still drawing cannot be touched until it is finished, and what they are taking away is gone.
       const objects = () => (sync.local[index]?.objects ?? []).filter(({ id }) => view.node(id));
@@ -111,9 +111,9 @@
         redo: () => step(() => history.redo(page().id)),
       };
 
-      const editor = window.SessionBoardEditor.create({ field: byId('editor'), view, desk });
-      const selection = window.SessionBoardSelection.create({ canvas, zoom, view, desk, edit: object => gestures.edit(object) });
-      const toolbar = window.SessionBoardToolbar.create({ root: board, canvas,
+      const editor = window.BoardEditor.create({ field: byId('editor'), view, desk });
+      const selection = window.BoardSelection.create({ canvas, zoom, view, desk, edit: object => gestures.edit(object) });
+      const toolbar = window.BoardToolbar.create({ root: board, canvas,
         onSelect(name) {
           gestures?.cancel();
           editor.finish();
@@ -121,9 +121,9 @@
           hidePointer();
         } });
       if (teacher) pointer.follow(canvas, { active: () => toolbar.tool.name === 'point' && sync.editable(), toSheet: zoom.toSheet });
-      const gestures = window.SessionBoardGestures.create({ canvas, zoom, view, desk, selection, editor, toolbar });
-      const images = window.SessionBoardImages.create({ url: `${imagesUrl}?role=${role}`, button: byId('image'), input: byId('file'), desk });
-      window.SessionBoardKeyboard.create({ sessionId, board, toggle, desk, selection, toolbar, gestures, images });
+      const gestures = window.BoardGestures.create({ canvas, zoom, view, desk, selection, editor, toolbar });
+      const images = window.BoardImages.create({ url: `${imagesUrl}?role=${role}`, button: byId('image'), input: byId('file'), desk });
+      window.BoardKeyboard.create({ sessionId, board, toggle, desk, selection, toolbar, gestures, images });
 
       byId('tools').addEventListener('click', event => {
         const name = event.target.closest('button[data-tool]')?.dataset.tool;
@@ -146,10 +146,10 @@
       // Objects added one after another without a pointer should not cover each other.
       function freePlace(size = LABEL, pageId = page().id) {
         const whole = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
-        if (pageId === page().id) return window.SessionBoardGeometry.freePlace(objects().map(view.bounds), size, zoom.enlarged ? zoom.area() : whole);
+        if (pageId === page().id) return window.BoardGeometry.freePlace(objects().map(view.bounds), size, zoom.enlarged ? zoom.area() : whole);
         // Labels of a sheet that is not open have no size yet.
         const others = sync.pages.find(item => item.id === pageId)?.objects ?? [];
-        return window.SessionBoardGeometry.freePlace(others.map(object => ({ ...LABEL, ...object })), size, whole);
+        return window.BoardGeometry.freePlace(others.map(object => ({ ...LABEL, ...object })), size, whole);
       }
 
       // Finish typing and drop an unfinished gesture before the sheet changes under them.
@@ -417,5 +417,5 @@
       },
     };
   }
-  window.SessionBoard = { create };
+  window.Board = { create };
 })();

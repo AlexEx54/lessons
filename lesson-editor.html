@@ -56,7 +56,7 @@
   <link rel="stylesheet" href="/assets/lesson-publication.css" />
   <link rel="stylesheet" href="/assets/lesson-notes.css" />
   <link rel="stylesheet" href="/assets/session-call.css" />
-  <link rel="stylesheet" href="/assets/session-board.css" />
+  <link rel="stylesheet" href="/assets/board.css" />
 </head>
 <body>
   <div class="lesson-app" id="lesson-app">
@@ -117,7 +117,7 @@
         <button class="teacher-screen lesson-pointer" id="lesson-pointer" type="button" title="Указка" aria-label="Указка" aria-pressed="false" hidden disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
         </button>
-        <button class="teacher-screen" id="board-toggle" type="button" aria-controls="session-board" aria-expanded="false" title="Доска" hidden>
+        <button class="teacher-screen" id="board-toggle" type="button" aria-controls="board" aria-expanded="false" title="Доска" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 13l4-4 3 2 3-3"/></svg>
           <span>Доска</span>
         </button>
@@ -176,7 +176,7 @@
           <span id="lesson-follow-text"></span>
           <button id="lesson-follow-return" type="button">Вернуться</button>
         </div>
-        <section id="session-board" aria-label="Доска" hidden>
+        <section id="board" aria-label="Доска" hidden>
           <div class="board-row board-pages">
             <button type="button" id="board-prev" aria-label="Предыдущий лист">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -524,24 +524,24 @@
   <script src="/assets/call-chat-links.js" defer></script>
   <script src="/assets/call-chat.js" defer></script>
   <script src="/assets/session-panel.js" defer></script>
-  <script src="/assets/session-board-scene.js" defer></script>
-  <script src="/assets/session-board-geometry.js" defer></script>
-  <script src="/assets/session-board-ink.js" defer></script>
-  <script src="/assets/session-board-palettes.js" defer></script>
-  <script src="/assets/session-board-stickers.js" defer></script>
-  <script src="/assets/session-board-sync.js" defer></script>
-  <script src="/assets/session-board-view.js" defer></script>
-  <script src="/assets/session-board-zoom.js" defer></script>
-  <script src="/assets/session-board-pointer.js" defer></script>
-  <script src="/assets/session-board-history.js" defer></script>
-  <script src="/assets/session-board-editor.js" defer></script>
-  <script src="/assets/session-board-selection.js" defer></script>
-  <script src="/assets/session-board-toolbar.js" defer></script>
-  <script src="/assets/session-board-eraser.js" defer></script>
-  <script src="/assets/session-board-gestures.js" defer></script>
-  <script src="/assets/session-board-images.js" defer></script>
-  <script src="/assets/session-board-keyboard.js" defer></script>
-  <script src="/assets/session-board.js" defer></script>
+  <script src="/assets/board-scene.js" defer></script>
+  <script src="/assets/board-geometry.js" defer></script>
+  <script src="/assets/board-ink.js" defer></script>
+  <script src="/assets/board-palettes.js" defer></script>
+  <script src="/assets/board-stickers.js" defer></script>
+  <script src="/assets/board-sync.js" defer></script>
+  <script src="/assets/board-view.js" defer></script>
+  <script src="/assets/board-zoom.js" defer></script>
+  <script src="/assets/board-pointer.js" defer></script>
+  <script src="/assets/board-history.js" defer></script>
+  <script src="/assets/board-editor.js" defer></script>
+  <script src="/assets/board-selection.js" defer></script>
+  <script src="/assets/board-toolbar.js" defer></script>
+  <script src="/assets/board-eraser.js" defer></script>
+  <script src="/assets/board-gestures.js" defer></script>
+  <script src="/assets/board-images.js" defer></script>
+  <script src="/assets/board-keyboard.js" defer></script>
+  <script src="/assets/board.js" defer></script>
   <script src="/assets/class-live.js" defer></script>
   <script src="/assets/take-lesson.js" defer></script>
   <script src="/assets/lesson-preview.js" defer></script>

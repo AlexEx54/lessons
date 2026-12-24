@@ -2,9 +2,9 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, inOrder } = window.SessionBoardScene;
-  const { outline, bounds: inkBounds } = window.SessionBoardInk;
-  const Stickers = window.SessionBoardStickers;
+  const { WIDTH, HEIGHT, inOrder } = window.BoardScene;
+  const { outline, bounds: inkBounds } = window.BoardInk;
+  const Stickers = window.BoardStickers;
   const SVG = 'http://www.w3.org/2000/svg';
   // A note shows its text as large as fits.
   const NOTE_FONTS = [52, 44, 38, 32, 28, 24, 20, 17, 14];
@@ -187,5 +187,5 @@
     };
   }
 
-  window.SessionBoardView = { create };
+  window.BoardView = { create };
 })();

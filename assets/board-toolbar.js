@@ -2,8 +2,8 @@
 (() => {
   'use strict';
 
-  const Stickers = window.SessionBoardStickers;
-  const Palettes = window.SessionBoardPalettes;
+  const Stickers = window.BoardStickers;
+  const Palettes = window.BoardPalettes;
   const WIDTHS = { pen: [4, 8, 16], marker: [24, 40, 60] };
   const EMOJI_SIZE = 110, BADGE_SIZE = 340;
   // Whole objects are removed by the middle of the cursor, its size means nothing there.
@@ -162,5 +162,5 @@
       get tool() { return { name: active, options: options[active] }; } };
   }
 
-  window.SessionBoardToolbar = { create };
+  window.BoardToolbar = { create };
 })();

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, newId } = window.SessionBoardScene;
+  const { WIDTH, HEIGHT, newId } = window.BoardScene;
   const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   // The server keeps at most this side and refuses files over 5 MB.
   const MAX_SIDE = 1600, MAX_BYTES = 4 * 1024 * 1024;
@@ -84,5 +84,5 @@
     return { add };
   }
 
-  window.SessionBoardImages = { create };
+  window.BoardImages = { create };
 })();

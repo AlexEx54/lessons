@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { diff } = window.SessionBoardScene;
+  const { diff } = window.BoardScene;
   const MAX_STEPS = 100;
 
   function create() {
@@ -39,5 +39,5 @@
     };
   }
 
-  window.SessionBoardHistory = { create };
+  window.BoardHistory = { create };
 })();

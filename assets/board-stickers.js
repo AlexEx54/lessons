@@ -39,5 +39,5 @@
     node.replaceChildren(face);
   }
 
-  window.SessionBoardStickers = { EMOJI, BADGES, ratio, draw };
+  window.BoardStickers = { EMOJI, BADGES, ratio, draw };
 })();

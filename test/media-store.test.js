@@ -11,7 +11,7 @@ const { createUser } = require('../lib/user-store.js');
 const { createLessonDraft, completeLessonDraft } = require('../lib/lesson-draft-store.js');
 const { publishLesson } = require('../lib/library-store.js');
 const { createClassSession } = require('../lib/class-store.js');
-const { addBoardImage } = require('../lib/session-board-store.js');
+const { addBoardImage } = require('../lib/board-store.js');
 const { mediaPath, saveMedia, storeMedia, sweepUnusedMedia } = require('../lib/media-store.js');
 
 function temporaryDirectory(t, prefix) {

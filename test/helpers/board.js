@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const html = fs.readFileSync('lesson-editor.html', 'utf8');
 // The scripts of the board exactly as the page loads them.
-const scripts = ['/assets/call-chat-links.js', ...html.match(/\/assets\/session-board[a-z-]*\.js/g)];
+const scripts = ['/assets/call-chat-links.js', ...html.match(/\/assets\/board[a-z-]*\.js/g)];
 const blank = { revision: 0, pages: [{ id: 'first', objects: [] }] };
 const words = batch => batch.changes.map(change => change.object?.text ?? change.fields?.text);
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -50,7 +50,7 @@ function fixture(t, role = 'teacher', { joined, saved = blank } = {}) {
   };
   paper.setPointerCapture = el('canvas').setPointerCapture = () => {};
   paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
-  const board = window.SessionBoard.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
+  const board = window.Board.create({ sessionId: 'session', role, notify: msg => notices.push(msg),
     send(batch) { ({ 'board-view': views, 'board-draft': drafts }[batch.type] ?? sent).push(structuredClone(batch)); return true; }, onModeChange() {} });
   board.connect(joined);
   const click = id => el(id).click();

@@ -26,7 +26,7 @@ const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLes
 const { listClasses, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
-const { readBoard, isBoardShared, canEditBoard, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('./lib/session-board-store.js');
+const { readBoard, isBoardShared, canEditBoard, addBoardImage, hasBoardImage, forgetUnusedBoardImages } = require('./lib/board-store.js');
 const { hashPassword } = require('./lib/password.js');
 const { RESEND_SECONDS, createEmailCode, secondsUntilResend } = require('./lib/email-code.js');
 const { sendEmailCode, sendPasswordChanged } = require('./lib/mailer.js');

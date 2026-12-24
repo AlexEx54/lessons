@@ -2,9 +2,9 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, newId } = window.SessionBoardScene;
-  const { union, contains, inside } = window.SessionBoardGeometry;
-  const Palettes = window.SessionBoardPalettes;
+  const { WIDTH, HEIGHT, newId } = window.BoardScene;
+  const { union, contains, inside } = window.BoardGeometry;
+  const Palettes = window.BoardPalettes;
   // An underline lies a little below its words, a circle goes a little around them.
   const LINE_REACH = 32;
 
@@ -140,5 +140,5 @@
     };
   }
 
-  window.SessionBoardSelection = { create };
+  window.BoardSelection = { create };
 })();

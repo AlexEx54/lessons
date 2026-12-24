@@ -8,18 +8,18 @@
 /* Keep the header in place and let the scrollbar fit even in a 320px window. */
 html:has(#board-toggle:not([hidden])) { overflow-y: scroll; min-width: 0; }
 
-.lesson-content:has(> #session-board:not([hidden])) { padding: 12px; }
+.lesson-content:has(> #board:not([hidden])) { padding: 12px; }
 /* The board itself says that the connection is lost. The banner takes its place even before it is seen
    and would push the whole sheet down. Next to the exercise it moves only the exercise. */
-body:not(.lesson-board-split) .lesson-content:has(> #session-board:not([hidden])) > .lesson-connection[data-state="lost"] { display: none; }
-#session-board {
+body:not(.lesson-board-split) .lesson-content:has(> #board:not([hidden])) > .lesson-connection[data-state="lost"] { display: none; }
+#board {
   container-type: inline-size;
   font-size: 13px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #session-board { transition: opacity 180ms ease-out; }
+  #board { transition: opacity 180ms ease-out; }
   @starting-style {
-    #session-board, body:has(#board-toggle:not([hidden])) #lesson-content { opacity: 0; }
+    #board, body:has(#board-toggle:not([hidden])) #lesson-content { opacity: 0; }
   }
 }
 .lesson-plan-hidden:not(.lesson-board-split) .board-pages { padding-left: 34px; }
@@ -65,7 +65,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   pointer-events: none;
 }
 
-.lesson-board-split #session-board {
+.lesson-board-split #board {
   grid-area: 1 / 2 / -1;
   position: sticky;
   top: 100px;
@@ -84,7 +84,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   height: calc(40dvh / var(--board-scale));
 }
 @media (prefers-reduced-motion: no-preference) {
-  .lesson-board-split #session-board { animation: board-resize 160ms ease-out; }
+  .lesson-board-split #board { animation: board-resize 160ms ease-out; }
   body:not(.lesson-board-split) .board-paper { animation: board-resize 160ms ease-out; }
   @keyframes board-resize { from { opacity: .55; } }
 }
@@ -111,7 +111,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 }
 .board-zoomed .board-paper { overflow: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 /* Everything on the sheet is laid out in its own 1600 × 960 units and scaled as a picture,
-   so the text wraps the same on every screen. session-board-zoom.js sets the fit and the zoom. */
+   so the text wraps the same on every screen. board-zoom.js sets the fit and the zoom. */
 .board-canvas {
   position: absolute;
   top: 0;
@@ -130,14 +130,14 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-dragging .board-canvas { pointer-events: none; }
 
 /* Shades of the board colours: --tone for ink, --paper and --edge for notes, cards and frames, --glow for the highlighter. */
-#session-board [data-color] { --tone: #12152f; --paper: #fff; --edge: #c9cbdd; }
-#session-board [data-color="red"] { --tone: #e0364c; --paper: #ffdfe3; --edge: #f7a5b0; }
-#session-board [data-color="orange"] { --tone: #ee7411; --paper: #ffe2c6; --edge: #fbbb7f; }
-#session-board [data-color="yellow"] { --tone: #c79400; --paper: #fff0a3; --edge: #f2d14a; --glow: #ffe11a; }
-#session-board [data-color="green"] { --tone: #17975a; --paper: #d2f5dc; --edge: #8bd9a6; --glow: #74ec7d; }
-#session-board [data-color="blue"] { --tone: #2470e6; --paper: #d6e8ff; --edge: #93c0fa; --glow: #62cdff; }
-#session-board [data-color="purple"] { --tone: #6545f5; --paper: #e7e1ff; --edge: #b8a9ff; }
-#session-board [data-color="pink"] { --tone: #db3b93; --paper: #ffdcee; --edge: #f9a0cf; --glow: #ff86c8; }
+#board [data-color] { --tone: #12152f; --paper: #fff; --edge: #c9cbdd; }
+#board [data-color="red"] { --tone: #e0364c; --paper: #ffdfe3; --edge: #f7a5b0; }
+#board [data-color="orange"] { --tone: #ee7411; --paper: #ffe2c6; --edge: #fbbb7f; }
+#board [data-color="yellow"] { --tone: #c79400; --paper: #fff0a3; --edge: #f2d14a; --glow: #ffe11a; }
+#board [data-color="green"] { --tone: #17975a; --paper: #d2f5dc; --edge: #8bd9a6; --glow: #74ec7d; }
+#board [data-color="blue"] { --tone: #2470e6; --paper: #d6e8ff; --edge: #93c0fa; --glow: #62cdff; }
+#board [data-color="purple"] { --tone: #6545f5; --paper: #e7e1ff; --edge: #b8a9ff; }
+#board [data-color="pink"] { --tone: #db3b93; --paper: #ffdcee; --edge: #f9a0cf; --glow: #ff86c8; }
 
 /* Objects of the sheet, in its own units. */
 #board-sheet > * { position: absolute; }
@@ -217,7 +217,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 /* The work of the others arrives in steps. Smooth them out, but never let an object lag behind the own hand. */
 @media (prefers-reduced-motion: no-preference) {
   .board-canvas:not(.board-dragged) #board-sheet > :not(svg, .board-editing),
-  #session-board:not(.board-teacher) #board-point { transition: left 90ms linear, top 90ms linear; }
+  #board:not(.board-teacher) #board-point { transition: left 90ms linear, top 90ms linear; }
 }
 
 /* The sheet of those who may change it: what the cursor and a finger do with each tool. */
@@ -337,7 +337,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-sizes button:nth-child(3) { font-size: 21px; }
 .board-sizes [aria-pressed="true"] { background: var(--purple-soft); color: var(--purple); }
 
-#session-board .board-colors button { position: relative; width: 28px; height: 32px; padding: 0; background: none; }
+#board .board-colors button { position: relative; width: 28px; height: 32px; padding: 0; background: none; }
 .board-colors button::before {
   content: "";
   position: absolute;
@@ -399,29 +399,29 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-eraser { flex-wrap: wrap; }
 .board-eraser-modes, .board-eraser-sizes { display: flex; align-items: center; }
 .board-widths, .board-eraser-sizes { padding-left: 5px; border-left: 1px solid var(--line); }
-#session-board .board-popover button { display: grid; place-items: center; min-width: 0; min-height: 0; border: 0; border-radius: 9px; background: none; }
-#session-board .board-widths button { width: 32px; height: 32px; padding: 0; }
+#board .board-popover button { display: grid; place-items: center; min-width: 0; min-height: 0; border: 0; border-radius: 9px; background: none; }
+#board .board-widths button { width: 32px; height: 32px; padding: 0; }
 .board-widths button::before { content: ""; width: 18px; height: 3px; border-radius: 9px; background: #3d4260; }
 .board-widths button:nth-child(2)::before { height: 6px; }
 .board-widths button:nth-child(3)::before { height: 11px; }
-#session-board .board-widths [aria-pressed="true"] { background: var(--purple-soft); }
+#board .board-widths [aria-pressed="true"] { background: var(--purple-soft); }
 .board-widths [aria-pressed="true"]::before { background: var(--purple); }
-#session-board .board-eraser-modes button { height: 32px; padding: 0 9px; color: #3d4260; font-size: 13px; font-weight: 600; white-space: nowrap; }
-#session-board .board-eraser-sizes button { width: 32px; height: 32px; padding: 0; }
+#board .board-eraser-modes button { height: 32px; padding: 0 9px; color: #3d4260; font-size: 13px; font-weight: 600; white-space: nowrap; }
+#board .board-eraser-sizes button { width: 32px; height: 32px; padding: 0; }
 .board-eraser-sizes button::before { content: ""; width: 8px; height: 8px; border: 1.5px solid #3d4260; border-radius: 50%; }
 .board-eraser-sizes button:nth-child(2)::before { width: 14px; height: 14px; }
 .board-eraser-sizes button:nth-child(3)::before { width: 22px; height: 22px; }
-#session-board .board-eraser [aria-pressed="true"] { background: var(--purple-soft); color: var(--purple); }
+#board .board-eraser [aria-pressed="true"] { background: var(--purple-soft); color: var(--purple); }
 .board-eraser-sizes [aria-pressed="true"]::before { border-color: var(--purple); }
 .board-stickers { width: 392px; max-width: 100%; max-height: min(400px, 55dvh); padding: 6px 8px 8px; overflow-y: auto; scrollbar-width: thin; }
 .board-stickers h3 { margin: 10px 2px 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .board-stickers h3:first-child { margin-top: 0; }
 .board-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .board-emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
-#session-board .board-badges button { display: block; padding: 5px 4px; }
+#board .board-badges button { display: block; padding: 5px 4px; }
 .board-badges button > span { display: block; width: 100%; }
-#session-board .board-emojis button { height: 40px; padding: 0; font-size: 25px; font-weight: 400; }
-#session-board .board-stickers button:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--purple-soft); }
+#board .board-emojis button { height: 40px; padding: 0; font-size: 25px; font-weight: 400; }
+#board .board-stickers button:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--purple-soft); }
 
 @container (max-width: 600px) {
   .board-row { gap: 5px; }

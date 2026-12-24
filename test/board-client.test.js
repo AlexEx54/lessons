@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { fixture, blank, tick, words, snapshot } = require('./helpers/session-board.js');
+const { fixture, blank, tick, words, snapshot } = require('./helpers/board.js');
 
 test('loads on first open, restores the task, keeps the selected sheet only within the tab', async t => {
   const f = fixture(t);

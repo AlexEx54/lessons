@@ -92,7 +92,7 @@
     return parts.filter(part => lengthOf(part) >= width / 2).map(part => ({ ...stroke, ...toStroke(part) }));
   }
 
-  const SessionBoardInk = { toStroke, outline, bounds, erase };
-  if (typeof module !== 'undefined' && module.exports) module.exports = SessionBoardInk;
-  else root.SessionBoardInk = SessionBoardInk;
+  const BoardInk = { toStroke, outline, bounds, erase };
+  if (typeof module !== 'undefined' && module.exports) module.exports = BoardInk;
+  else root.BoardInk = BoardInk;
 })(typeof window !== 'undefined' ? window : globalThis);

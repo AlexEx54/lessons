@@ -4,8 +4,8 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT } = window.SessionBoardScene;
-  const { overlap } = window.SessionBoardGeometry;
+  const { WIDTH, HEIGHT } = window.BoardScene;
+  const { overlap } = window.BoardGeometry;
   const MAX_ZOOM = 4;
 
   // `canDrag` tells whether a mouse may move the sheet by this event, `onChange` hears about every new scale.
@@ -168,5 +168,5 @@
     frame.addEventListener('click', event => { if (dragged && event.detail) event.stopPropagation(); }, true);
   }
 
-  window.SessionBoardZoom = { create };
+  window.BoardZoom = { create };
 })();

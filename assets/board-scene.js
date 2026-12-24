@@ -1,11 +1,11 @@
 /* The content of a board: what its objects look like, what a change does to them and how two states differ.
    The browser applies changes here. The server checks objects with the same rules, but applies changes to the rows of
-   its database, see applyChange in lib/session-board-store.js. A new kind of change belongs in both places.
+   its database, see applyChange in lib/board-store.js. A new kind of change belongs in both places.
    States are never modified in place, therefore an unchanged page or object keeps its identity. */
 (function (root) {
   'use strict';
 
-  // The sheet's own units, the same as in session-board.css.
+  // The sheet's own units, the same as in board.css.
   const WIDTH = 1600, HEIGHT = 960;
   const MAX_PAGES = 20, MAX_OBJECTS = 1000, MAX_TEXT = 1000;
   const COLORS = ['ink', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
@@ -29,7 +29,7 @@
     points: value => Array.isArray(value) && value.length >= 2 && value.length % 2 === 0 && value.every(between(0, WIDTH)),
     width: between(1, 100),
     marker: value => value === true,
-    // An emoji or the name of a sticker from session-board-stickers.js.
+    // An emoji or the name of a sticker from board-stickers.js.
     sticker: matches(/^\S{1,32}$/u),
     asset: matches(/^[a-f0-9]{64}\.webp$/),
   };
@@ -130,8 +130,8 @@
     return changes;
   }
 
-  const SessionBoardScene = { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, MAX_TEXT, COLORS,
+  const BoardScene = { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, MAX_TEXT, COLORS,
     validId, validFields, validObject, mayBeBlank, inOrder, newId, apply, advance, diff };
-  if (typeof module !== 'undefined' && module.exports) module.exports = SessionBoardScene;
-  else root.SessionBoardScene = SessionBoardScene;
+  if (typeof module !== 'undefined' && module.exports) module.exports = BoardScene;
+  else root.BoardScene = BoardScene;
 })(typeof window !== 'undefined' ? window : globalThis);

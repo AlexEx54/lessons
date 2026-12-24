@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { fixture, tick } = require('./helpers/session-board.js');
+const { fixture, tick } = require('./helpers/board.js');
 
 const word = { id: 'word', kind: 'text', x: 100, y: 100, text: 'went', z: 1 };
 const note = { id: 'note', kind: 'note', x: 600, y: 200, w: 240, h: 240, text: 'see', color: 'yellow', z: 2 };

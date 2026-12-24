@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { newId, validObject, WIDTH, HEIGHT } = window.SessionBoardScene;
+  const { newId, validObject, WIDTH, HEIGHT } = window.BoardScene;
   const TOOL_KEYS = { KeyV: 'select', KeyL: 'point', KeyP: 'pen', KeyH: 'marker', KeyE: 'erase', KeyT: 'text', KeyC: 'card', KeyN: 'note', KeyF: 'frame', KeyS: 'stick' };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   // Copied objects keep their form between sheets and tabs of the same lesson.
@@ -91,5 +91,5 @@
     });
   }
 
-  window.SessionBoardKeyboard = { create };
+  window.BoardKeyboard = { create };
 })();

@@ -1,11 +1,11 @@
 /* The eraser: it wipes the parts of lines it goes over or removes whole objects.
-   Like every tool it answers a press with a gesture, see session-board-gestures.js. */
+   Like every tool it answers a press with a gesture, see board-gestures.js. */
 (() => {
   'use strict';
 
-  const { newId, diff } = window.SessionBoardScene;
-  const { between, overlap } = window.SessionBoardGeometry;
-  const { bounds, erase: eraseInk } = window.SessionBoardInk;
+  const { newId, diff } = window.BoardScene;
+  const { between, overlap } = window.BoardGeometry;
+  const { bounds, erase: eraseInk } = window.BoardInk;
 
   const STEP_PX = 5;
 
@@ -72,5 +72,5 @@
     return (start, event, { size, whole }) => whole ? remove(event) : wipe(start, size);
   }
 
-  window.SessionBoardEraser = { create };
+  window.BoardEraser = { create };
 })();

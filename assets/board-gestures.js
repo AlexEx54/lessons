@@ -4,10 +4,10 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, newId } = window.SessionBoardScene;
-  const { between, overlap, inside, dragCorner } = window.SessionBoardGeometry;
-  const { toStroke } = window.SessionBoardInk;
-  const Stickers = window.SessionBoardStickers;
+  const { WIDTH, HEIGHT, newId } = window.BoardScene;
+  const { between, overlap, inside, dragCorner } = window.BoardGeometry;
+  const { toStroke } = window.BoardInk;
+  const Stickers = window.BoardStickers;
 
   // A hand may tremble during a click.
   const CLICK_PX = 4;
@@ -20,7 +20,7 @@
 
   function create({ canvas, zoom, view, desk, selection, editor, toolbar }) {
     const marquee = document.getElementById('board-marquee');
-    const erase = window.SessionBoardEraser.create({ zoom, view, desk });
+    const erase = window.BoardEraser.create({ zoom, view, desk });
     let active = null, dragged = false;
 
     function pointOf(event) {
@@ -180,7 +180,7 @@
     }
 
     const TOOLS = {
-      // The pointer only follows the hand, see session-board-pointer.js.
+      // The pointer only follows the hand, see board-pointer.js.
       point: () => null,
       select, erase, stick, pen: draw, marker: draw,
       text: write('text', 'ink'),
@@ -262,5 +262,5 @@
       } };
   }
 
-  window.SessionBoardGestures = { create };
+  window.BoardGestures = { create };
 })();
