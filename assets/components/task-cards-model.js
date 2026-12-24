@@ -14,20 +14,20 @@
     if (!value || typeof value !== 'object' || Array.isArray(value)
       || Object.keys(value).some(key => !allowed.includes(key))) fail('Некорректные поля карточек с заданиями.');
   }
-  function plain(value, maximum) {
+  function plain(value, maximum, what) {
     if (typeof value !== 'string' || !value.trim() || value.length > maximum || /[<>\r\n]/.test(value)) {
-      fail(`Нужен обычный текст длиной до ${maximum} символов.`);
+      fail(`${what}: нужен обычный текст длиной до ${maximum} символов.`);
     }
     return value.trim().replace(/\s+/g, ' ');
   }
   function normalizeHelp(help) {
     keys(help, HELP_LISTS);
-    return Object.fromEntries(HELP_LISTS.map(name => {
+    return Object.fromEntries(HELP_LISTS.map((name, column) => {
       const lines = help[name];
       if (!Array.isArray(lines) || !lines.length || lines.length > MAX_HELP_LINES) {
         fail(`В каждой колонке Student Help должно быть от 1 до ${MAX_HELP_LINES} строк.`);
       }
-      return [name, lines.map(line => plain(line, HELP_LINE_LENGTH))];
+      return [name, lines.map((line, i) => plain(line, HELP_LINE_LENGTH, `Student Help, колонка ${column + 1}, строка ${i + 1}`))];
     }));
   }
   // `help` is optional: without it the cards stand alone.
@@ -38,13 +38,13 @@
       fail(`Карточек с заданиями должно быть от ${MIN_CARDS} до ${MAX_CARDS}.`);
     }
     const ids = new Set();
-    const items = data.items.map(item => {
+    const items = data.items.map((item, index) => {
       keys(item, ['id', 'task']);
       if (typeof item.id !== 'string' || !ID.test(item.id) || ids.has(item.id)) fail('Id карточек должны быть уникальными.');
       ids.add(item.id);
-      return { id: item.id, task: plain(item.task, TASK_LENGTH) };
+      return { id: item.id, task: plain(item.task, TASK_LENGTH, `Карточка ${index + 1}`) };
     });
-    return { type: data.type, id: data.id, instruction: plain(data.instruction, 500), items,
+    return { type: data.type, id: data.id, instruction: plain(data.instruction, 500, 'Инструкция'), items,
       ...(data.help === undefined ? {} : { help: normalizeHelp(data.help) }) };
   }
   // The action names the side it wants, not a flip, so two people opening one card at once leave it open.

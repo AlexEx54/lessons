@@ -226,6 +226,39 @@ test('a spin-the-wheel block tidies the sectors, numbers them neutrally and name
   assert.match(messages[0].content, /items: exactly eight sectors of a spin-the-wheel game.*at most 24 characters.*at most 200 characters\./);
 });
 
+test('a task cards block numbers the cards, tidies the help and leaves it out when the flag is off', t => {
+  silentWarnings(t);
+  const control = CONTROL_CATALOG.get('taskCards');
+  const params = { cards: 3, help: true, words: 2, phrases: 2, starters: 2 };
+  const context = { id: 'story-cards', params, chrome: {} };
+  const data = { tasks: [' Describe the\n**weather**. ', 'Who is she?', 'Tell the story.'],
+    help: { vocabulary: ['*puddle*', 'storm'], phrases: ['I saw  it', 'I ran'], sentenceStarters: ['First, …', 'In the end, …'] } };
+  assert.deepEqual(control.build(data, context), {
+    type: 'taskCards', id: 'story-cards', instruction: 'Choose a card and do the task.',
+    items: [{ id: 'card-1', task: 'Describe the weather.' }, { id: 'card-2', task: 'Who is she?' }, { id: 'card-3', task: 'Tell the story.' }],
+    help: { ...data.help, vocabulary: ['puddle', 'storm'], phrases: ['I saw it', 'I ran'] },
+  });
+  for (const [patch, message] of [
+    [{ tasks: data.tasks.slice(1) }, /story-cards: нужно ровно 3 \(карточек\)/],
+    [{ tasks: ['x'.repeat(121), ...data.tasks.slice(1)] }, /story-cards: задание карточки 1 длиннее 120 символов/],
+    [{ tasks: ['<b>Talk</b>', ...data.tasks.slice(1)] }, /story-cards: Карточка 1: нужен обычный текст/],
+    [{ help: { ...data.help, phrases: ['I ran'] } }, /story-cards: нужно ровно 2 \(строк помощи phrases\)/],
+    [{ help: undefined }, /story-cards: нужно ровно 2/],
+  ]) assert.throws(() => control.build({ ...data, ...patch }, context), message);
+
+  const request = help => {
+    const template = compileTemplate(singleBlockTemplate(control, { help }), CONTROL_CATALOG);
+    const { schema, messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
+    return { fields: Object.keys(schema.properties), prompt: messages[0].content };
+  };
+  const withHelp = request(true), alone = request(false);
+  assert.deepEqual([withHelp.fields, alone.fields], [['tasks', 'help'], ['tasks']]);
+  assert.match(withHelp.prompt, /tasks: exactly nine short speaking tasks.*at most 120 characters/);
+  assert.match(withHelp.prompt, /help stays on the screen.*exactly seven useful words.*exactly five short ready-made phrases/);
+  assert.doesNotMatch(alone.prompt, /help stays on the screen/);
+  assert.equal('help' in control.build({ tasks: data.tasks }, { ...context, params: { ...params, help: false } }), false);
+});
+
 // The words of the gaps come from the instructions too: the lesson vocabulary or any
 // other words the teacher names.
 test('a Vocabulary in Context block takes the words of its gaps from its instructions', () => {

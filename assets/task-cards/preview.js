@@ -23,7 +23,9 @@
   };
   const LONG = 'Imagine that the lights go out in the whole city. Tell your teacher what you do first and who you call. Use three words.';
 
-  document.getElementById('draft').append(renderTaskCards(cards(TASKS, 'story-cards', HELP)));
+  document.getElementById('draft').append(renderTaskCards(cards(TASKS, 'story-cards', HELP), {
+    onSave: async (changes, id) => ({ type: 'taskCards', id, ...changes }),
+  }));
 
   // The server applies every turn and tells all boards, as lib/class-live-store.js does.
   const presentation = model.normalizeTaskCards(cards(TASKS, 'class-cards'));

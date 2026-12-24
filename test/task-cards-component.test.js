@@ -64,3 +64,76 @@ test('in class a click is sent, the shared state turns the card, and a reset clo
   assert.equal(sent.length, 2);
   assert.equal(cardsOf(node)[0].getAttribute('aria-disabled'), 'true');
 });
+
+const field = (node, label) => node.querySelectorAll('label').find(item => item.textContent === label).children[0];
+const type = (input, value) => { input.value = value; input.listeners.input[0](); };
+const button = (node, name) => node.querySelector(`.task-cards__${name}`);
+const submit = node => node.querySelector('.task-cards__form').listeners.submit[0]({ preventDefault() {} });
+
+test('only a draft that can be saved has the form', () => {
+  const onSave = () => assert.fail();
+  assert.equal(button(renderTaskCards(source(), {}, createDocument()), 'edit'), null);
+  assert.equal(button(renderTaskCards(source(), { presentation: model.normalizeTaskCards(source()), onSave }, createDocument()), 'edit'), null);
+  assert.ok(button(renderTaskCards(source(), { onSave }, createDocument()), 'edit'));
+});
+
+test('the draft form edits the tasks and the help together, and keeps the text when saving fails', async () => {
+  let offline = true;
+  const saved = [], dirty = [];
+  const node = renderTaskCards(source(3), { onDirtyChange: (value, id) => dirty.push([value, id]), onSave: async (changes, id) => {
+    if (offline) throw new Error('offline');
+    saved.push([id, changes]);
+    return { type: 'taskCards', id, ...changes };
+  } }, createDocument());
+  cardsOf(node)[0].click();
+  button(node, 'edit').click();
+  assert.equal(cardsOf(node).length, 0);
+  type(field(node, 'Карточка 2'), 'Describe\n the storm.');
+  type(field(node, 'Useful phrases'), 'I woke up late\n\n I ran to school ');
+  assert.deepEqual(dirty.at(-1), [true, 'cards']);
+  await submit(node);
+  assert.equal(button(node, 'form-error').textContent, 'offline');
+  assert.equal(field(node, 'Карточка 2').value, 'Describe\n the storm.');
+  offline = false;
+  await submit(node);
+  const { type: _type, id, ...before } = source(3);
+  assert.deepEqual(saved, [[id, { ...before, items: before.items.map((item, i) => (i === 1 ? { ...item, task: 'Describe the storm.' } : item)),
+    help: { ...HELP, phrases: ['I woke up late', 'I ran to school'] } }]]);
+  assert.deepEqual(dirty.at(-1), [false, 'cards']);
+  assert.deepEqual(openOf(node), [], 'the saved cards start closed');
+  assert.equal(node.querySelectorAll('.task-cards__task')[1].textContent, 'Describe the storm.');
+});
+
+test('cards are added and removed within the limits, and cancel drops the changes', async () => {
+  const saved = [];
+  const node = renderTaskCards(source(4), { onSave: async (changes, id) => { saved.push(changes); return { type: 'taskCards', id, ...changes }; } }, createDocument());
+  button(node, 'edit').click();
+  button(node, 'form-remove').click();
+  assert.ok(node.querySelectorAll('.task-cards__form-remove').every(item => item.disabled), 'three cards are the least');
+  button(node, 'form-add').click();
+  await submit(node);
+  assert.match(button(node, 'form-error').textContent, /Карточка 4: нужен обычный текст/);
+  assert.equal(saved.length, 0);
+  type(field(node, 'Карточка 4'), 'Ask a question.');
+  await submit(node);
+  assert.deepEqual(saved[0].items.map(item => [item.id, item.task]), [['card-2', 'Task number 2.'], ['card-3', 'Task number 3.'],
+    ['card-4', 'Task number 4.'], ['card-1', 'Ask a question.']]);
+  button(node, 'edit').click();
+  for (let count = 4; count < model.MAX_CARDS; count += 1) button(node, 'form-add').click();
+  assert.equal(button(node, 'form-add').disabled, true);
+  button(node, 'form-cancel').click();
+  assert.equal(cardsOf(node).length, 4);
+});
+
+test('Student Help goes away when all its columns are empty, not when one is', async () => {
+  const saved = [];
+  const node = renderTaskCards(source(3), { onSave: async (changes, id) => { saved.push(changes); return { type: 'taskCards', id, ...changes }; } }, createDocument());
+  button(node, 'edit').click();
+  type(field(node, 'Useful vocab'), ''); type(field(node, 'Useful phrases'), ' \n');
+  await submit(node);
+  assert.match(button(node, 'form-error').textContent, /каждой колонке Student Help/);
+  type(field(node, 'Sentence starters'), '');
+  await submit(node);
+  assert.equal('help' in saved[0], false);
+  assert.equal(node.querySelector('.student-help'), null);
+});

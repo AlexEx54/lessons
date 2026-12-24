@@ -102,6 +102,7 @@ const {
   updateSentenceMatching,
   updateCategorySort,
   updateLineOrder,
+  updateTaskCards,
   updateSentenceBuilder,
   updateMiniSituation,
   updateMarkdownCard,
@@ -944,6 +945,18 @@ function getLineOrderRouteParams(pathname) {
   }
 }
 
+function getTaskCardsRouteParams(pathname) {
+  const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/task-cards\/([^/]+)$/);
+  if (!match) return null;
+  try {
+    return {
+      draftId: decodeURIComponent(match[1]).trim(),
+      componentId: decodeURIComponent(match[2]).trim(),
+    };
+  } catch (_error) {
+    return null;
+  }
+}
 
 function getSentenceBuilderRouteParams(pathname) {
   const match = pathname.match(/^\/api\/lesson-drafts\/([^/]+)\/sentence-builder\/([^/]+)$/);
@@ -3060,6 +3073,7 @@ async function handleRequest(req, res) {
     const sentenceMatchingRoute = getSentenceMatchingRouteParams(pathname);
     const categorySortRoute = getCategorySortRouteParams(pathname);
     const lineOrderRoute = getLineOrderRouteParams(pathname);
+    const taskCardsRoute = getTaskCardsRouteParams(pathname);
     const sentenceCorrectionRoute = getSentenceCorrectionRouteParams(pathname);
     const gapFillRoute = getGapFillRouteParams(pathname);
     const oddOneOutRoute = getOddOneOutRouteParams(pathname);
@@ -3093,6 +3107,7 @@ async function handleRequest(req, res) {
       && (!sentenceMatchingRoute || !sentenceMatchingRoute.draftId || !sentenceMatchingRoute.componentId)
       && (!categorySortRoute || !categorySortRoute.draftId || !categorySortRoute.componentId)
       && (!lineOrderRoute || !lineOrderRoute.draftId || !lineOrderRoute.componentId)
+      && (!taskCardsRoute || !taskCardsRoute.draftId || !taskCardsRoute.componentId)
       && (!sentenceCorrectionRoute || !sentenceCorrectionRoute.draftId || !sentenceCorrectionRoute.componentId)
       && (!gapFillRoute || !gapFillRoute.draftId || !gapFillRoute.componentId)
       && (!oddOneOutRoute || !oddOneOutRoute.draftId || !oddOneOutRoute.componentId)
@@ -3216,6 +3231,12 @@ async function handleRequest(req, res) {
           id: lineOrderRoute.draftId, ownerAdminId: user.id,
           componentId: lineOrderRoute.componentId,
           title: body.title, instruction: body.instruction, speakers: body.speakers, lines: body.lines,
+        }, database);
+      } else if (taskCardsRoute) {
+        draft = updateTaskCards({
+          id: taskCardsRoute.draftId, ownerAdminId: user.id,
+          componentId: taskCardsRoute.componentId,
+          instruction: body.instruction, items: body.items, help: body.help,
         }, database);
       } else if (sentenceCorrectionRoute) {
         draft = updateSentenceCorrection({

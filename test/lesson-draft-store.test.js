@@ -14,6 +14,7 @@ const {
   updateAudioPlayer,
   updateCategorySort,
   updateLineOrder,
+  updateTaskCards,
   updateAudioPlayerAudio,
   updateDescribeAndGuess,
   updateHowToPlay,
@@ -612,6 +613,33 @@ test('line order lines, speakers and order can be updated only in an owned revie
   assert.deepEqual(toldUpdate({}).content.stages[0].content[1], { ...story, lines: storyLines });
   assert.throws(() => toldUpdate({ speakers: dialogue.speakers }), error => error.statusCode === 400 && /Неподдерживаемые поля/.test(error.message));
   assert.throws(() => update({ ownerAdminId: outsider.id }), error => error.statusCode === 404 && /Черновик урока не найден/.test(error.message));
+  assert.throws(() => update({ componentId: 'missing' }), error => error.statusCode === 404);
+  publishLessonDraft(ready.id, owner.id, database);
+  assert.throws(() => update({}), error => error.statusCode === 409);
+  database.close();
+});
+
+test('task cards and their Student Help can be updated only in an owned review draft', () => {
+  const database = openDatabase(':memory:');
+  const owner = admin(database, 'cards-owner');
+  const outsider = admin(database, 'cards-outsider');
+  const pending = createLessonDraft({ ownerAdminId: owner.id, topic: 'Cards', template: 'template-1' }, database);
+  const help = { vocabulary: ['puddle'], phrases: ['I ran'], sentenceStarters: ['First, …'] };
+  const cards = { type: 'taskCards', id: 'story-cards', instruction: 'Choose a card.',
+    items: ['Who is she?', 'Where is she?', 'Tell the story.'].map((task, i) => ({ id: `card-${i + 1}`, task })), help };
+  const ready = completeLessonDraft(pending.id, owner.id, { stages: [{ content: [cards] }] }, database);
+  const changes = { instruction: ' Pick a card. ', items: [...cards.items.slice(1), { id: 'card-1', task: 'Ask a question.' }, { id: 'card-4', task: 'Say why.' }],
+    help: { ...help, phrases: ['I ran', 'I fell'] } };
+  const update = overrides => updateTaskCards({ id: ready.id, ownerAdminId: owner.id, componentId: 'story-cards', ...changes, ...overrides }, database)
+    .content.stages[0].content[0];
+  const saved = { ...cards, ...changes, instruction: 'Pick a card.' };
+  assert.deepEqual(update({}), saved);
+  assert.throws(() => update({ items: cards.items.slice(1) }), error => error.statusCode === 400 && /от 3 до 12/.test(error.message));
+  assert.throws(() => update({ help: { ...help, phrases: [''] } }), error => error.statusCode === 400 && /колонка 2, строка 1/.test(error.message));
+  const { help: _help, ...alone } = saved;
+  assert.deepEqual(update({ help: undefined }), alone, 'saved without help, the block loses it');
+  assert.deepEqual(update({}), saved, 'and can get it back');
+  assert.throws(() => update({ ownerAdminId: outsider.id }), error => error.statusCode === 404);
   assert.throws(() => update({ componentId: 'missing' }), error => error.statusCode === 404);
   publishLessonDraft(ready.id, owner.id, database);
   assert.throws(() => update({}), error => error.statusCode === 409);

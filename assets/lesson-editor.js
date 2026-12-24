@@ -183,6 +183,13 @@
         else state.dirtyComponents.delete(componentId);
       },
     }),
+    taskCards: () => ({
+      onSave: state.draftStatus === 'review' ? saveTaskCards : undefined,
+      onDirtyChange: (dirty, componentId) => {
+        if (dirty) state.dirtyComponents.add(componentId);
+        else state.dirtyComponents.delete(componentId);
+      },
+    }),
     sentenceBuilder: () => ({
       viewerRole: 'teacher',
       onSave: state.draftStatus === 'review' ? saveSentenceBuilder : undefined,
@@ -1242,6 +1249,32 @@
       return saved;
     } catch (error) {
       showToast(error.message || 'Не удалось сохранить «Расставь по порядку».');
+      throw error;
+    }
+  }
+
+
+  async function saveTaskCards(changes, componentId) {
+    try {
+      const response = await fetch(
+        `/api/lesson-drafts/${encodeURIComponent(state.draftId)}/task-cards/${encodeURIComponent(componentId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(changes),
+        },
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить карточки с заданиями.');
+      if (!payload.draft?.content) throw new Error('Сервер вернул некорректный черновик.');
+      state.lesson = payload.draft.content;
+      state.draftStatus = payload.draft.status;
+      const saved = findComponent(state.lesson, 'taskCards', componentId);
+      if (!saved) throw new Error('Сохранённые карточки с заданиями не найдены в черновике.');
+      showToast('Карточки с заданиями сохранены.');
+      return saved;
+    } catch (error) {
+      showToast(error.message || 'Не удалось сохранить карточки с заданиями.');
       throw error;
     }
   }
