@@ -27,6 +27,7 @@
 .describe-and-guess__tip strong { color: #179b46; }
 .describe-and-guess__editor { display: grid; gap: 12px; }
 .describe-and-guess__editor h3 { margin: 8px 0 0; color: #6545f5; font-size: 14px; }
+.describe-and-guess__editor-note { margin: 0; color: #55596c; font-size: 12px; }
 .describe-and-guess__field { display: grid; gap: 5px; color: #55596c; font-size: 11px; font-weight: 700; }
 .describe-and-guess__field input, .describe-and-guess__field textarea, .describe-and-guess__editor-row input { width: 100%; padding: 9px 10px; border: 1px solid #d8d9e2; border-radius: 7px; color: #242842; background: #fff; font: inherit; font-size: 13px; }
 .describe-and-guess__field textarea { min-height: 64px; resize: vertical; }

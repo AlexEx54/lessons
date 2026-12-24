@@ -108,6 +108,8 @@
     let interactive = settings.interactive !== false;
     let studentVisible = Boolean(settings.studentVisible);
     let visibilityInteractive = settings.visibilityInteractive !== false;
+    // In a template the AI picks the words for each lesson: the editor leaves them out.
+    const editGenerated = settings.editGenerated !== false;
     const wordButtons = new Map();
     let visibilityButton;
     let editing = false;
@@ -122,6 +124,11 @@
     function notifyDirty() {
       if (typeof settings.onDirtyChange !== 'function' || !editing) return;
       settings.onDirtyChange(JSON.stringify(draft) !== initialSnapshot, current.id);
+    }
+
+    // Called once the form is on the page or gone from it.
+    function notifyEditing() {
+      if (typeof settings.onEditingChange === 'function') settings.onEditingChange(editing, current.id);
     }
 
     function move(list, index, direction) {
@@ -299,17 +306,15 @@
       return row;
     }
 
-    function renderEditor() {
-      section.classList.add('describe-and-guess--editing');
-      const editor = doc.createElement('div');
-      editor.className = 'describe-and-guess__editor';
-      editor.append(
-        textField('Заголовок', draft.title, value => { draft.title = value; }),
-        textField('Инструкция', draft.instruction, value => { draft.instruction = value; }, true),
-      );
-
-      const wordsHeading = doc.createElement('h3');
-      wordsHeading.textContent = 'Слова';
+    function wordsEditor() {
+      const heading = doc.createElement('h3');
+      heading.textContent = 'Слова';
+      if (!editGenerated) {
+        const note = doc.createElement('p');
+        note.className = 'describe-and-guess__editor-note';
+        note.textContent = 'Слова ИИ подберёт для каждого урока.';
+        return [heading, note];
+      }
       const words = doc.createElement('div');
       words.className = 'describe-and-guess__editor-list';
       draft.items.forEach((item, index) => words.append(itemEditor(item, index, 'word')));
@@ -319,6 +324,17 @@
         renderEditor();
         notifyDirty();
       }, 'describe-and-guess__add');
+      return [heading, words, addWord];
+    }
+
+    function renderEditor() {
+      section.classList.add('describe-and-guess--editing');
+      const editor = doc.createElement('div');
+      editor.className = 'describe-and-guess__editor';
+      editor.append(
+        textField('Заголовок', draft.title, value => { draft.title = value; }),
+        textField('Инструкция', draft.instruction, value => { draft.instruction = value; }, true),
+      );
 
       const guideHeading = doc.createElement('h3');
       guideHeading.textContent = 'How to Play';
@@ -339,7 +355,7 @@
         actionButton('Сохранить', 'Сохранить Describe and Guess', saveEditing, 'describe-and-guess__save'),
       );
       editor.append(
-        wordsHeading, words, addWord,
+        ...wordsEditor(),
         guideHeading,
         textField('Заголовок правил', draft.howToPlay.title, value => { draft.howToPlay.title = value; }),
         rules, addRule,
@@ -356,6 +372,7 @@
       editing = true;
       if (typeof settings.onDirtyChange === 'function') settings.onDirtyChange(false, current.id);
       renderEditor();
+      notifyEditing();
     }
 
     function cancelEditing() {
@@ -363,6 +380,7 @@
       draft = null;
       if (typeof settings.onDirtyChange === 'function') settings.onDirtyChange(false, current.id);
       renderView();
+      notifyEditing();
     }
 
     async function saveEditing() {
@@ -380,7 +398,7 @@
         const saved = await settings.onSave({
           title: normalized.title,
           instruction: normalized.instruction,
-          items: normalized.items,
+          ...(editGenerated ? { items: normalized.items } : {}),
           howToPlay: normalized.howToPlay,
         }, current.id);
         current = normalizeDescribeAndGuess(saved || normalized);
@@ -388,6 +406,7 @@
         draft = null;
         if (typeof settings.onDirtyChange === 'function') settings.onDirtyChange(false, current.id);
         renderView();
+        notifyEditing();
       } catch (error) {
         if (typeof settings.onError === 'function') settings.onError(error.message || 'Не удалось сохранить Describe and Guess.');
       } finally {

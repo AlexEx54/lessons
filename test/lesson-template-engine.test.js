@@ -540,6 +540,8 @@ test('the catalog rejects incomplete controls', () => {
     /должен связывать два целых/,
   );
   assert.throws(() => createControlCatalog([{ ...CONTROLS[0], chrome: ['sparkle'] }]), /неизвестный ключ оформления sparkle/);
+  assert.throws(() => createControlCatalog([{ ...CONTROLS[0], chrome: ['title'], editInBlock: 'yes' }]), /editInBlock — это true/);
+  assert.throws(() => createControlCatalog([{ ...CONTROLS[0], chrome: [], editInBlock: true }]), /только у контрола с chrome/);
   assert.throws(() => createControlCatalog([{ ...CONTROLS[1], outputs: { vocabulary: 'wordCloud' } }]), /output vocabulary имеет неизвестный тип wordCloud/);
   const withParts = (control, answerKeyParts) => () => createControlCatalog([{ ...control, answerKeyParts }]);
   const keyed = CONTROLS.find(control => typeof control.answerKey === 'function');

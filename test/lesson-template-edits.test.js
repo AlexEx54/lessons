@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const Edits = require('../assets/lesson-template-edits.js');
-const { describeControls } = require('../lib/lesson-template-editor.js');
+const { describeControls, previewLessonTemplate } = require('../lib/lesson-template-editor.js');
 const { validateTemplate } = require('../lib/lesson-templates/validate-template.js');
 const { CONTROL_CATALOG } = require('../lib/template-controls/index.js');
 const { findSystemTemplate } = require('../lib/lesson-templates/system-templates.js');
@@ -736,4 +736,40 @@ test('context lines follow the variables a static block puts in its text', () =>
   Edits.applyStaticChanges(note, { text });
   assert.deepEqual(Edits.syncReadLines(definition, wrapUp, note, ['openingScene']), { addedLines: [], removedLines: ['Opening scene'] });
   assert.deepEqual(wrapUp.context, context);
+});
+
+test('a component editor keeps in the chrome only what it changed', () => {
+  const copy = structuredClone(findSystemTemplate('template-1').definition);
+  const block = Edits.flattenBlocks(stage(copy, 'target-vocabulary').blocks).find(item => item.control === 'describeAndGuess');
+  const sampleOf = () => previewLessonTemplate({ definition: copy, systemTemplateId: 'template-1' }).lesson.stages
+    .flatMap(item => item.content).find(component => component.id === block.id);
+  const sample = sampleOf();
+  const { title, instruction, howToPlay } = sample;
+
+  const before = structuredClone(block.chrome);
+  Edits.applyChromeChanges(block, sample, structuredClone({ title, instruction, howToPlay }));
+  assert.deepEqual(block.chrome, before, 'nothing changed, nothing pinned');
+
+  const rules = { ...howToPlay, steps: ['Pick a word.', 'Mime it.'] };
+  Edits.applyChromeChanges(block, sample, { title, instruction, howToPlay: rules });
+  assert.deepEqual(block.chrome, { ...before, howToPlay: rules });
+  assert.deepEqual(sampleOf().howToPlay, rules);
+});
+
+test('an earlier definition comes back with the blocks that have not changed since', () => {
+  const definition = structuredClone(findSystemTemplate('template-1').definition);
+  const grammar = stage(definition, 'grammar-focus');
+  const row = grammar.blocks.find(block => block.kind === 'row');
+  const [kept, deleted] = row.blocks;
+  const [note, changed] = grammar.blocks;
+  const before = structuredClone(definition);
+
+  Edits.applyDeletion(definition, Edits.deletionPlan(definition, { block: deleted.id }));
+  Edits.setChrome(changed, 'title', 'Another title');
+  const restored = Edits.restoreDefinition(definition, before);
+  assert.deepEqual(restored, before);
+  const blocks = stage(restored, 'grammar-focus').blocks;
+  assert.equal(blocks[0], note);
+  assert.notEqual(blocks[1], changed);
+  assert.equal(blocks.find(block => block.id === row.id).blocks[0], kept);
 });

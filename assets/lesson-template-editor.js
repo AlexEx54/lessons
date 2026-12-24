@@ -28,8 +28,8 @@
   // template whose settings the panel shows; without it a wide panel shows the stage.
   // `stageFacts` and `blockFacts` come from the last preview without problems and outlive
   // a preview with problems: the panel keeps showing default instructions and rules.
-  // `openEdits` are the static blocks whose component editor holds unsaved changes;
-  // `newSlots` the fields for the AI inserted into such an editor, by block: they join the
+  // `openEdits` are the blocks whose component editor holds unsaved changes; `newSlots`
+  // the fields for the AI inserted into the editor of a static one, by block: they join the
   // definition when the editor saves the text that holds them.
   const state = {
     template: null,
@@ -68,8 +68,10 @@
   // Frames of the current stage's static blocks with the component each was drawn from;
   // a static part of a row has its card instead, marked `inRow`. A frame stays while its
   // block keeps that component: redrawing the stage does not take it out of the page, so
-  // an editor open in it keeps its text, focus and caret.
-  let staticFrames = new Map();
+  // an editor open in it keeps its text, focus and caret. A generated block edited in
+  // place is here too, with its component from the sample lesson, marked `editing` while
+  // its editor is open.
+  let editorFrames = new Map();
   // The text field of a static block last typed in, with the caret of a contenteditable
   // one: «Вставить поле для ИИ» puts the field there.
   let caret = null;
@@ -480,8 +482,11 @@
 
   // `answerKey` is the card of a task's answer key: it stays with the task in its frame.
   function blockFrame(block, component, answerKey) {
-    const kept = staticFrames.get(block.id);
-    if (block.kind === 'static' && kept?.component === block.component && !kept.inRow) {
+    const kept = editorFrames.get(block.id);
+    const keeps = block.kind === 'static'
+      ? kept?.component === block.component && !kept.inRow
+      : editedInBlock(block) && kept && keepsSample(block, kept, component);
+    if (keeps) {
       kept.frame.firstElementChild.replaceWith(blockBar(block));
       return kept.frame;
     }
@@ -495,6 +500,7 @@
     let body;
     if (block.kind === 'static') body = staticBody(block);
     else if (block.kind === 'row') body = rowBody(block, component);
+    else if (editedInBlock(block) && component) body = editedSampleBody(block, component);
     else body = sampleBody(component, answerKey);
     frame.append(blockBar(block), body);
     return frame;
@@ -529,6 +535,55 @@
     return bar;
   }
 
+  // The control says whether its component edits the chrome in the block itself.
+  const editedInBlock = block => editable() && Boolean(state.controls.get(block.control)?.editInBlock)
+    && !state.blocks.get(block.id).row;
+
+  // Every preview builds the sample lesson anew. The frame stays while the component is the
+  // same or its editor is open. Discarding the changes of the template replaces its blocks,
+  // and the frame goes with its block.
+  const keepsSample = (block, kept, component) => kept.block === block
+    && (kept.editing || JSON.stringify(kept.component) === JSON.stringify(component));
+
+  // A component of the sample lesson with its editor: the exercise itself stays off, and
+  // what the AI writes is left out of the editor.
+  function editedSampleBody(block, component) {
+    const body = el('div', 'template-block__preview');
+    body.append(window.LessonView.renderComponent(component, {
+      interactive: false,
+      visibilityInteractive: false,
+      editGenerated: false,
+      onSave: changes => saveChrome(block.id, changes),
+      onEditingChange: editing => markEditing(block.id, editing),
+      onDirtyChange: dirty => markOpenEdit(block.id, dirty),
+      onError: showToast,
+    }));
+    return body;
+  }
+
+  // The previews passed the open editor by, so a new one is due once it is closed.
+  function markEditing(id, editing) {
+    editorFrames.get(id).editing = editing;
+    if (!editing) schedulePreview();
+  }
+
+  function saveChrome(id, changes) {
+    const { block } = state.blocks.get(id);
+    const kept = editorFrames.get(id);
+    const component = { ...kept.component, ...changes };
+    change(() => {
+      Edits.applyChromeChanges(block, kept.component, changes);
+      kept.component = component;
+    });
+    return component;
+  }
+
+  function markOpenEdit(id, dirty) {
+    if (dirty) state.openEdits.add(id);
+    else state.openEdits.delete(id);
+    renderSaveState();
+  }
+
   // The sample lesson is shown, not taken: its exercises do not react to clicks.
   function sampleBody(component, answerKey) {
     const body = el('div', 'template-block__preview');
@@ -554,7 +609,7 @@
     const row = el('section', 'card-row');
     for (const part of block.blocks) {
       if (part.kind === 'static') {
-        const kept = staticFrames.get(part.id);
+        const kept = editorFrames.get(part.id);
         row.append(kept?.component === part.component && kept.inRow ? kept.frame : staticComponent(part));
         continue;
       }
@@ -588,14 +643,9 @@
       editImagePrompts: true,
       onSave: changes => saveStatic(block.id, changes),
       onDirtyChange: dirty => {
-        if (dirty) {
-          state.openEdits.add(block.id);
-        } else {
-          state.openEdits.delete(block.id);
-          // Saved, cancelled or typed back: the editor holds no field of its own now.
-          if (state.newSlots.delete(block.id) && selectedBlockId() === block.id) renderPanel();
-        }
-        renderSaveState();
+        // Saved, cancelled or typed back: the editor holds no field of its own now.
+        if (!dirty && state.newSlots.delete(block.id) && selectedBlockId() === block.id) renderPanel();
+        markOpenEdit(block.id, dirty);
       },
       onError: showToast,
       onMessage: showToast,
@@ -616,7 +666,7 @@
         const left = Object.entries(pending).filter(([name]) => !block.slots?.[name]);
         if (left.length > 0) state.newSlots.set(id, Object.fromEntries(left));
         else state.newSlots.delete(id);
-        const kept = staticFrames.get(id);
+        const kept = editorFrames.get(id);
         if (kept) kept.component = component;
       });
     } catch (error) {
@@ -657,11 +707,11 @@
       const frames = stage.blocks.length > 0
         ? stage.blocks.map(block => blockFrame(block, components.get(block.id), components.get(answerKeyId(block.id))))
         : [emptyStageNote()];
-      const previous = staticFrames;
-      staticFrames = new Map(stage.blocks.flatMap((block, index) => staticEntries(block, frames[index])));
+      const previous = editorFrames;
+      editorFrames = new Map(stage.blocks.flatMap((block, index) => editorEntries(block, frames[index], components.get(block.id))));
       // An editor whose frame is gone took its unsaved changes with it.
       const open = state.openEdits.size;
-      const gone = id => previous.get(id)?.frame !== staticFrames.get(id)?.frame;
+      const gone = id => previous.get(id)?.frame !== editorFrames.get(id)?.frame;
       for (const id of state.openEdits) {
         if (gone(id)) state.openEdits.delete(id);
       }
@@ -677,8 +727,12 @@
     window.history.replaceState(null, '', `#${encodeURIComponent(stage.id)}`);
   }
 
-  function staticEntries(block, frame) {
+  function editorEntries(block, frame, sample) {
     if (block.kind === 'static') return [[block.id, { component: block.component, frame }]];
+    if (editedInBlock(block)) {
+      const kept = editorFrames.get(block.id);
+      return [[block.id, kept?.frame === frame ? kept : { block, component: sample, frame }]];
+    }
     if (block.kind !== 'row') return [];
     return block.blocks.filter(part => part.kind === 'static').map(part => [part.id, {
       component: part.component,
@@ -926,16 +980,6 @@
     }
   }
 
-  // A chrome key left out of the block takes the control's default, which only the preview
-  // shows: an emptied field or «по умолчанию» removes the key.
-  function setChrome(block, key, value) {
-    const chrome = { ...block.chrome };
-    if (value === undefined) delete chrome[key];
-    else chrome[key] = value;
-    if (Object.keys(chrome).length > 0) block.chrome = chrome;
-    else delete block.chrome;
-  }
-
   // Choices start with «по умолчанию».
   function chromeSelect(field, value, set) {
     const select = el('select', 'template-field__input');
@@ -977,10 +1021,11 @@
     return row;
   }
 
-  // A chrome value set in the panel; like parameters, the server checks it.
+  // A chrome value set in the panel; like parameters, the server checks it. An emptied field
+  // or «по умолчанию» removes the key: the control's default shows in the preview.
   function chromeField(block, field) {
     const value = block.chrome?.[field.key];
-    const set = next => edit(() => setChrome(block, field.key, next));
+    const set = next => edit(() => Edits.setChrome(block, field.key, next));
     const problem = fieldError('', true);
     problem.dataset.chrome = field.key;
     switch (field.type) {
@@ -994,7 +1039,7 @@
       case 'choice':
         return fieldGroup('label', field.label, chromeSelect(field, value, set), problem);
       default:
-        return settingRow(field.label, chromeValue(field, value));
+        return settingRow(field.label, editedInBlock(block) ? 'правится в блоке: ✎' : chromeValue(field, value));
     }
   }
 
@@ -1381,7 +1426,7 @@
       label: 'Вернуть',
       run: () => {
         state.selection = { kind: 'input', name };
-        change(template => { template.definition = before; });
+        change(template => { template.definition = Edits.restoreDefinition(template.definition, before); });
       },
     });
   }
@@ -1608,12 +1653,36 @@
     return [...byStage].map(([stageId, labels]) => `${intro} «${stageTitle(stageById(stageId))}» ${plural(labels.length, forms)} ${quoted(labels)}`);
   }
 
+  const undoPoint = () => ({
+    definition: structuredClone(state.template.definition),
+    stageIndex: state.stageIndex,
+    selection: state.selection,
+  });
+
+  // «Вернуть» brings back the template of `before` and opens the stage it was left on. An
+  // admin who keeps an open block editor instead is offered it again.
+  function offerUndo(message, before) {
+    showToast(message, {
+      label: 'Вернуть',
+      run: () => {
+        const stage = before.definition.stages[before.stageIndex];
+        if (stage.id !== currentStage().id && !mayLeaveStage()) {
+          offerUndo(message, before);
+          return;
+        }
+        state.stageIndex = before.stageIndex;
+        state.selection = before.selection;
+        change(template => { template.definition = Edits.restoreDefinition(template.definition, before.definition); });
+      },
+    });
+  }
+
   // The block opens in its new stage; the toast names the context lines the move added
   // and took away, and «Вернуть» brings the template back as it was.
   // Returns false when the admin keeps an open block editor instead.
   function moveToStage(id, targetId) {
     if (!mayLeaveStage()) return false;
-    const before = { definition: structuredClone(state.template.definition), stageIndex: state.stageIndex, selection: state.selection };
+    const before = undoPoint();
     const target = stageById(targetId);
     const isRow = state.blocks.get(id).block.kind === 'row';
     let lines;
@@ -1628,14 +1697,7 @@
       ...linesText(lines.addedLines, 'В контекст этапа', ['добавлена строка', 'добавлены строки', 'добавлены строки']),
       ...linesText(lines.removedLines, 'Из контекста этапа', ['убрана строка', 'убраны строки', 'убраны строки']),
     ];
-    showToast(messages.join('. '), {
-      label: 'Вернуть',
-      run: () => {
-        state.stageIndex = before.stageIndex;
-        state.selection = before.selection;
-        change(template => { template.definition = before.definition; });
-      },
-    });
+    offerUndo(messages.join('. '), before);
     return true;
   }
 
@@ -1789,7 +1851,7 @@
   // field; `shared`, the name of a field of another block of the stage or of a lesson
   // variable, is only used.
   function insertField(block, shared = null) {
-    const target = caretIn(staticFrames.get(block.id)?.frame);
+    const target = caretIn(editorFrames.get(block.id)?.frame);
     const taken = [...state.newSlots.values()].flatMap(Object.keys);
     const name = shared ?? Edits.newFieldName(currentStage(), state.controls, taken);
     const slot = shared ? null : { rule: '' };
@@ -2238,7 +2300,7 @@
 
   function deleteNow(plan) {
     const { definition } = state.template;
-    const before = { definition: structuredClone(definition), stageIndex: state.stageIndex, selection: state.selection };
+    const before = undoPoint();
     const others = plan.blocks.filter(entry => !ownBlock(plan, entry)).length;
     let message = 'Блок удалён';
     if (plan.target.stage) message = 'Этап удалён';
@@ -2250,14 +2312,7 @@
       Edits.applyDeletion(template.definition, plan);
       state.stageIndex = Math.min(stagesBefore, template.definition.stages.length - 1);
     });
-    showToast(message, {
-      label: 'Вернуть',
-      run: () => {
-        state.stageIndex = before.stageIndex;
-        state.selection = before.selection;
-        change(template => { template.definition = before.definition; });
-      },
-    });
+    offerUndo(message, before);
   }
 
   // The block catalog: «+ Блок» opens it for the current stage. Groups on the left, an

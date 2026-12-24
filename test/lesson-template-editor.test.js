@@ -108,6 +108,9 @@ test('controls are described for the editor with labelled parameters and chrome'
   });
   assert.deepEqual(stories.chrome.map(field => field.label), ['Заголовок', 'Цвета карточек']);
   const byType = type => controls.find(control => control.type === type);
+  // The control says that its chrome is edited in the block itself.
+  assert.equal(byType('describeAndGuess').editInBlock, true);
+  assert.equal(Object.hasOwn(byType('storyCards'), 'editInBlock'), false);
   // Tasks that can have an answer key, a key in two parts with its part titles.
   assert.deepEqual(byType('dragSentences').answerKey, {});
   assert.deepEqual(byType('contextDropdown').answerKey.parts.explanations, { label: 'Пояснения', title: 'Short explanations' });

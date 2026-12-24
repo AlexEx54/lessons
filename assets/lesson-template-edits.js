@@ -530,6 +530,21 @@
     }
   }
 
+  // Brings back `before`, an earlier copy of the definition `current`. A block that is the
+  // same in both stays the same object: the editor open on it goes on.
+  function restoreDefinition(current, before) {
+    const blocks = new Map(current.stages.flatMap(stage => flattenBlocks(stage.blocks)).map(block => [block.id, block]));
+    const kept = block => {
+      const now = blocks.get(block.id);
+      return JSON.stringify(now) === JSON.stringify(block) ? now : block;
+    };
+    const stages = before.stages.map(stage => ({
+      ...stage,
+      blocks: stage.blocks.map(block => (block.kind === 'row' ? { ...block, blocks: block.blocks.map(kept) } : kept(block))),
+    }));
+    return { ...before, stages };
+  }
+
   // The stage's block or row `id` with every block it takes along: a row moves whole.
   function moving(definition, id) {
     for (const stage of definition.stages) {
@@ -744,6 +759,24 @@
     return component;
   }
 
+  // A chrome key left out of the block takes the control's default: `undefined` removes it.
+  function setChrome(block, key, value) {
+    const chrome = { ...block.chrome };
+    if (value === undefined) delete chrome[key];
+    else chrome[key] = value;
+    if (Object.keys(chrome).length > 0) block.chrome = chrome;
+    else delete block.chrome;
+  }
+
+  // Puts what a component editor saves into the chrome of a generated block. `sample` is
+  // the component the editor was opened on: only the values that differ from it are kept,
+  // so the others go on following the control's defaults.
+  function applyChromeChanges(block, sample, changes) {
+    for (const [key, value] of Object.entries(changes)) {
+      if (JSON.stringify(value) !== JSON.stringify(sample[key])) setChrome(block, key, value);
+    }
+  }
+
   // The fields of the stage's model answer, in display order, with the blocks that own
   // them: fields of its generated blocks and slots the model fills, which share one flat
   // answer object. `controls` maps a control type to `{ fields }`.
@@ -819,9 +852,12 @@
     addBlock,
     deletionPlan,
     applyDeletion,
+    restoreDefinition,
     moveBlockers,
     moveToStage,
     applyStaticChanges,
+    setChrome,
+    applyChromeChanges,
     answerFields,
     newFieldName,
     appendNoteField,
