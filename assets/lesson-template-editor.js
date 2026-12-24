@@ -2334,6 +2334,13 @@
     return examples.get(entry.type);
   }
 
+  const sourceRow = (label, type, source) => ({
+    label,
+    value: blockName(state.blocks.get(source.block).block),
+    chip: `${capitalize(typeLabel(type))} ← ${placedName(source.block, currentStage().id)}`,
+    note: `этап «${stageTitle(stageById(source.stage))}»`,
+  });
+
   // What the entry would take and give at the end of the current stage, as rows of
   // `{ label, value, chip, note?, warning?, output? }`: the preview shows `label` and
   // `value`, the card a chip or the warning.
@@ -2352,13 +2359,10 @@
         });
         continue;
       }
-      const { block } = state.blocks.get(source.block);
-      rows.push({
-        label,
-        value: blockName(block),
-        chip: `${capitalize(typeLabel(input.type))} ← ${placedName(source.block, currentStage().id)}`,
-        note: `этап «${stageTitle(stageById(source.stage))}»`,
-      });
+      rows.push(sourceRow(label, input.type, source));
+    }
+    for (const { type, source } of planned.context) {
+      rows.push(sourceRow(`Получит в контексте: ${typeLabel(type)}`, type, source));
     }
     for (const output of Object.values(entry.outputs)) {
       rows.push({ label: 'Отдаёт', value: typeLabel(output.type), chip: `Отдаёт ${typeLabel(output.type)}`, output: true });

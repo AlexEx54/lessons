@@ -231,13 +231,16 @@
   }
 
   // What a block of the catalog gets once added at the end of the stage: for every input
-  // the nearest source. `entry` is the control's description.
+  // the nearest source, and in the `context` the nearest source of every type its default
+  // instructions speak about, where there is one. `entry` is the control's description.
   function plannedLinks(definition, stage, entry, controls) {
     const inputs = {};
     for (const [port, input] of Object.entries(entry.inputs || {})) {
       inputs[port] = inputSources(definition, stage, input, controls)[0] || null;
     }
-    return { inputs };
+    const context = (entry.contextTypes || [])
+      .map(type => ({ type, source: inputSources(definition, stage, { type }, controls)[0] })).filter(({ source }) => source);
+    return { inputs, context };
   }
 
   // «+ Блок»: a block of the catalog at the end of the stage. Its id comes from the stage
@@ -279,7 +282,7 @@
     const addedLines = [];
     const inputs = Object.entries(links.inputs).filter(([, source]) => source);
     if (inputs.length > 0) block.inputs = Object.fromEntries(inputs.map(([port, source]) => [port, source.variable]));
-    for (const [, source] of inputs) {
+    for (const source of [...inputs.map(([, source]) => source), ...links.context.map(({ source }) => source)]) {
       const passed = contextLines(stage).some(line => line.source === 'var' && line.name === source.variable);
       if (!passed) addedLines.push(addContextLine(stage, 'var', source.variable));
     }

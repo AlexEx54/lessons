@@ -111,6 +111,8 @@ test('controls are described for the editor with labelled parameters and chrome'
   // The control says that its chrome is edited in the block itself.
   assert.equal(byType('describeAndGuess').editInBlock, true);
   assert.equal(Object.hasOwn(byType('storyCards'), 'editInBlock'), false);
+  // The control says which variables its default instructions speak about.
+  assert.deepEqual([byType('fastWords').contextTypes, byType('anagrams').contextTypes], [['vocabulary'], []]);
   // Tasks that can have an answer key, a key in two parts with its part titles.
   assert.deepEqual(byType('dragSentences').answerKey, {});
   assert.deepEqual(byType('contextDropdown').answerKey.parts.explanations, { label: 'Пояснения', title: 'Short explanations' });
@@ -129,7 +131,7 @@ test('controls are described for the editor with labelled parameters and chrome'
 
 test('every block of the catalog has a group and a description; static ones come with a sample', () => {
   const { controls, statics, groups } = describeControls();
-  assert.equal(controls.length + statics.length, 43);
+  assert.equal(controls.length + statics.length, 44);
   for (const block of [...controls, ...statics]) {
     assert.ok(groups.some(group => group.key === block.group), `${block.type}: группа ${block.group}`);
     assert.ok(block.description.trim().length > 0, block.type);

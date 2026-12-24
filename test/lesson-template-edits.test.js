@@ -204,6 +204,19 @@ test('an input takes the nearest source of its type; a source of another stage j
   assert.deepEqual(sources('target-vocabulary'), []);
 });
 
+test('a block that speaks about the lesson vocabulary gets it in the context, and does without when there is none', () => {
+  const definition = templateTwo();
+  // Grammar Focus passes the target vocabulary already; Watch & Interact has no context at all.
+  assert.deepEqual(addBlock(definition, 'grammar-focus', 'fastWords').addedLines, []);
+  const { block, addedLines } = addBlock(definition, 'watch-and-interact', 'fastWords');
+  assert.deepEqual([block.inputs, addedLines], [undefined, ['Target vocabulary']]);
+  assert.deepEqual(stage(definition, 'watch-and-interact').context, { 'Target vocabulary': '$var.targetVocabulary' });
+  // No earlier stage has a vocabulary: the instructions fall back to the topic.
+  assert.deepEqual(Edits.plannedLinks(definition, stage(definition, 'lead-in'), controls.get('fastWords'), controls), { inputs: {}, context: [] });
+  assert.deepEqual(addBlock(definition, 'lead-in', 'fastWords').addedLines, []);
+  assert.deepEqual(problems(definition), []);
+});
+
 test('without a source an input stays unbound', () => {
   const definition = templateTwo();
   const early = addBlock(definition, 'lead-in', 'communicationCards').block;

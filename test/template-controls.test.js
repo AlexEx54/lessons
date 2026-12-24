@@ -199,6 +199,27 @@ test('an anagrams block tidies the words, numbers them neutrally and names the b
   assert.match(lines[rule + 2], /no text, letters or numbers/);
 });
 
+test('a fast words block takes the lesson vocabulary by default, keeps phrases as written and names the block in its errors', () => {
+  const control = CONTROL_CATALOG.get('fastWords');
+  const context = { id: 'quick', params: { words: 4, questions: 15 }, chrome: { title: 'Quick words' } };
+  const items = [' Alarm\n clock ', 'check-in', 'New York', 'don’t walk'].map(word => ({ word, imagePrompt: `A picture\nof ${word.trim()}.` }));
+  const component = control.build({ items }, context);
+  assert.deepEqual([component.title, component.questions], ['Quick words', 15]);
+  assert.deepEqual(component.items[0], { id: 'word-1', word: 'Alarm clock', imagePrompt: 'A picture of Alarm clock.' });
+  assert.deepEqual(component.items.slice(1).map(item => item.word), ['check-in', 'New York', 'don’t walk']);
+  for (const [word, message] of [
+    ['New york', /«Quick words»: слова не должны повторяться/],
+    ['x'.repeat(41), /«Quick words»: Слово 1: нужен обычный текст длиной до 40/],
+    [' ', /«Quick words»: не заполнено: слово 1/],
+  ]) assert.throws(() => control.build({ items: [{ ...items[0], word }, ...items.slice(1)] }, context), message);
+  assert.throws(() => control.build({ items: items.slice(1) }, context), /нужно ровно 4/);
+
+  const template = compileTemplate(singleBlockTemplate(control), CONTROL_CATALOG);
+  const { messages } = template.request('checked', { inputs: { topic: 'Topic' }, variables: exampleRun(template).variables });
+  assert.match(messages[0].content, /items: exactly ten different words for a quick game/);
+  assert.match(messages[0].content, /Take the words from the Target Vocabulary of the lesson/);
+});
+
 // The order of the sectors is dealt by id on the server; the ids say nothing about the tasks.
 test('a spin-the-wheel block tidies the sectors, numbers them neutrally and names the block in its errors', () => {
   const control = CONTROL_CATALOG.get('spinWheel');
