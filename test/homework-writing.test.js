@@ -304,7 +304,7 @@ test('component is registered in the lesson pages, the editor and the session', 
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   assert.match(read('assets/lesson-view.js'), /homeworkWriting: \['HomeworkWritingComponent', 'renderHomeworkWriting'\]/);
   assert.match(read('assets/lesson-editor.js'), /formOptions\('homeworkWriting'\)/);
-  assert.match(read('lib/draft-component-edits.js'), /homeworkWriting: /);
+  assert.match(read('lib/lesson-component-edits.js'), /homeworkWriting: /);
   for (const page of ['lesson-editor.html', 'lesson-template-editor.html']) {
     assert.match(read(page), /<script src="\/assets\/components\/homework-writing\.js" defer><\/script>/);
     assert.match(read(page), /<link rel="stylesheet" href="\/assets\/components\/homework-writing\.css" \/>/);

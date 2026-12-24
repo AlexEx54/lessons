@@ -208,7 +208,7 @@
         { questions, expectedVideoSrc }, 'Не удалось сохранить вопросы.');
     }
 
-    // Saves the form of any block listed in lib/draft-component-edits.js.
+    // Saves the form of any block listed in lib/lesson-component-edits.js.
     async function saveComponent(type, changes, componentId) {
       const saved = await announced(
         saveJson(type, componentId, address('components', type, componentId), 'PATCH', changes, 'Не удалось сохранить изменения.'),
