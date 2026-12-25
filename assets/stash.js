@@ -39,6 +39,8 @@
     return [...words.map(splitWords), ...pictures.map(picture => ({ text: '', note: '', picture }))];
   }
 
+  const isDrawing = ({ kind }) => kind === 'stroke' || kind === 'sticker';
+
   // `sessionId` is the lesson the page shows, if any: new cards are marked with it.
   // The list is drawn inside `container` by the first refresh().
   function create({ classId, role, sessionId, container, notify }) {
@@ -59,7 +61,8 @@
       let response;
       try {
         response = await fetch(url, { method, cache: 'no-store',
-          ...(body instanceof Blob ? { headers: { 'Content-Type': body.type }, body }
+          // The browser itself names the type of a form.
+          ...(body instanceof FormData ? { body }
             : body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
       } catch { throw new Error(failure); }
       const payload = await response.json().catch(() => ({}));
@@ -127,8 +130,11 @@
     async function addTyped({ text, note }, file) {
       const words = note.trim() ? { text, note } : splitWords(text);
       if (!file) { await save([words]); return; }
-      const { card } = await request(address('/pictures', sessionId ? { session: sessionId } : {}), { method: 'POST', body: file });
-      if (words.text.trim() || words.note.trim()) await request(address(`/${card.id}`), { method: 'PATCH', body: words });
+      const form = new FormData();
+      form.append('text', words.text);
+      form.append('note', words.note);
+      form.append('picture', file);
+      await request(address('/pictures', sessionId ? { session: sessionId } : {}), { method: 'POST', body: form });
       await refresh();
     }
     async function change(card, words) {
@@ -235,7 +241,8 @@
         if (!added.length) { notify('В копилку можно положить слова, тексты и картинки.'); return; }
         try {
           await save(added);
-          notify(added.length === 1 ? 'Добавлено в копилку.' : `Добавлено в копилку: ${added.length}.`);
+          const done = added.length === 1 ? 'Добавлено в копилку.' : `Добавлено в копилку: ${added.length}.`;
+          notify(objects.some(isDrawing) ? `${done} Рисунки и наклейки остались на доске.` : done);
         } catch (error) { notify(error.message); }
       },
     };

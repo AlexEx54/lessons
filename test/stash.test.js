@@ -36,16 +36,22 @@ async function fixture(t, { isGroup = false } = {}) {
     return cookie;
   }
   // Who asks: the teacher or a student by their cookie.
-  const as = (cookie, role = 'student') => async (method, address = '', body, type = 'application/json') => {
+  const as = (cookie, role = 'student') => async (method, address = '', body) => {
     const url = new URL(`${base}/api/classes/${classId}/stash${address}`);
     url.searchParams.set('role', role);
-    const response = await fetch(url, { method, headers: { Cookie: cookie, 'Content-Type': type }, body: Buffer.isBuffer(body) ? body : body && JSON.stringify(body) });
+    const response = await fetch(url, { method, headers: { Cookie: cookie }, body: body instanceof FormData ? body : body && JSON.stringify(body) });
     const isJson = response.headers.get('content-type')?.includes('json');
     return { status: response.status, ...(isJson ? await response.json() : { bytes: Buffer.from(await response.arrayBuffer()) }) };
   };
   return { db, dir, base, lesson, classId, teacher, stranger, student, as, asTeacher: as(teacher.cookie, 'teacher') };
 }
 const texts = ({ cards }) => cards.map(card => card.text);
+function form(picture, fields = {}, type = 'image/png') {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.append(name, value);
+  if (picture) data.append('picture', new Blob([picture], { type }), 'зонт.png');
+  return data;
+}
 const png = color => sharp({ create: { width: 8, height: 8, channels: 3, background: color } }).png().toBuffer();
 
 test('in an individual class the teacher and the student keep one stash together', async t => {
@@ -101,11 +107,17 @@ test('a picture comes from the board of the lesson or from the device and outliv
   const { cards: [card] } = await asTeacher('POST', '', { sessionId: lesson.id, cards: [{ picture: asset }] });
   assert.deepEqual([card.text, card.picture], ['', asset]);
 
-  const uploaded = await asStudent('POST', `/pictures?session=${lesson.id}`, await png('#cc6633'), 'image/png');
+  const orange = await png('#cc6633');
+  const uploaded = await asStudent('POST', `/pictures?session=${lesson.id}`, form(orange, { text: ' orange ', note: 'апельсин' }));
   assert.equal(uploaded.status, 201);
-  assert.equal(uploaded.card.lesson.id, lesson.id);
-  assert.equal((await asStudent('PATCH', `/${uploaded.card.id}`, { text: 'orange', note: '' })).card.picture, uploaded.card.picture);
-  assert.equal((await asStudent('POST', '/pictures', Buffer.from('not a picture'), 'image/png')).status, 415);
+  assert.deepEqual([uploaded.card.lesson.id, uploaded.card.text, uploaded.card.note], [lesson.id, 'orange', 'апельсин']);
+  assert.equal((await asStudent('PATCH', `/${uploaded.card.id}`, { text: 'tangerine', note: '' })).card.picture, uploaded.card.picture);
+  const refused = [[form(Buffer.from('not a picture')), 415], [form(orange, {}, 'image/gif'), 415], [form(null, { text: 'a' }), 415],
+    [form(null, { picture: 'words' }), 415], [form(orange, { text: 'я'.repeat(1001) }), 400], [{ picture: 'json' }, 400],
+    [form(Buffer.concat([orange, Buffer.alloc(6 * 1024 * 1024)])), 413]];
+  for (const [body, status] of refused) assert.equal((await asStudent('POST', '/pictures', body)).status, status);
+  // Nothing is left of a refused card.
+  assert.equal((await asStudent('GET')).cards.length, 2);
 
   db.exec('DELETE FROM board_assets');
   const media = path.join(dir, 'media');

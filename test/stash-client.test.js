@@ -15,7 +15,7 @@ function fixture(t, { role = 'teacher', cards = [], sessionId = 'lesson' } = {})
   t.after(() => window.close());
   const requests = [], notices = [], server = { cards, fail: null };
   window.fetch = async (url, { method, body } = {}) => {
-    if (method !== 'GET') requests.push([method, url, body instanceof window.Blob ? 'picture' : body && JSON.parse(body)]);
+    if (method !== 'GET') requests.push([method, url, body instanceof window.FormData ? Object.fromEntries(body) : body && JSON.parse(body)]);
     if (server.fail && method !== 'GET') return { ok: false, json: async () => ({ error: server.fail }) };
     return { ok: true, json: async () => method === 'GET' ? { cards: server.cards } : { card: { id: 'new' }, cards: [] } };
   };
@@ -83,6 +83,23 @@ test('a typed card is saved with its lesson, a failure keeps the words in the fo
   assert.deepEqual(f.texts('strong'), ['rain']);
 });
 
+test('a picture and its words are sent together, so a failed attempt leaves nothing to repeat', async t => {
+  const f = fixture(t);
+  await f.stash.refresh();
+  f.$('.stash__open').click();
+  const file = new f.window.File(['x'], 'зонт.png', { type: 'image/png' });
+  Object.defineProperty(f.$('input[type=file]'), 'files', { value: [file] });
+  f.server.fail = 'Нет связи.';
+  await f.submit('umbrella — зонт');
+  assert.equal(f.$('textarea').value, 'umbrella — зонт');
+  f.server.fail = null;
+  await f.submit('umbrella — зонт');
+  assert.equal(f.requests.length, 2);
+  for (const [method, url, { picture, ...words }] of f.requests) {
+    assert.deepEqual([method, url, words, picture.name], ['POST', '/api/classes/class/stash/pictures?role=teacher&session=lesson', { text: 'umbrella', note: 'зонт' }, 'зонт.png']);
+  }
+});
+
 test('news from others do not take away the card being edited', async t => {
   const f = fixture(t, { cards: [card()] });
   await f.stash.refresh();
@@ -104,6 +121,12 @@ test('objects of the board are saved at once and the answer is told', async t =>
   await f.stash.saveObjects([{ kind: 'text', text: 'rain', x: 0, y: 0 }, { kind: 'text', text: 'wind', x: 0, y: 9 }]);
   assert.equal(f.requests[0][2].cards.length, 2);
   assert.equal(f.notices.at(-1), 'Добавлено в копилку: 2.');
+  await f.stash.saveObjects([{ kind: 'text', text: 'rain', x: 0, y: 0 }, { kind: 'frame', text: '', x: 0, y: 0 }]);
+  assert.equal(f.notices.at(-1), 'Добавлено в копилку.');
+  for (const kind of ['stroke', 'sticker']) {
+    await f.stash.saveObjects([{ kind: 'text', text: 'rain', x: 0, y: 0 }, { kind, x: 0, y: 5 }]);
+    assert.equal(f.notices.at(-1), 'Добавлено в копилку. Рисунки и наклейки остались на доске.');
+  }
   f.server.fail = 'Занятие не найдено.';
   await f.stash.saveObjects([{ kind: 'text', text: 'sun', x: 0, y: 0 }]);
   assert.equal(f.notices.at(-1), 'Занятие не найдено.');
