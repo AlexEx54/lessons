@@ -237,6 +237,17 @@ test('a refused batch can be dropped in favour of the saved board', async t => {
   assert.deepEqual([f.sheetText(), f.el('status').textContent, f.el('undo').disabled, f.mayLeave()], ['kept', '', true, true]);
 });
 
+test('a message that answers no batch leaves the refusal and its retry in place', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.write('refused');
+  f.board.receive({ type: 'board-error', id: f.sent[0].id, error: 'Ошибка записи' });
+  f.board.receive({ type: 'heartbeat' });
+  assert.deepEqual([f.el('status').textContent, f.el('retry').hidden], ['Ошибка записи', false]);
+  f.click('retry');
+  assert.deepEqual(f.sent[1].changes, f.sent[0].changes);
+});
+
 test('read retry, stale responses, write retry and correction preserve unsaved changes', async t => {
   const f = fixture(t);
   const delayed = Promise.withResolvers();

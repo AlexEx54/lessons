@@ -52,7 +52,7 @@
       section.hidden = false;
       board.connect(message.board);
     } else if (message.type === 'presence') showPresence(message);
-    else board.receive(message);
+    else if (message.type.startsWith('board-')) board.receive(message);
   }
 
   function connect() {

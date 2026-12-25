@@ -169,7 +169,7 @@
     function receive(message) {
       if (message.type === 'board-changed') receiveChanged(message);
       else if (message.type === 'board-draft') receiveDraft(message);
-      else if (flight?.id !== message.id) return;
+      else if (!flight || flight.id !== message.id) return;
       else if (message.type === 'board-saved') receiveSaved(message);
       else receiveError(message);
     }
