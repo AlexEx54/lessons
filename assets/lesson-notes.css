@@ -1,4 +1,7 @@
 .lesson-plan__heading.notes-heading { padding: 0 0 18px; gap: 8px; }
+/* Three words in a narrow column: each tab is as wide as its word, so the gaps between them are equal. */
+.notes-heading .panel-tabs { grid-auto-columns: auto; }
+.notes-heading .panel-tabs [role='tab'] { padding-inline: 4px; }
 .notes-toolbar button:focus-visible { outline: 2px solid #713be6; outline-offset: 2px; }
 #lesson-stages[hidden], #lesson-notes[hidden], #hide-plan[hidden] { display: none; }
 .lesson-notes { display: flex; flex-direction: column; flex: 1; min-height: 240px; }
