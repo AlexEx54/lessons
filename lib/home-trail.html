@@ -2,12 +2,13 @@
   <div class="sky" aria-hidden="true">
     <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
   </div>
-  <div class="stop start">
-    <span class="island gift" aria-hidden="true"></span>
+  <div class="stop start start--{{START_STATUS}}">
+    <span class="island" aria-hidden="true"></span>
     <div class="story">
-      <span class="start-tag"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 22V4m0 1C10 0 13 10 20 4v10c-7 6-10-4-15 1Z"/></svg>Старт</span>
-      <h2>{{TRIAL_HEADING}}</h2>
-      <p>Все возможности EasyClass уже доступны без привязки карты. Подготовим первый урок?</p>
+      <span class="start-tag">{{START_TAG}}</span>
+      <h2>{{START_HEADING}}</h2>
+      <p>{{START_DESCRIPTION}}</p>
+      {{START_ACTION}}
     </div>
     <svg class="trail" preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true"><path d="M218 0C200 120 515 22 602 52S810 156 777 230"/></svg>
   </div>

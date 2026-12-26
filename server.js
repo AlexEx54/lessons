@@ -471,7 +471,7 @@ function hasClasses(ownerId) {
 }
 
 function homeTrail(user) {
-  if (user.role !== 'teacher' || user.tariff?.status !== 'trial' || hasClasses(user.id)) return null;
+  if (user.role !== 'teacher' || hasClasses(user.id)) return null;
   // An empty «Мои материалы» is a dead end. Start with a published lesson the teacher can copy.
   const hasMaterials = database.prepare('SELECT 1 FROM teacher_lessons WHERE owner_id = ? LIMIT 1').get(user.id);
   const example = hasMaterials ? null : database.prepare(`
@@ -492,7 +492,7 @@ function serveLessonPage(res, user) {
     'the lesson page',
     async () => withClassModal(
       await renderLessonPlayer(),
-      { canSchedule: canScheduleLessons(user) },
+      { user },
     ),
   );
 }

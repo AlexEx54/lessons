@@ -14,7 +14,7 @@ const { takeLibraryLesson } = require('../lib/teacher-lesson-store.js');
 const { addLibraryLesson } = require('./helpers/library.js');
 const { startServer } = require('./helpers/server.js');
 
-test('only trial teachers without a class see the trail, with a personal example or materials link', async t => {
+test('teachers without a class see the trail with a start tailored to their subscription', async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'home-trail-'));
   const databasePath = path.join(directory, 'app.sqlite');
   const db = openDatabase(databasePath);
@@ -41,6 +41,8 @@ test('only trial teachers without a class see the trail, with a personal example
   const first = await home(teacher);
   assert.match(first, /Добро пожаловать, Анна&lt;3!/);
   assert.match(first, /<em>14 дней<\/em> в подарок/);
+  assert.match(first, /start--trial/);
+  assert.doesNotMatch(first, /subscription-offer/);
   assert.match(first, /href="\/library.html\?view=program"/);
   assert.match(first, /id="lesson-order"/);
   assert.doesNotMatch(first, /{{|Открыть пример урока|onboarding-card/);
@@ -63,8 +65,32 @@ test('only trial teachers without a class see the trail, with a personal example
     requestKey: crypto.randomUUID(), scheduledAt: '2099-01-01T10:00:00.000Z', timeZone: 'Europe/Moscow',
   }, teacher.id, db);
   assert.doesNotMatch(await home(teacher), /home-trail|в подарок/);
+
+  db.prepare("UPDATE users SET created_at = datetime('now', '-21 days')").run();
+  assert.doesNotMatch(await home(teacher), /home-trail|subscription-offer/);
+  const expired = await home(other);
+  assert.match(expired, /start--expired/);
+  assert.match(expired, /Пробный период завершён/);
+  assert.match(expired, /href="\/settings\?tab=subscription">Оформить подписку/);
+  assert.match(expired, /от 550\u00a0₽\/мес<\/strong> при оплате за год/);
+  assert.match(expired, /data-scheduling-locked="true"/);
+  assert.match(expired, /id="class-paywall-title">Пробный период завершился/);
+  assert.match(expired, /Открыть пример урока/);
+  assert.match(expired, /id="lesson-order"/);
+  assert.doesNotMatch(expired, /{{|в подарок|без привязки карты|onboarding-card/);
+
   db.prepare("UPDATE users SET subscription_ends_at = datetime('now', '+30 days') WHERE id = ?").run(other.id);
-  assert.doesNotMatch(await home(other), /home-trail|в подарок/);
-  db.prepare("UPDATE users SET subscription_ends_at = NULL, created_at = datetime('now', '-21 days') WHERE id = ?").run(other.id);
-  assert.doesNotMatch(await home(other), /home-trail|в подарок/);
+  const active = await home(other, '/dashboard.html');
+  assert.match(active, /start--active/);
+  assert.match(active, /Подписка активна/);
+  assert.match(active, /data-scheduling-locked="false"/);
+  assert.doesNotMatch(active, /{{|subscription-offer|в подарок|без привязки карты/);
+
+  db.prepare("UPDATE users SET subscription_ends_at = datetime('now', '-1 day') WHERE id = ?").run(other.id);
+  const lapsed = await home(other);
+  assert.match(lapsed, /start-tag">Подписка завершилась/);
+  assert.match(lapsed, /id="class-paywall-title">Подписка завершилась/);
+  assert.doesNotMatch(lapsed, /Пробный период завершился|Оформить подписку/);
+  assert.match(lapsed, /href="\/settings\?tab=subscription">Продлить подписку/);
+  assert.match(lapsed, /data-scheduling-locked="true"/);
 });

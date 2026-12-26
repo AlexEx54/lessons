@@ -30,7 +30,7 @@
 }
 .sky i:nth-child(1) { left: 8%; top: 4%; }
 .sky i:nth-child(2) { left: 32%; top: 13%; scale: .68; background:#b9a2ff; }
-.sky i:nth-child(3) { right: 7%; top: 7%; background:#dac8ff; }
+.sky i:nth-child(3) { right: 3%; top: 7%; background:#dac8ff; }
 .sky i:nth-child(4) { right: 9%; top: 35%; scale: 1.4; }
 .sky i:nth-child(5) { left: 5%; top: 47%; background:#ae9cff; scale: .67; }
 .sky i:nth-child(6) { left: 34%; top: 57%; }
@@ -50,7 +50,18 @@
   background: url('/assets/images/home/clouds.webp') no-repeat 0 0 / 200% 200%;
   margin-left: 12%; filter: drop-shadow(0 13px 10px #6150ac20);
 }
-.gift { width: clamp(186px, 21cqw, 224px); }
+.start :where(.island) { width: clamp(186px, 21cqw, 224px); }
+.start:not(.start--trial) .island {
+  width: clamp(155px, 18cqw, 198px);
+  background: url('/assets/images/home/key.webp') center / contain no-repeat;
+}
+.start--expired { padding-block: 3cqw 46px; }
+.start--expired .island { align-self: end; margin-bottom: 12px; }
+.subscription-offer {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px;
+  font-size: 13px; color: #555b7d;
+}
+.subscription-offer strong { display: block; color: var(--ink); font-size: 16px; }
 .books,.laptop { margin: 0 12% 0 0; background-position: 100% 0; }
 .folder { background-position: 0 100%; }
 .laptop { background-position: 100% 100%; }
@@ -65,6 +76,7 @@
   color: #4823cd; padding: 5px 12px; border-radius: 20px; background: #e6deff;
 }
 .journey .start-tag svg { width: 15px; height: 15px; fill: currentColor; }
+.start--active .start-tag { background: #d7f8e9; color: #176352; }
 .journey h2 { font-size: clamp(34px,4.7cqw,55px); letter-spacing: -.055em; margin: 8px 0 12px; line-height: 1.08; }
 .journey em { color: #602df0; font-style: normal; position: relative; white-space: nowrap; }
 .journey em::after { content: ''; position: absolute; bottom: 2%; left: -2%; height: 25%; width: 104%; background: #dbfa26; z-index: -1; transform: rotate(-2deg); border-radius: 50% 21% 30% 16%; }
@@ -94,8 +106,8 @@
 .shortcut strong { font-weight: 650; color: #5423d7; }
 .shortcut:hover strong { text-decoration: underline; }
 @media (prefers-reduced-motion:no-preference) {
-  .gift { animation: hover-gift 4.4s ease-in-out infinite; }
-  @keyframes hover-gift { 50% { transform: translateY(-7px) rotate(3deg); } }
+  .start .island { animation: hover-island 4.4s ease-in-out infinite; }
+  @keyframes hover-island { 50% { transform: translateY(-7px) rotate(3deg); } }
 }
 .lesson-order {
   position: fixed; width: min(490px, 94vw); max-height: 92dvh; border: none; color: var(--ink);
@@ -117,6 +129,7 @@ body:has(.lesson-order[open]) { overflow: hidden; }
   .pick .trail { top: calc(100% - 60px); }
 }
 @container (max-width: 690px) {
+  .subscription-offer strong { display: inline; font-size: inherit; }
   .sky i:nth-child(3) { display:none; }
   .pick .trail { height: 96px; }
   .routes { flex-direction: column; align-items: flex-start; }
@@ -131,6 +144,10 @@ body:has(.lesson-order[open]) { overflow: hidden; }
 }
 @container (max-width: 550px) {
   .start .island { width: calc(var(--pic) + 10px); left: 1cqw; right: auto; top: 13px; }
+  .start:not(.start--trial) .island { width: calc(var(--pic) - 6px); left: 3cqw; top: 23px; }
+  .start:not(.start--trial) h2 { margin-bottom: 9px; }
+  .start--expired .start-tag { font-size: clamp(11px, 3.2cqw, 12px); text-align: center; text-wrap: balance; }
+  .subscription-offer { margin-top: 14px; justify-content: center; text-align: center; }
   .shortcut strong { display: block; }
   .journey .stop {
     display: block; min-height: 0; padding: 20px 5cqw 42px;
