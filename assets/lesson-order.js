@@ -179,6 +179,7 @@
       const { quota, changed } = await send(order);
       applyQuota(quota);
       clientId = crypto.randomUUID();
+      document.dispatchEvent(new CustomEvent('lesson-order:placed'));
       if (changed) {
         // The edited wishes stay in the form: the teacher may still need the text.
         showMessage({
@@ -209,6 +210,6 @@
   wishes.addEventListener('input', () => { fail(''); updateExamples(); });
   dialog.addEventListener('close', updateExamples);
   dialog.querySelectorAll('[data-lesson-order-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
-  document.querySelectorAll('[data-lesson-order-open]').forEach(button => button.addEventListener('click', open));
+  document.addEventListener('click', event => { if (event.target.closest('[data-lesson-order-open]')) open(); });
   loadQuota();
 })();

@@ -7,6 +7,10 @@
   let socket, reconnectTimer, toastTimer, stopped = false, connected = false, slotTaken = false;
   let confirmed, inFlight = false, pending = [], reconnectDelay = 500;
   const viewState = { lesson: null, activeIndex: 0 };
+  // The home page leads the teacher straight to a student's homework: `?stage=…&student=…`.
+  const opened = new URLSearchParams(role === 'teacher' ? window.location.search : '');
+  let openedStageId = opened.get('stage');
+  const openedStudentId = opened.get('student');
   // The student may look at a stage other than the teacher's shared `activeStageId`.
   const viewedStageId = () => viewState.lesson?.stages[viewState.activeIndex]?.id;
   const stageIndex = stageId => viewState.lesson.stages.findIndex(stage => stage.id === stageId);
@@ -98,7 +102,7 @@
     const stage = viewState.lesson?.stages.find(stage => stage.id === action.stageId);
     return stage && window.ComponentTree.collectComponents([stage]).find(component => component.id === action.componentId);
   }
-  function session(state = confirmed) { return { role, connected, peerPresent, sendMedia, state, students, send: enqueue, pendingActions: pending, feedback, now: serverNow }; }
+  function session(state = confirmed) { return { role, connected, peerPresent, sendMedia, state, students, openedStudentId, send: enqueue, pendingActions: pending, feedback, now: serverNow }; }
   function enqueue(action) {
     if (!connected) { paint(); return; }
     pending.push({ ...action, stageId: action.stageId || viewedStageId() });
@@ -123,6 +127,15 @@
   function showTeacherStage() {
     view.selectStage(stageIndex(confirmed.activeStageId), true);
     paint();
+  }
+  // Once per visit: a reloaded page stays on the stage the teacher has moved to since.
+  function showOpenedStage() {
+    if (!openedStageId) return;
+    if (availableStageIds.includes(openedStageId) && openedStageId !== confirmed.activeStageId) {
+      enqueue({ type: 'select-stage', stageId: openedStageId });
+    }
+    openedStageId = null;
+    window.history.replaceState(null, '', window.location.pathname);
   }
   const lessonTimer = role === 'teacher' && window.LessonTimer.create({ formatTime: view.formatTime });
   function updateTools() {
@@ -251,7 +264,7 @@
       // A conflict means another participant answered first; the fresh state below says it all.
       if (message.type === 'action-error') { pending = []; if (!message.conflict) notify(message.error); }
       receiveState(message);
-      if (message.type === 'snapshot') board?.connect(message.board);
+      if (message.type === 'snapshot') { board?.connect(message.board); showOpenedStage(); }
       if (message.type === 'action' && message.resetStageId && role === 'teacher') notify('Прогресс на этой странице сброшен.');
       flush();
     });

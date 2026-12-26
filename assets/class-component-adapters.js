@@ -99,7 +99,7 @@
         const send = (type, fields, studentId) => session.send({ type, componentId: component.id, ...fields, ...(studentId ? { studentId } : {}) });
         return {
           writing: session.state.writings?.[component.id],
-          ...(session.students ? { students: writings(session, component.id) } : {}),
+          ...(session.students ? { students: writings(session, component.id), studentId: session.openedStudentId } : {}),
           interactive: canAnswer(session),
           onWrite: text => send(ACTIONS.write, { text }),
           onSubmit: text => send(ACTIONS.submit, { text }),

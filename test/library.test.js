@@ -283,7 +283,6 @@ test('library HTTP routes protect publication, missing and hidden lessons and me
   assert.equal((await request('/api/home-content')).status, 401);
   const initialHome = await (await request('/api/home-content', teacherCookie)).json();
   assert.deepEqual(initialHome.libraryLessons, []);
-  assert.equal(initialHome.hasClasses, false);
   assert.equal((await request('/api/library/missing', teacherCookie)).status, 404);
   assert.equal((await request('/library/missing', teacherCookie)).status, 404);
   const route = `/api/lesson-drafts/${draft.id}/publication`;

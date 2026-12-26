@@ -183,8 +183,8 @@
     // The teacher of a group sees the class by name and grades one student's text at a time.
     // Until the teacher picks a student, the card moves on to the next text waiting for a grade.
     let students = settings.students || null;
-    let studentId = students && firstToRead(students);
-    let picked = false;
+    let picked = Boolean(students?.some(student => student.id === settings.studentId));
+    let studentId = picked ? settings.studentId : students && firstToRead(students);
     let writing = normalizeWriting(students ? students.find(student => student.id === studentId)?.writing : settings.writing);
     let interactive = settings.interactive === true;
     let localText = writing.text;

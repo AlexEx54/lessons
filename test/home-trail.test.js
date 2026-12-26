@@ -31,7 +31,8 @@ test('teachers without a class see the trail with a start tailored to their subs
     const response = await fetch(base + address, { headers });
     assert.equal(response.status, 200);
     const html = await response.text();
-    assert.equal(html.match(/id="create-class-button"/g)?.length, 1);
+    // Either the trail with its one button or the page of the day.
+    assert.equal(html.match(/id="create-class-button"|id="day"/g)?.length, 1);
     assert.match(html, /id="lesson-track"/);
     return html;
   }
@@ -39,14 +40,16 @@ test('teachers without a class see the trail with a start tailored to their subs
   const teacher = account('teacher');
   const other = account('other');
   const first = await home(teacher);
-  assert.match(first, /Добро пожаловать, Анна&lt;3!/);
+  assert.match(first, /Добро пожаловать<\/span>, Анна&lt;3!/);
   assert.match(first, /<em>14 дней<\/em> в подарок/);
   assert.match(first, /start--trial/);
   assert.doesNotMatch(first, /subscription-offer/);
   assert.match(first, /href="\/library.html\?view=program"/);
   assert.match(first, /id="lesson-order"/);
-  assert.doesNotMatch(first, /{{|Открыть пример урока|onboarding-card/);
-  assert.doesNotMatch(await home(account('admin', 'admin')), /home-trail|в подарок/);
+  assert.doesNotMatch(first, /{{|Открыть пример урока/);
+  const admin = await home(account('admin', 'admin'));
+  assert.match(admin, /id="day"/);
+  assert.doesNotMatch(admin, /{{|home-trail|в подарок|id="lesson-order"/);
 
   const content = { meta: { title: 'Heroes' }, stages: [{ id: 'intro', content: [] }] };
   addLibraryLesson(db, content, 'draft');
@@ -64,10 +67,16 @@ test('teachers without a class see the trail with a start tailored to their subs
     className: 'Test', level: 'A1', age: '9-11', lessonId: 'superhero', expectedRevision: 1,
     requestKey: crypto.randomUUID(), scheduledAt: '2099-01-01T10:00:00.000Z', timeZone: 'Europe/Moscow',
   }, teacher.id, db);
-  assert.doesNotMatch(await home(teacher), /home-trail|в подарок/);
+  const day = await home(teacher);
+  assert.match(day, /id="day"/);
+  assert.match(day, /<span id="welcome-greeting">Добрый день<\/span>, Анна&lt;3!/);
+  assert.match(day, /id="lesson-order"/);
+  assert.doesNotMatch(day, /{{|home-trail|в подарок|class="offer"/);
 
   db.prepare("UPDATE users SET created_at = datetime('now', '-21 days')").run();
-  assert.doesNotMatch(await home(teacher), /home-trail|subscription-offer/);
+  const over = await home(teacher);
+  assert.match(over, /Пробный период закончился[^]*Оформить подписку[^]*от 550\u00a0₽\/мес[^]*id="day"/);
+  assert.doesNotMatch(over, /{{|home-trail/);
   const expired = await home(other);
   assert.match(expired, /start--expired/);
   assert.match(expired, /Пробный период завершён/);
@@ -77,7 +86,7 @@ test('teachers without a class see the trail with a start tailored to their subs
   assert.match(expired, /id="class-paywall-title">Пробный период завершился/);
   assert.match(expired, /Открыть пример урока/);
   assert.match(expired, /id="lesson-order"/);
-  assert.doesNotMatch(expired, /{{|в подарок|без привязки карты|onboarding-card/);
+  assert.doesNotMatch(expired, /{{|в подарок|без привязки карты/);
 
   db.prepare("UPDATE users SET subscription_ends_at = datetime('now', '+30 days') WHERE id = ?").run(other.id);
   const active = await home(other, '/dashboard.html');

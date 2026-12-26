@@ -92,22 +92,12 @@
         if (!response.ok) throw new Error('Cannot load home content');
         return response.json();
       })
-      .then(content => {
-        if (content.hasClasses) updateHomeState();
-        renderLessons(content.libraryLessons);
-      })
+      .then(content => renderLessons(content.libraryLessons))
       .catch(() => showLibraryState('Не удалось загрузить новые уроки.', true));
   }
 
-  function updateHomeState() {
-    const label = document.getElementById('create-class-label');
-    if (!label) return;
-    label.textContent = 'Запланировать занятие';
-    const subtitle = document.querySelector('.welcome-row p');
-    if (subtitle) subtitle.textContent = 'Готовьте новые уроки и открывайте назначенные занятия в расписании.';
-  }
-
-  createClassButton.addEventListener('click', () => window.ClassModal.open({ onCreated: updateHomeState }));
+  // Only the trail has this button; the page of the day plans sessions itself.
+  createClassButton?.addEventListener('click', () => window.ClassModal.open());
   libraryRetry.addEventListener('click', loadHomeContent);
   new ResizeObserver(updateCarousel).observe(lessonTrack);
 

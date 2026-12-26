@@ -6,8 +6,8 @@ const path = require('node:path');
 const test = require('node:test');
 const { createDocument } = require('./helpers/lesson-dom.js');
 const source = fs.readFileSync(path.join(__dirname, '../assets/class-live.js'), 'utf8');
-async function fixture(role = 'student', quiz = null, globals = {}, payload = {}) {
-  const document = createDocument(), sockets = [], timers = new Map(), intervals = new Map(), frames = [];
+async function fixture(role = 'student', quiz = null, globals = {}, payload = {}, search = '') {
+  const document = createDocument(), sockets = [], timers = new Map(), intervals = new Map(), frames = [], addresses = [];
   const id = '11111111-1111-4111-8111-111111111111';
   let settings, interactive;
   const lesson = { content: { stages: [
@@ -35,7 +35,8 @@ async function fixture(role = 'student', quiz = null, globals = {}, payload = {}
   const mounted = new Map([['choice', { updateState(selections) { frames.push(selections); }, setInteractive(value) { interactive = value; } }]]);
   let timerId = 0;
   const window = {
-    location: { pathname: `/sessions/${id}${role === 'student' ? '/student' : ''}`, protocol: 'http:', host: 'localhost' },
+    location: { pathname: `/sessions/${id}${role === 'student' ? '/student' : ''}`, search, protocol: 'http:', host: 'localhost' },
+    history: { replaceState: (state, title, address) => addresses.push(address) },
     setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
     clearTimeout(id) { timers.delete(id); }, addEventListener() {},
     setInterval(fn) { intervals.set(++timerId, fn); return timerId; },
@@ -59,9 +60,9 @@ async function fixture(role = 'student', quiz = null, globals = {}, payload = {}
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/lesson-timer.js'), 'utf8'), { window, document });
   const createView = window.LessonView.create;
   window.LessonView.create = value => { settings = value; return createView(value); };
-  vm.runInNewContext(source, { window, document, WebSocket: Socket, structuredClone, fetch: async () => ({ ok: true, json: async () => ({ state: initial, lesson, availableStageIds, ...(role === 'student' ? { classPath: '/join/anna-x' } : {}), ...payload }) }) });
+  vm.runInNewContext(source, { window, document, URLSearchParams, WebSocket: Socket, structuredClone, fetch: async () => ({ ok: true, json: async () => ({ state: initial, lesson, availableStageIds, ...(role === 'student' ? { classPath: '/join/anna-x' } : {}), ...payload }) }) });
   await new Promise(resolve => setImmediate(resolve));
-  return { settings, sockets, timers, intervals, frames, initial, lesson, document, selectors, isInteractive: () => interactive, status };
+  return { settings, sockets, timers, intervals, frames, addresses, initial, lesson, document, selectors, isInteractive: () => interactive, status };
 }
 test('student header leads to the class sessions and the teacher header to the schedule', async () => {
   const student = await fixture('student');
@@ -229,6 +230,24 @@ test('teacher stage navigation waits for confirmation and snapshot restores the 
   assert.equal(f.settings.canSelect(0), false);
 });
 
+test('a link from the home page opens the stage once and names the student whose work to read', async () => {
+  const f = await fixture('teacher', null, {}, {}, '?stage=lead-in&student=masha'), socket = f.sockets[0];
+  assert.deepEqual(socket.sent, []);
+  socket.receive({ type: 'snapshot', state: f.initial });
+  assert.deepEqual(socket.sent, [{ type: 'select-stage', stageId: 'lead-in' }]);
+  assert.deepEqual(f.addresses, ['/sessions/11111111-1111-4111-8111-111111111111']);
+  socket.receive({ type: 'action', state: { ...f.initial, activeStageId: 'lead-in' } });
+  // A reconnect does not take the teacher back there.
+  socket.receive({ type: 'snapshot', state: f.initial });
+  assert.equal(socket.sent.length, 1);
+
+  const unknown = await fixture('teacher', null, {}, {}, '?stage=target-vocabulary');
+  unknown.sockets[0].receive({ type: 'snapshot', state: unknown.initial });
+  assert.deepEqual(unknown.sockets[0].sent, []);
+  const student = await fixture('student', null, {}, {}, '?stage=lead-in');
+  student.sockets[0].receive({ type: 'snapshot', state: student.initial });
+  assert.deepEqual(student.sockets[0].sent, []);
+});
 test('student browses stages locally, keeps their stage on teacher answers and returns to the teacher', async () => {
   const f = await fixture(), socket = f.sockets[0];
   const follow = f.document.getElementById('lesson-follow');

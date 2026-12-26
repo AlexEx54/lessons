@@ -223,6 +223,17 @@ test('until the teacher of a group picks a student, the card moves on to the tex
   assert.equal(text(open()), 'Аняне начинал', 'a picked student stays open');
 });
 
+test('the card opens at the student named by the page', () => {
+  const work = { text: ENOUGH, status: 'submitted', submittedAt: 1 };
+  const students = [{ id: 'anya', name: 'Аня', writing: work }, { id: 'masha', name: 'Маша', writing: work }];
+  const open = studentId => {
+    const node = render({ viewerRole: 'teacher', interactive: true, writing: undefined, students, studentId, onReview() {} });
+    return text(findAll(node, 'homework-writing__student').find(chip => chip.getAttribute('aria-pressed') === 'true'));
+  };
+  assert.equal(open('masha'), 'Машасдано');
+  assert.equal(open('gone'), 'Анясдано');
+});
+
 test('the student sees the grade; a returned text is editable again with the teacher’s note', () => {
   const checked = render({
     viewerRole: 'student',

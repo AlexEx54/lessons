@@ -261,7 +261,6 @@ test('session API creates once, renders schedule and teacher lesson, protects al
   assert.equal((await request('/api/sessions', null)).status, 401);
   assert.equal((await request('/api/sessions', null, 'POST', input)).status, 401);
   assert.equal((await request('/api/classes', null)).status, 401);
-  assert.equal((await (await request('/api/home-content')).json()).hasClasses, false);
   const response = await request('/api/sessions', cookie, 'POST', input);
   assert.equal(response.status, 201);
   const { session } = await response.json();
@@ -272,7 +271,6 @@ test('session API creates once, renders schedule and teacher lesson, protects al
   assert.equal(nextSession.classInvitePath, session.classInvitePath);
   assert.equal((await (await request('/api/sessions')).json()).sessions.length, 2);
   assert.deepEqual((await (await request('/api/classes')).json()).classes.map(item => item.invitePath), [session.classInvitePath]);
-  assert.equal((await (await request('/api/home-content')).json()).hasClasses, true);
   assert.equal((await (await request('/api/sessions', otherCookie)).json()).sessions.length, 0);
   assert.equal((await (await request('/api/classes', otherCookie)).json()).classes.length, 0);
   const classPath = `/api/classes/${session.class_id}`;

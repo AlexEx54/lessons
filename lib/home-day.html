@@ -1,0 +1,98 @@
+{{SUBSCRIPTION_OFFER}}
+<section class="day" id="day" aria-label="Занятия" aria-busy="true">
+  <div class="day__status" id="day-status">
+    <p role="status">Загружаем занятия…</p>
+    <button class="route" id="day-retry" type="button" hidden>Попробовать снова</button>
+  </div>
+</section>
+<div class="pair" id="day-pair" hidden></div>
+
+<template id="day-next-template">
+  <div class="next">
+    <div>
+      <span class="tag" data-slot="tag"></span>
+      <h2><span data-slot="day"></span> <em data-slot="time"></em></h2>
+      <h3 data-slot="title"></h3>
+      <p class="meta" data-slot="meta"></p>
+      <div class="actions">
+        <a class="route main" data-slot="open">Войти в класс <span aria-hidden="true">→</span></a>
+        <button class="route" type="button" data-slot="invite">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>
+          <span data-slot="invite-label"></span>
+        </button>
+      </div>
+    </div>
+    <figure class="cover"><img data-slot="cover" alt="" /><i class="star star--a"></i><i class="star star--b"></i></figure>
+  </div>
+</template>
+
+<template id="day-later-template">
+  <li>
+    <a data-slot="open"><img data-slot="cover" alt="" /><span><time data-slot="time"></time><strong data-slot="student"></strong><small data-slot="title"></small></span></a>
+  </li>
+</template>
+
+<template id="day-plan-template">
+  <li class="later__plan"><button type="button" data-plan><span aria-hidden="true">＋</span> Запланировать ещё</button></li>
+</template>
+
+<template id="day-free-template">
+  <div class="free">
+    <div>
+      <h2>Занятий пока не назначено</h2>
+      <p data-slot="text"></p>
+      <div class="actions">
+        <button class="route main" type="button" data-plan>Запланировать занятие <span aria-hidden="true">→</span></button>
+        <a class="route" href="/library.html">Выбрать урок <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <span class="island" aria-hidden="true"></span>
+  </div>
+</template>
+
+<template id="day-homework-template">
+  <section class="card homework" aria-labelledby="homework-title">
+    <img src="/assets/images/homework-writing.webp" alt="" />
+    <h2 id="homework-title">Сданная домашка <span class="count" data-slot="count"></span></h2>
+    <p data-slot="text"></p>
+    <ul class="works" data-slot="works"></ul>
+    <p class="quote" lang="en" data-slot="quote" hidden></p>
+    <button class="works__more" type="button" data-slot="more" hidden></button>
+  </section>
+</template>
+
+<template id="day-work-template">
+  <li>
+    <a data-slot="open"><span class="face" aria-hidden="true" data-slot="letter"></span><span><strong data-slot="student"></strong><small data-slot="lesson"></small></span><span class="check">Проверить</span></a>
+  </li>
+</template>
+
+<template id="day-order-idle-template">
+  <section class="card order" aria-labelledby="order-title">
+    <h2 id="order-title">Урок на заказ
+      <span class="tag"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Обычно за 24 часа</span>
+    </h2>
+    <p>Расскажите, что интересно ученику и чему он хочет научиться. Мы вручную подготовим урок с иллюстрациями.</p>
+    <img class="order__art" src="/assets/images/home/quill-book.webp" alt="" />
+    <button class="route main" type="button" aria-haspopup="dialog" data-lesson-order-open>Заказать урок <span aria-hidden="true">→</span></button>
+  </section>
+</template>
+
+<template id="day-order-busy-template">
+  <section class="card order order--busy" aria-labelledby="order-title">
+    <h2 id="order-title" data-slot="heading"></h2>
+    <div class="wish"><small data-slot="profile"></small><span data-slot="wishes"></span></div>
+    <p>Обычно на это уходит до 24 часов. Готовый урок появится здесь.</p>
+    <img class="order__art" src="/assets/images/home/quill-book.webp" alt="" />
+    <button class="route" type="button" aria-haspopup="dialog" data-lesson-order-open>Заказать ещё</button>
+  </section>
+</template>
+
+<template id="day-order-ready-template">
+  <section class="card order" aria-labelledby="order-title">
+    <h2 id="order-title">Ваш урок готов! <span class="tag tag--live">Новый</span></h2>
+    <div class="ready"><img data-slot="cover" alt="" /><div><strong data-slot="title"></strong><small data-slot="profile"></small></div></div>
+    <img class="order__art" src="/assets/images/home/quill-book.webp" alt="" />
+    <a class="route main" data-slot="open">Открыть урок <span aria-hidden="true">→</span></a>
+  </section>
+</template>

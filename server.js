@@ -118,6 +118,7 @@ const { json, readImageBody, readJsonBody, readRawBody } = require('./lib/http.j
 const { createDraftFiles } = require('./lib/draft-files.js');
 const { createLessonEditRoutes } = require('./lib/lesson-edit-routes.js');
 const { createTeacherLessonRoutes } = require('./lib/teacher-lesson-routes.js');
+const { homeDay, markOrderedLessonOpened } = require('./lib/home-day-store.js');
 const { createLessonOrderRoutes } = require('./lib/lesson-order-routes.js');
 const { readDraftNotes, saveDraftNotes } = require('./lib/lesson-notes-schema.js');
 const { LEVELS, isAgeGroup } = require('./lib/learner-profile.js');
@@ -474,12 +475,10 @@ function serveAppPage(pageId, res, context = {}) {
   return serveRenderedPage(res, `app page "${pageId}"`, () => renderAppPage(pageId, context));
 }
 
-function hasClasses(ownerId) {
-  return Boolean(database.prepare('SELECT 1 FROM classes WHERE owner_id = ? LIMIT 1').get(ownerId));
-}
-
+// The trail to the first lesson is for teachers without a class; everyone else gets the page of the day.
 function homeTrail(user) {
-  if (user.role !== 'teacher' || hasClasses(user.id)) return null;
+  const hasClasses = database.prepare('SELECT 1 FROM classes WHERE owner_id = ? LIMIT 1').get(user.id);
+  if (user.role !== 'teacher' || hasClasses) return null;
   // An empty «Мои материалы» is a dead end. Start with a published lesson the teacher can copy.
   const hasMaterials = database.prepare('SELECT 1 FROM teacher_lessons WHERE owner_id = ? LIMIT 1').get(user.id);
   const example = hasMaterials ? null : database.prepare(`
@@ -1473,6 +1472,7 @@ async function handleRequest(req, res) {
   if (req.method === 'GET' && myLessonPage) {
     const user = getAuthenticatedUser(req, database);
     if (!user) { redirect(res, loginRedirect(pathname)); return; }
+    markOrderedLessonOpened(user.id, myLessonPage[1], database);
     // The page is the same for every lesson; the script asks for the lesson and tells if there is none.
     await serveLessonPage(res, user);
     return;
@@ -1782,10 +1782,14 @@ async function handleRequest(req, res) {
   if (req.method === 'GET' && pathname === '/api/home-content') {
     const user = requireTeacherAuth(req, res);
     if (!user) return;
-    json(res, 200, {
-      libraryLessons: listNewLibraryLessons(database),
-      hasClasses: hasClasses(user.id),
-    });
+    json(res, 200, { libraryLessons: listNewLibraryLessons(database) });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/home-day') {
+    const user = requireTeacherAuth(req, res);
+    if (!user) return;
+    json(res, 200, homeDay(user, database));
     return;
   }
 

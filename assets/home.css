@@ -1,175 +1,50 @@
+/* Shared by the trail to the first lesson and the page of the day. */
+.content--home .welcome-row { min-height: 85px; padding: 0 4px 16px; }
+.content--home .welcome-row h1 { margin: 0; overflow-wrap: anywhere; }
+.content--home .welcome-row > div:first-child { min-width: 0; }
 
-.onboarding-card,
-.library-panel {
-  border: 1px solid rgba(91, 65, 182, 0.12);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
-}
-
-.onboarding-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
-  grid-template-rows: auto auto;
-  min-height: 570px;
-  padding: 40px 42px 20px;
-  gap: 18px 38px;
-  border-radius: 17px;
-}
-
-.onboarding-copy h2 {
-  margin-bottom: 32px;
-  color: var(--purple);
-  font-size: clamp(27px, 2.4vw, 35px);
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-}
-
-.steps {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.steps li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  min-height: 114px;
-  gap: 20px;
-}
-
-.steps li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 35px;
-  bottom: -4px;
-  left: 19px;
-  border-left: 2px dashed #e5dfff;
-}
-
-.step-number {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  color: #fff;
-  background: linear-gradient(145deg, #754eff, #4a1deb);
-  box-shadow: 0 7px 17px rgba(80, 42, 230, 0.22);
-  font-weight: 800;
-}
-
-.steps h3 {
-  margin: 4px 0 7px;
-  font-size: 18px;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-}
-
-.steps p {
-  max-width: 380px;
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1.75;
-}
-
-.onboarding-visual {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 385px;
-}
-
-.onboarding-visual img {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 455px);
-  max-height: 365px;
-  object-fit: contain;
-  filter: drop-shadow(0 20px 20px rgba(89, 52, 213, 0.11));
-}
-
-.spark {
-  position: absolute;
-  z-index: 2;
-  color: #d8ef00;
-  font-size: 34px;
-  line-height: 1;
-}
-
-.spark--one { top: 115px; left: 4%; }
-.spark--two { top: 30px; right: 10%; }
-.spark--three { top: 78px; right: 0; font-size: 27px; }
-
-.onboarding-actions {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(280px, 1fr);
-  align-items: start;
-  gap: 30px;
-}
-
-.primary-action-wrap {
-  display: grid;
-  gap: 10px;
-  text-align: center;
-}
-
-.primary-action-wrap small {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.primary-cta,
-.secondary-cta {
-  display: flex;
+.route {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 70px;
-  padding: 12px 22px;
-  border-radius: 11px;
-  font-size: 18px;
-  font-weight: 800;
-  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
-}
-
-.primary-cta {
-  gap: 12px;
-  color: #111228;
-  background: linear-gradient(105deg, #dfff00, #caff00);
-  box-shadow: 0 10px 26px rgba(196, 234, 0, 0.2);
-}
-
-.primary-cta span {
-  font-size: 29px;
-  font-weight: 400;
-}
-
-.primary-cta:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 31px rgba(184, 221, 0, 0.28);
-}
-
-.secondary-cta {
-  color: var(--purple);
-  border: 2px solid #6d47f8;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid #d4c8ff;
+  border-radius: 14px;
+  color: #5522dc;
   background: #fff;
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -.02em;
+  transition: transform .18s, box-shadow .18s;
 }
+.route.main { border: 0; color: #fff; background: linear-gradient(110deg, #6e43ff, #5526eb); box-shadow: 0 6px 15px #592ae729; }
+.route [aria-hidden] { font-size: 1.32em; line-height: 1; }
+.route:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 7px 17px #4421c632; }
 
-.secondary-cta:hover {
-  transform: translateY(-2px);
-  background: #faf8ff;
-  box-shadow: 0 12px 28px rgba(91, 56, 225, 0.1);
+.journey em, .next em { position: relative; color: #602df0; font-style: normal; white-space: nowrap; }
+.journey em::after, .next em::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -2%;
+  bottom: 2%;
+  width: 104%;
+  height: 25%;
+  border-radius: 50% 21% 30% 16%;
+  background: #dbfa26;
+  transform: rotate(-2deg);
 }
 
 .library-panel {
   margin-top: 15px;
   padding: 19px 25px 20px;
+  border: 1px solid rgba(91, 65, 182, 0.12);
   border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
 }
 
 .library-header {
@@ -197,14 +72,12 @@
   font-size: 13px;
 }
 
-.library-header > button,
 .library-header > a {
   color: var(--purple);
   font-size: 13px;
   font-weight: 750;
 }
 
-.library-header > button span,
 .library-header > a span {
   margin-left: 7px;
   font-size: 21px;
@@ -372,52 +245,21 @@
 }
 
 @media (max-width: 1180px) {
-  .onboarding-card {
-    grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
-    padding-inline: 30px;
-  }
-
   .lesson-track {
     grid-auto-columns: minmax(220px, 31%);
   }
 }
 
+@media (max-width: 1030px) {
+  .library-header p,
+  .library-header > div > span {
+    display: none;
+  }
+}
+
 @media (max-width: 860px) {
-  .onboarding-card {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-    min-height: 0;
-    padding: 28px 24px 24px;
-    gap: 4px;
-  }
-
-  .onboarding-copy h2 {
-    margin-bottom: 26px;
-  }
-
-  .steps li {
-    min-height: 108px;
-  }
-
-  .onboarding-visual {
-    min-height: 270px;
-  }
-
-  .onboarding-visual img {
-    max-height: 280px;
-  }
-
-  .onboarding-actions {
-    grid-column: auto;
-    grid-template-columns: 1fr;
-    gap: 15px;
-  }
-
-  .primary-cta,
-  .secondary-cta {
-    min-height: 60px;
-    font-size: 16px;
-  }
+  .content--home .welcome-row { min-height: auto; padding-block: 12px 20px; }
+  .content--home .welcome-row h1 { font-size: clamp(18px, 5.6vw, 26px); }
 
   .library-panel {
     padding-inline: 18px;
@@ -433,71 +275,22 @@
 }
 
 @media (max-width: 560px) {
-  .onboarding-card {
-    padding: 24px 18px 20px;
-    border-radius: 14px;
-  }
-
-  .onboarding-copy h2 {
-    font-size: 27px;
-  }
-
-  .steps li {
-    grid-template-columns: 35px 1fr;
-    min-height: 121px;
-    gap: 14px;
-  }
-
-  .steps li:not(:last-child)::after {
-    left: 17px;
-  }
-
-  .step-number {
-    width: 34px;
-    height: 34px;
-  }
-
-  .steps h3 {
-    margin-top: 3px;
-    font-size: 16px;
-  }
-
-  .steps p {
-    font-size: 14px;
-    line-height: 1.55;
-  }
-
-  .onboarding-visual {
-    min-height: 230px;
-  }
-
   .library-panel {
     padding: 18px 14px;
   }
 
   .library-header {
+    flex-direction: column;
     align-items: flex-start;
+    gap: 5px;
   }
 
-  .library-header > div {
-    display: grid;
-    gap: 4px;
-  }
-
-  .library-header > div > span {
-    display: none;
-  }
-
-  .library-header > button,
-  .library-header > a {
-    max-width: 92px;
-    line-height: 1.35;
-    text-align: right;
+  .library-header h2 {
+    font-size: 19px;
   }
 
   .lesson-track {
     grid-auto-columns: minmax(232px, 84%);
     gap: 12px;
   }
-
 }
