@@ -47,7 +47,7 @@
   </defs>
 </svg>
 
-<section class="home-path" aria-labelledby="path-title">
+<section class="home-path" id="home-path" aria-labelledby="path-title" data-done-steps="{{DONE_STEPS}}">
         <div class="home-path__scene">
           <svg viewBox="0 0 1120 496" aria-hidden="true">
             <rect width="1120" height="496" fill="url(#path-sky)"/>
@@ -61,20 +61,20 @@
             <use href="#path-tree" transform="translate(272 398) scale(0.62)" fill="#b19bff"/><use href="#path-tree" transform="translate(300 404) scale(0.85)" fill="#a48bff"/><use href="#path-tree" transform="translate(806 392) scale(0.8)" fill="#b19bff"/><use href="#path-tree" transform="translate(538 398) scale(0.7)" fill="#c0aefd"/>
             <use class="road-edge" href="#path-road"/>
             <use class="road-top" href="#path-road"/>
-            <path class="road-walk is-walked" pathLength="1" d="M850 212C850 306 640 262 440 262C250 262 34 268 34 366C34 428 78 448 135 448"/>
-            <path class="road-walk" pathLength="1" d="M135 448C205 448 316 478 402 448"/>
-            <path class="road-walk" pathLength="1" d="M402 448C480 424 590 423 669 448"/>
-            <path class="road-walk" pathLength="1" d="M669 448C750 474 855 473 936 448"/>
+            <path class="road-walk" data-leg="1" pathLength="1" d="M850 212C850 306 640 262 440 262C250 262 34 268 34 366C34 428 78 448 135 448"/>
+            <path class="road-walk" data-leg="2" pathLength="1" d="M135 448C205 448 316 478 402 448"/>
+            <path class="road-walk" data-leg="3" pathLength="1" d="M402 448C480 424 590 423 669 448"/>
+            <path class="road-walk" data-leg="4" pathLength="1" d="M669 448C750 474 855 473 936 448"/>
             <use class="road-dash" href="#path-road"/>
             <use href="#path-library" x="66" y="304" width="138" height="130"/>
             <use href="#path-materials" x="333" y="304" width="138" height="130"/>
             <use href="#path-klass" x="600" y="304" width="138" height="130"/>
             <use href="#path-lesson" x="867" y="304" width="138" height="130"/>
             <use href="#path-gift" x="752" y="34" width="196" height="196"/>
-            <g class="pin is-now" transform="translate(135 448)"><circle r="19"/><text y="6.5">1</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
-            <g class="pin" transform="translate(402 448)"><circle r="19"/><text y="6.5">2</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
-            <g class="pin" transform="translate(669 448)"><circle r="19"/><text y="6.5">3</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
-            <g class="pin" transform="translate(936 448)"><circle r="19"/><text y="6.5">4</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
+            <g class="pin" data-stop="1" transform="translate(135 448)"><circle r="19"/><text y="6.5">1</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
+            <g class="pin" data-stop="2" transform="translate(402 448)"><circle r="19"/><text y="6.5">2</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
+            <g class="pin" data-stop="3" transform="translate(669 448)"><circle r="19"/><text y="6.5">3</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
+            <g class="pin" data-stop="4" transform="translate(936 448)"><circle r="19"/><text y="6.5">4</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
           </svg>
           <div class="home-path__gift">
             <h2 id="path-title">{{GIFT_TITLE}}</h2>
@@ -85,30 +85,30 @@
         </div>
 
         <ol class="home-path__stops">
-        <li class="home-path__stop is-now">
-          <svg class="home-path__road home-path__road--in" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-in"/><use class="road-top" href="#path-leg-in"/><use class="road-walk is-walked" href="#path-leg-in"/><use class="road-dash" href="#path-leg-in"/></svg>
-          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-right"/><use class="road-top" href="#path-leg-right"/><use class="road-walk" href="#path-leg-right"/><use class="road-dash" href="#path-leg-right"/></svg>
-          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-library" width="136" height="127"/><g class="pin is-now" transform="translate(68 130)"><circle r="19"/><text y="6.5">1</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
+        <li class="home-path__stop" data-stop="1">
+          <svg class="home-path__road home-path__road--in" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-in"/><use class="road-top" href="#path-leg-in"/><use class="road-walk" data-leg="1" href="#path-leg-in"/><use class="road-dash" href="#path-leg-in"/></svg>
+          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-right"/><use class="road-top" href="#path-leg-right"/><use class="road-walk" data-leg="2" href="#path-leg-right"/><use class="road-dash" href="#path-leg-right"/></svg>
+          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-library" width="136" height="127"/><g class="pin" data-stop="1" transform="translate(68 130)"><circle r="19"/><text y="6.5">1</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
           <h3>Выберите урок</h3>
           <p>Посмотрите готовые уроки и прикиньте программу для ученика. Каждую неделю добавляем минимум два новых.</p>
           <a class="home-path__go" href="/library.html">Открыть библиотеку</a>
         </li>
-        <li class="home-path__stop">
-          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-left"/><use class="road-top" href="#path-leg-left"/><use class="road-walk" href="#path-leg-left"/><use class="road-dash" href="#path-leg-left"/></svg>
-          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-materials" width="136" height="127"/><g class="pin" transform="translate(68 130)"><circle r="19"/><text y="6.5">2</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
+        <li class="home-path__stop" data-stop="2">
+          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-left"/><use class="road-top" href="#path-leg-left"/><use class="road-walk" data-leg="3" href="#path-leg-left"/><use class="road-dash" href="#path-leg-left"/></svg>
+          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-materials" width="136" height="127"/><g class="pin" data-stop="2" transform="translate(68 130)"><circle r="19"/><text y="6.5">2</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
           <h3>Настройте под ученика</h3>
           <p><small>По желанию.</small> Добавьте урок в свои материалы и поменяйте тексты, картинки и задания.</p>
           <a class="home-path__go" href="/my-lessons">Мои материалы</a>
         </li>
-        <li class="home-path__stop">
-          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-right"/><use class="road-top" href="#path-leg-right"/><use class="road-walk" href="#path-leg-right"/><use class="road-dash" href="#path-leg-right"/></svg>
-          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-klass" width="136" height="127"/><g class="pin" transform="translate(68 130)"><circle r="19"/><text y="6.5">3</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
+        <li class="home-path__stop" data-stop="3">
+          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-right"/><use class="road-top" href="#path-leg-right"/><use class="road-walk" data-leg="4" href="#path-leg-right"/><use class="road-dash" href="#path-leg-right"/></svg>
+          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-klass" width="136" height="127"/><g class="pin" data-stop="3" transform="translate(68 130)"><circle r="19"/><text y="6.5">3</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
           <h3>Назначьте занятие</h3>
           <p>Создайте класс и выберите время. Ученик войдёт по постоянной ссылке, без регистрации.</p>
           <button class="home-path__go" id="create-class-button" type="button">Создать класс</button>
         </li>
-        <li class="home-path__stop">
-          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-lesson" width="136" height="127"/><g class="pin" transform="translate(68 130)"><circle r="19"/><text y="6.5">4</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
+        <li class="home-path__stop" data-stop="4">
+          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-lesson" width="136" height="127"/><g class="pin" data-stop="4" transform="translate(68 130)"><circle r="19"/><text y="6.5">4</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
           <h3>Проведите занятие</h3>
           <p>Видеозвонок, доска и задания в одном окне. Ответы ученика вы видите сразу.</p>
           <a class="home-path__go" href="/schedule">Открыть расписание</a>

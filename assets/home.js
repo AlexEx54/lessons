@@ -7,6 +7,8 @@
   const libraryStatus = document.getElementById('library-status');
   const libraryRetry = document.getElementById('library-retry');
   const createClassButton = document.getElementById('create-class-button');
+  const path = document.getElementById('home-path');
+  const doneSteps = new Set(path.dataset.doneSteps.split(' ').filter(Boolean).map(Number));
 
   function createBadge(text, className) {
     const badge = document.createElement('span');
@@ -93,19 +95,38 @@
         return response.json();
       })
       .then(content => {
-        if (content.hasClasses) updateHomeState();
+        if (content.hasClasses) offerNextSession();
         renderLessons(content.libraryLessons);
       })
       .catch(() => showLibraryState('Не удалось загрузить новые уроки.', true));
   }
 
-  function updateHomeState() {
+  function offerNextSession() {
     createClassButton.textContent = 'Назначить занятие';
-    const subtitle = document.querySelector('.welcome-row p');
-    if (subtitle) subtitle.textContent = 'Готовьте новые уроки и открывайте назначенные занятия в расписании.';
   }
 
-  createClassButton.addEventListener('click', () => window.ClassModal.open({ onCreated: updateHomeState }));
+  // The road is painted up to the stop the teacher is at. The second stop is optional: the road never waits
+  // there, and without an own copy it is passed with no check mark. After the last stop the whole road is painted.
+  function showPath() {
+    const now = [1, 3, 4].find(step => !doneSteps.has(step));
+    path.querySelectorAll('[data-stop]').forEach(stop => {
+      const step = Number(stop.dataset.stop);
+      stop.classList.toggle('is-now', step === now);
+      stop.classList.toggle('is-done', doneSteps.has(step));
+    });
+    path.querySelectorAll('[data-leg]').forEach(leg => leg.classList.toggle('is-walked', !now || Number(leg.dataset.leg) <= now));
+    if (!now) document.querySelector('.welcome-row p').textContent = 'Готовьте новые уроки и открывайте назначенные занятия в расписании.';
+  }
+
+  createClassButton.addEventListener('click', () => window.ClassModal.open({
+    onCreated() {
+      doneSteps.add(1).add(3);
+      showPath();
+      offerNextSession();
+    },
+  }));
+  // «Назад» from the library may bring back a frozen page, where a lesson just taken is not counted yet.
+  window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
   libraryRetry.addEventListener('click', loadHomeContent);
   new ResizeObserver(updateCarousel).observe(lessonTrack);
 
@@ -117,5 +138,6 @@
     lessonTrack.scrollBy({ left: atEnd ? -lessonTrack.scrollWidth : amount, behavior: 'smooth' });
   });
 
+  showPath();
   loadHomeContent();
 })();

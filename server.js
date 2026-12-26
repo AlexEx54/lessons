@@ -117,6 +117,7 @@ const { toWebp } = require('./lib/webp.js');
 const { json, readImageBody, readJsonBody, readRawBody } = require('./lib/http.js');
 const { createDraftFiles } = require('./lib/draft-files.js');
 const { createLessonEditRoutes } = require('./lib/lesson-edit-routes.js');
+const { donePathSteps } = require('./lib/home-path.js');
 const { createTeacherLessonRoutes } = require('./lib/teacher-lesson-routes.js');
 const { readDraftNotes, saveDraftNotes } = require('./lib/lesson-notes-schema.js');
 const { LEVELS, isAgeGroup } = require('./lib/learner-profile.js');
@@ -1006,7 +1007,7 @@ async function handleRequest(req, res) {
       redirect(res, loginRedirect('/app'));
       return;
     }
-    await serveAppPage('home', res, { user });
+    await serveAppPage('home', res, { user, doneSteps: donePathSteps(user.id, database) });
     return;
   }
 

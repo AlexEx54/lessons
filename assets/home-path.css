@@ -209,7 +209,23 @@
 
 .road-walk.is-walked {
   stroke-dashoffset: 0;
-  animation: walk 1.3s ease-out;
+  animation: walk 0.9s ease-out backwards;
+}
+
+/* The painted legs follow one another: the first one is the longest. */
+.road-walk[data-leg="2"] {
+  animation-duration: 0.35s;
+  animation-delay: 0.8s;
+}
+
+.road-walk[data-leg="3"] {
+  animation-duration: 0.35s;
+  animation-delay: 1.1s;
+}
+
+.road-walk[data-leg="4"] {
+  animation-duration: 0.35s;
+  animation-delay: 1.4s;
 }
 
 .home-path__order {
