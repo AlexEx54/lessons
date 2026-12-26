@@ -46,6 +46,7 @@
     <div data-fields>
       <label data-order hidden>Заказ<select name="order"></select>
         <small class="publication-hint publication-wishes" data-wishes></small></label>
+      <label class="publication-check publication-mismatch" data-mismatch hidden><input type="checkbox" name="allowOtherProfile"><span></span></label>
       <label>Название<input name="title" required maxlength="120"></label>
       <label>Краткое описание<textarea name="description" required maxlength="500" rows="3"></textarea></label>
       <p data-profile></p>
@@ -101,7 +102,17 @@
     form.querySelectorAll('button, input, select, textarea').forEach(element => { element.disabled = value; });
   }
   const chosenOrder = () => orders?.find(order => String(order.id) === form.elements.order.value);
-  function syncOrder() { find('[data-wishes]').textContent = chosenOrder()?.wishes ?? ''; }
+  // A lesson of another level or age is given only after a confirmation, asked again for each order.
+  function syncOrder() {
+    const order = chosenOrder();
+    const differs = Boolean(order) && (order.level !== draft.level || order.age !== draft.ageGroup);
+    find('[data-wishes]').textContent = order?.wishes ?? '';
+    find('[data-mismatch]').hidden = !differs;
+    find('[data-mismatch] span').textContent = differs
+      ? `Заказан урок ${order.level}, ${order.ageLabel}, а этот — ${draft.level}, ${draft.ageLabel}. Всё равно отдать` : '';
+    form.elements.allowOtherProfile.checked = false;
+    form.elements.allowOtherProfile.required = differs;
+  }
   form.elements.order.addEventListener('change', syncOrder);
   function showOrders() {
     find('[data-order]').hidden = !orders;
@@ -261,7 +272,9 @@
     if (!isReady()) return;
     const order = chosenOrder();
     run(async () => {
-      const { delivery } = await request(`/api/lesson-orders/${order.id}/delivery`, 'POST', { draftId: draft.id, ...lessonInput() });
+      const { delivery } = await request(`/api/lesson-orders/${order.id}/delivery`, 'POST', {
+        draftId: draft.id, allowOtherProfile: form.elements.allowOtherProfile.checked, ...lessonInput(),
+      });
       showSuccess({
         title: 'Урок у учителя!', eyebrow: `ЗАКАЗ №${order.id} ВЫПОЛНЕН`,
         note: `${delivery.teacherName} увидит урок в «Моих материалах» и уведомление на сайте.${delivery.emailed ? ' Письмо тоже отправляем.' : ''}`,

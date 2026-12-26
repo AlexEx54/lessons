@@ -12,6 +12,8 @@
 .publication-form input:not([type=checkbox]),.publication-form textarea,.publication-form select { box-sizing:border-box; width:100%; padding:10px; border:1px solid #d8d0e6; border-radius:8px; background:#fff; color:inherit; font:inherit; }
 .publication-form fieldset { border:1px solid #d8d0e6; border-radius:8px; padding:10px; }
 .publication-check { display:inline-flex; align-items:center; gap:6px; margin:5px 12px 5px 0; }
+.publication-mismatch { display:flex; align-items:flex-start; gap:10px; margin:0 0 12px; padding:10px 12px; border-radius:10px; background:#fff4e0; font-weight:600; }
+.publication-mismatch input { flex:none; margin-top:4px; }
 .publication-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .publication-cover { width:150px; aspect-ratio:16/10; object-fit:cover; border-radius:10px; }
 .publication-actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; margin-top:20px; }

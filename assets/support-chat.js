@@ -118,11 +118,17 @@
     const preview = document.createElement('span');
     preview.textContent = thread.preview;
     button.append(name, timeElement(thread.lastAt), preview);
-    if (thread.waiting) {
-      const badge = document.createElement('small');
-      badge.className = 'support-thread__badge';
-      badge.textContent = 'Ждёт ответа';
-      button.append(badge);
+    const states = [thread.waiting && 'Ждёт ответа', thread.hasOrder && 'Ждёт урок'].filter(Boolean);
+    if (states.length) {
+      const badges = document.createElement('span');
+      badges.className = 'support-thread__badges';
+      badges.append(...states.map(text => {
+        const badge = document.createElement('small');
+        badge.className = 'support-thread__badge';
+        badge.textContent = text;
+        return badge;
+      }));
+      button.append(badges);
     }
     button.addEventListener('click', () => showThread(thread.teacherId, thread.teacherName));
     item.append(button);
@@ -306,11 +312,13 @@
     // Admins read the window as an inbox: no greeting to themselves, no links to write elsewhere.
     chat.querySelector('[data-support-chat-welcome]').remove();
     chat.querySelector('[data-support-chat-footer]').hidden = true;
-    window.Notifications?.register('support_question', payload => ({
-      title: 'Вопрос в поддержку',
+    const openedByBell = title => payload => ({
+      title,
       text: `${payload.teacherName}: ${payload.preview}`,
       open: () => open(null, () => showThread(payload.teacherId, payload.teacherName)),
-    }));
+    });
+    window.Notifications?.register('support_question', openedByBell('Вопрос в поддержку'));
+    window.Notifications?.register('lesson_order', openedByBell('Заказ урока'));
   } else {
     window.Notifications?.register('support_reply', payload => ({
       title: 'Ответ поддержки',

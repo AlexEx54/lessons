@@ -156,11 +156,10 @@
     } catch { throw new Error('Нет связи с сервером. Попробуйте ещё раз.'); }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Не удалось отправить заказ. Попробуйте ещё раз.');
-    return payload.quota;
+    return payload;
   }
 
   function reset() {
-    clientId = crypto.randomUUID();
     wishes.value = '';
     [levelChoice, ageChoice].forEach(group => Chips.pick(group, null));
   }
@@ -177,7 +176,17 @@
     quotaRequest?.abort(); // A late answer must not replace the result of this order.
     submitButton.disabled = true;
     try {
-      applyQuota(await send(order));
+      const { quota, changed } = await send(order);
+      applyQuota(quota);
+      clientId = crypto.randomUUID();
+      if (changed) {
+        // The edited wishes stay in the form: the teacher may still need the text.
+        showMessage({
+          title: 'Заказ уже у нас',
+          text: 'Мы получили его раньше, до ваших правок. Чтобы что-то изменить, напишите нам в чат поддержки.',
+        });
+        return;
+      }
       reset();
       showMessage({
         title: 'Заказ принят!',

@@ -37,14 +37,22 @@ test('an order is stored once and reaches the support thread and the bell of adm
   assert.deepEqual([saved.level, saved.age, saved.wishes, saved.notify_by_email], ['A2', '12-14', 'Урок про Minecraft\nи говорение', 1]);
 
   const again = createLessonOrder(teacher, input, db);
-  assert.equal(again.created, false);
+  assert.deepEqual([again.created, again.changed], [false, false]);
   assert.equal(again.quota.left, 2);
   assert.equal(count(db), 1);
+
+  // Edited after the first send had arrived: the saved order stays, and the answer says so.
+  for (const fields of [{ wishes: 'Другое' }, { level: 'B1' }, { age: '9-11' }, { notifyByEmail: false }]) {
+    assert.deepEqual(createLessonOrder(teacher, { ...input, ...fields }, db).changed, true, JSON.stringify(fields));
+  }
+  assert.equal(db.prepare('SELECT wishes FROM lesson_orders').get().wishes, saved.wishes);
 
   const messages = listSupportMessages(teacher.id, {}, db);
   assert.deepEqual(messages.map(message => message.text),
     [`Заказ урока №${saved.id}\nA2, 12–14 лет\nСообщить на почту, когда будет готов\n\nУрок про Minecraft\nи говорение`]);
-  assert.match(listNotifications(admin.id, db).notifications[0].payload.preview, /^Заказ урока №1 A2/);
+  const [bell] = listNotifications(admin.id, db).notifications;
+  assert.equal(bell.type, 'lesson_order');
+  assert.match(bell.payload.preview, /^Заказ урока №1 A2/);
   createLessonOrder(teacher, order({ notifyByEmail: false }), db);
   assert.doesNotMatch(listSupportMessages(teacher.id, {}, db)[1].text, /почту/);
 });
@@ -106,7 +114,7 @@ test('an order over HTTP is answered at once and writes to active admins only', 
   const input = order();
   const response = await post(input);
   assert.equal(response.status, 201);
-  assert.deepEqual(await response.json(), { quota: { status: 'trial', limit: 3, left: 2, blocked: null } });
+  assert.deepEqual(await response.json(), { quota: { status: 'trial', limit: 3, left: 2, blocked: null }, changed: false });
   const [{ recipients, text }] = await mail;
   assert.deepEqual(recipients, ['admin@example.com']);
   assert.match(text, /Заказ урока №1[^]*Урок про Minecraft[^]*anna, anna@example\.com/);
@@ -202,6 +210,23 @@ test('the window asks for every field, then sends the order and tells what happe
   await page.submit();
   assert.notEqual(page.requests[2].clientId, page.requests[1].clientId);
   assert.doesNotMatch(page.message.textContent, /на почту/);
+});
+
+test('an order edited after a lost answer is not shown as accepted with the edits', async () => {
+  const page = await openWindow(method => (method === 'POST' ? { quota: { ...FREE, left: 2 }, changed: true } : { quota: FREE }));
+  await page.open();
+  page.choose('lesson-order-level', 'B1');
+  page.choose('lesson-order-age', 'adults');
+  page.write('Новый текст');
+  await page.submit();
+  assert.match(page.message.textContent, /Заказ уже у нас[^]*до ваших правок[^]*чат поддержки/);
+  assert.doesNotMatch(page.message.textContent, /Заказ принят/);
+  // The text is kept, and sending it once more makes an order of its own.
+  page.byId('lesson-order').close();
+  await page.open();
+  assert.equal(page.byId('lesson-order-wishes').value, 'Новый текст');
+  await page.submit();
+  assert.notEqual(page.requests[1].clientId, page.requests[0].clientId);
 });
 
 test('a teacher who cannot order sees why and a way to the subscription', async () => {

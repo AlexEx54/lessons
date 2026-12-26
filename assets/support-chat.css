@@ -171,8 +171,12 @@
   -webkit-line-clamp: 2;
 }
 
+.support-thread .support-thread__badges {
+  display: flex;
+  gap: 6px;
+}
+
 .support-thread__badge {
-  justify-self: start;
   padding: 2px 8px;
   border-radius: 999px;
   color: var(--purple);
