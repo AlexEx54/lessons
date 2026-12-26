@@ -74,14 +74,15 @@
     else examples.stop();
   }
 
-  // Shows words in place of the form; `action` names the link to the subscription.
-  function showMessage(title, text, action = null) {
+  // Shows words in place of the form; `action` names the link to the subscription, `sent` adds the picture of a sent order.
+  function showMessage({ title, text, action = null, sent = false }) {
     const heading = message.querySelector('h3');
     const link = message.querySelector('a');
     heading.textContent = title;
     message.querySelector('p').textContent = text;
     link.textContent = action ?? '';
     link.hidden = !action;
+    message.classList.toggle('lesson-order__message--sent', sent);
     form.hidden = true;
     message.hidden = false;
     dialog.setAttribute('aria-labelledby', heading.id);
@@ -107,7 +108,7 @@
   }
 
   function showCurrent() {
-    if (blocked) showMessage('Урок на заказ', blocked.text, blocked.action);
+    if (blocked) showMessage({ title: 'Урок на заказ', ...blocked });
     else showForm();
   }
 
@@ -178,9 +179,13 @@
     try {
       applyQuota(await send(order));
       reset();
-      showMessage('Заказ принят!', `${order.notifyByEmail
-        ? 'За 24 часа добавим урок в «Мои материалы» и напишем вам на почту.'
-        : 'За 24 часа добавим урок в «Мои материалы».'} Если появятся вопросы, зададим их в чате поддержки.`);
+      showMessage({
+        title: 'Заказ принят!',
+        text: `${order.notifyByEmail
+          ? 'За 24 часа добавим урок в «Мои материалы» и напишем вам на почту.'
+          : 'За 24 часа добавим урок в «Мои материалы».'} Если появятся вопросы, зададим их в чате поддержки.`,
+        sent: true,
+      });
     } catch (error) {
       fail(error.message);
     } finally {
