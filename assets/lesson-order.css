@@ -14,6 +14,7 @@ body:has(.lesson-order[open]) { overflow: hidden; }
 .lesson-order .page-field textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--control-line); border-radius: 12px; color: var(--ink); background: #faf9fe; font: inherit; font-size: 15px; font-weight: 400; line-height: 1.5; resize: none; }
 .lesson-order .page-field textarea::placeholder { color: #77799c; opacity: 1; }
 .lesson-order .page-field textarea:focus-visible { border-color: var(--purple); outline: 3px solid var(--purple-soft); }
+.lesson-order__note { margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .lesson-order__notify { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; font-size: 14px; line-height: 1.4; cursor: pointer; }
 .lesson-order__notify input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: #7653e9; }
 .lesson-order__notify small { display: block; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }

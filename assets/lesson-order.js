@@ -104,7 +104,7 @@
   function applyQuota(quota) {
     ({ blocked } = quota);
     const left = `${quota.left} из ${quota.limit}`;
-    quotaNode.textContent = quota.status === 'trial' ? `Бесплатно. Осталось заказов: ${left}` : `Осталось заказов: ${left} в месяц`;
+    quotaNode.textContent = quota.status === 'trial' ? `Бесплатно. Осталось заказов: ${left}` : `Осталось заказов на месяц: ${left}`;
   }
 
   function showCurrent() {
@@ -190,9 +190,8 @@
       reset();
       showMessage({
         title: 'Заказ принят!',
-        text: `${order.notifyByEmail
-          ? 'За 24 часа добавим урок в «Мои материалы» и напишем вам на почту.'
-          : 'За 24 часа добавим урок в «Мои материалы».'} Если появятся вопросы, зададим их в чате поддержки.`,
+        text: `Добавим урок в «Мои материалы»${order.notifyByEmail ? ' и напишем вам на почту' : ''}. Обычно на это уходит до 24 часов. `
+          + 'Если понадобится больше времени или появятся вопросы, напишем в чат поддержки.',
         sent: true,
       });
     } catch (error) {

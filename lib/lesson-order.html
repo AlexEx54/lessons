@@ -2,7 +2,7 @@
   <button class="lesson-order__close" type="button" aria-label="Закрыть" data-lesson-order-close>×</button>
   <form class="lesson-order__form" id="lesson-order-form" novalidate>
     <h3 id="lesson-order-title">Урок на заказ</h3>
-    <p class="lesson-order__lead">Подготовим урок вручную и за 24 часа добавим его в «Мои материалы».</p>
+    <p class="lesson-order__lead">Подготовим урок вручную, обычно за 24 часа. Он появится в «Моих материалах».</p>
     <div class="class-choice">
       <span class="class-choice__label" id="lesson-order-level-label">Уровень</span>
       <div class="class-choice__options" id="lesson-order-level" role="radiogroup" aria-labelledby="lesson-order-level-label" aria-required="true">
@@ -24,8 +24,9 @@
       </div>
     </div>
     <label class="page-field" for="lesson-order-wishes">Каким должен быть урок?
-      <textarea id="lesson-order-wishes" rows="5" maxlength="1500" required></textarea>
+      <textarea id="lesson-order-wishes" rows="5" maxlength="1500" aria-describedby="lesson-order-note" required></textarea>
     </label>
+    <p class="lesson-order__note" id="lesson-order-note">Готовый урок может появиться и в библиотеке, без имён и личных данных.</p>
     <label class="lesson-order__notify">
       <input id="lesson-order-notify" type="checkbox" checked />
       <span>Сообщить на почту, когда урок будет готов <small>{{TEACHER_EMAIL}}</small></span>
