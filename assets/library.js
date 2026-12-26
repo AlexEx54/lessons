@@ -255,7 +255,7 @@
     state.view = button.dataset.view;
     viewChosen = true;
     saveView();
-    if (chosenClass) writeClassToUrl(chosenClass.item.id);
+    if (chosenClass || linkedView) writeClassToUrl(chosenClass?.item.id);
     render();
   });
 
@@ -368,9 +368,7 @@
       program = programData;
       // The program view opens on the first level that has lessons.
       state.tab ??= levelChips.map(chip => chip.dataset.value).find(level => libraryLessons.some(lesson => ProgramView.levelOf(lesson, program.grammar) === level)) ?? levelChips[0].dataset.value;
-      const params = new URLSearchParams(window.location.search);
-      const classId = params.get('class');
-      if (classId) await chooseClass(classId, { reveal: true, linkedView: params.get('view') === 'all' ? 'all' : 'program' });
+      if (classId) await chooseClass(classId, { reveal: true, linkedView: linkedView === 'all' ? 'all' : 'program' });
       else render();
     } catch (_error) {
       document.getElementById('library-error').hidden = false;
@@ -380,6 +378,14 @@
   }
   document.getElementById('library-retry').addEventListener('click', loadLibrary);
   restoreView();
+  // Follow a direct link from the welcome page without changing the saved preference.
+  const params = new URLSearchParams(window.location.search);
+  const classId = params.get('class');
+  const linkedView = params.get('view');
+  if (!classId && (linkedView === 'all' || linkedView === 'program')) {
+    state.view = linkedView;
+    viewChosen = true;
+  }
   markControls();
   loadLibrary();
 })();

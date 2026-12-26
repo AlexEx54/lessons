@@ -1,0 +1,74 @@
+<section class="journey" aria-label="Как провести первый урок">
+  <div class="sky" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+  <div class="stop start">
+    <span class="island gift" aria-hidden="true"></span>
+    <div class="story">
+      <span class="start-tag"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 22V4m0 1C10 0 13 10 20 4v10c-7 6-10-4-15 1Z"/></svg>Старт</span>
+      <h2>{{TRIAL_HEADING}}</h2>
+      <p>Все возможности EasyClass уже доступны без привязки карты. Подготовим первый урок?</p>
+    </div>
+    <svg class="trail" preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true"><path d="M218 0C200 120 515 22 602 52S810 156 777 230"/></svg>
+  </div>
+  <div class="stop pick">
+    <span class="island books" aria-hidden="true"></span>
+    <div class="story">
+      <h3><span>1</span>Подберите урок</h3>
+      <p>Выберите урок по возрасту и уровню ученика. Программа подскажет, с какой темы начать.</p>
+      <div class="fresh"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8Zm10-3v6m-3-3h6m-3 12v5m-2.5-2.5h5"/></svg>Минимум 2 новых урока каждую неделю</div>
+      <div class="routes">
+        <a class="route main" href="/library.html?view=all">Открыть библиотеку <span aria-hidden="true">→</span></a>
+        <a class="route" href="/library.html?view=program">Посмотреть программу</a>
+      </div>
+      <a class="shortcut" href="#custom-lesson">Нет подходящей темы? <strong>Сделаем урок за 24 часа</strong></a>
+    </div>
+    <svg class="trail" preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true"><path d="M780 -60C825 54 658 70 580 68C497 66 499 4 543 20C596 40 501 80 428 76S210 57 220 165"/></svg>
+  </div>
+  <div class="stop adapt">
+    <span class="island folder" aria-hidden="true"></span>
+    <div class="story">
+      <h3><span>2</span>Хотите изменить задания?</h3>
+      <p>Нажмите «В мои материалы», чтобы изменить задания в своей копии урока. Всё подходит? Сразу нажмите «Запланировать».</p>
+      <a class="route" href="{{MATERIALS_HREF}}">{{MATERIALS_LABEL}} <span aria-hidden="true">→</span></a>
+    </div>
+    <svg class="trail" preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true"><path d="M226 -50C146 120 473 21 620 53S777 107 785 181"/></svg>
+  </div>
+  <div class="stop teach">
+    <span class="island laptop" aria-hidden="true"></span>
+    <div class="story">
+      <h3><span>3</span>Пригласите ученика</h3>
+      <p>Создайте класс для одного ученика или группы и выберите время занятия. Ученик войдёт по постоянной ссылке без регистрации.</p>
+      <button class="route main" id="create-class-button" type="button">Запланировать занятие <span aria-hidden="true">→</span></button>
+    </div>
+  </div>
+  <aside class="custom-lesson" id="custom-lesson" aria-labelledby="custom-lesson-title" tabindex="-1">
+    <div class="custom-lesson__copy">
+      <span class="custom-lesson__time">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+        За 24 часа
+      </span>
+      <h3 id="custom-lesson-title">Урок на заказ</h3>
+      <p>Ученик обожает футбол? Разберём вчерашний матч и потренируем Past Simple.</p>
+      <p>Расскажите о его интересах и целях. Мы вручную подготовим урок с иллюстрациями и добавим его в «Мои материалы».</p>
+      <button class="route" type="button" aria-haspopup="dialog" aria-controls="lesson-order">Заказать урок <span aria-hidden="true">→</span></button>
+    </div>
+    <div class="custom-lesson__art" aria-hidden="true">
+      <img src="/assets/images/home/football-book.webp" width="800" height="732" alt="" loading="lazy" />
+      <span>Past Simple</span>
+      <span>A2</span>
+    </div>
+  </aside>
+</section>
+<dialog class="lesson-order" id="lesson-order" aria-labelledby="order-title">
+  <button type="button" class="lesson-order__close" aria-label="Закрыть" autofocus>×</button>
+  <h2 id="order-title">Урок на заказ</h2>
+  <p>Скоро здесь можно будет заказать урок. Мы подготовим его вручную и добавим в «Мои материалы» в течение 24 часов.</p>
+  <label>Для кого урок?
+    <input disabled placeholder="Например, для подростка 13 лет, A2" />
+  </label>
+  <label>Что хотите отработать?
+    <textarea disabled rows="4" placeholder="Ученик увлекается футболом. Хочется обсудить вчерашний матч и потренировать Past Simple."></textarea>
+  </label>
+  <button class="route main" type="button" disabled>Отправить заявку</button>
+</dialog>

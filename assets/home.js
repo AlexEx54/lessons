@@ -7,6 +7,11 @@
   const libraryStatus = document.getElementById('library-status');
   const libraryRetry = document.getElementById('library-retry');
   const createClassButton = document.getElementById('create-class-button');
+  const order = document.getElementById('lesson-order');
+  if (order) {
+    document.querySelector('[aria-controls="lesson-order"]').addEventListener('click', () => order.showModal());
+    order.querySelector('.lesson-order__close').addEventListener('click', () => order.close());
+  }
 
   function createBadge(text, className) {
     const badge = document.createElement('span');
@@ -100,7 +105,9 @@
   }
 
   function updateHomeState() {
-    createClassButton.lastChild.textContent = ' Запланировать занятие';
+    const label = document.getElementById('create-class-label');
+    if (!label) return;
+    label.textContent = 'Запланировать занятие';
     const subtitle = document.querySelector('.welcome-row p');
     if (subtitle) subtitle.textContent = 'Готовьте новые уроки и открывайте назначенные занятия в расписании.';
   }

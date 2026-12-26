@@ -466,6 +466,21 @@ function serveAppPage(pageId, res, context = {}) {
   return serveRenderedPage(res, `app page "${pageId}"`, () => renderAppPage(pageId, context));
 }
 
+function hasClasses(ownerId) {
+  return Boolean(database.prepare('SELECT 1 FROM classes WHERE owner_id = ? LIMIT 1').get(ownerId));
+}
+
+function homeTrail(user) {
+  if (user.role !== 'teacher' || user.tariff?.status !== 'trial' || hasClasses(user.id)) return null;
+  // An empty «Мои материалы» is a dead end. Start with a published lesson the teacher can copy.
+  const hasMaterials = database.prepare('SELECT 1 FROM teacher_lessons WHERE owner_id = ? LIMIT 1').get(user.id);
+  const example = hasMaterials ? null : database.prepare(`
+    SELECT id FROM library_lessons WHERE is_published = 1
+    ORDER BY (badge = 'new') DESC, published_at DESC, id LIMIT 1
+  `).get();
+  return { exampleId: example?.id };
+}
+
 const renderLessonPlayer = async () => withBoard(await fs.promises.readFile(path.join(ROOT, 'lesson-editor.html'), 'utf8'));
 const serveLessonPlayer = res => serveRenderedPage(res, 'the lesson player', renderLessonPlayer);
 
@@ -1006,7 +1021,7 @@ async function handleRequest(req, res) {
       redirect(res, loginRedirect('/app'));
       return;
     }
-    await serveAppPage('home', res, { user });
+    await serveAppPage('home', res, { user, trail: homeTrail(user) });
     return;
   }
 
@@ -1760,7 +1775,7 @@ async function handleRequest(req, res) {
     if (!user) return;
     json(res, 200, {
       libraryLessons: listNewLibraryLessons(database),
-      hasClasses: Boolean(database.prepare('SELECT 1 FROM classes WHERE owner_id = ? LIMIT 1').get(user.id)),
+      hasClasses: hasClasses(user.id),
     });
     return;
   }

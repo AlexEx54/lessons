@@ -1,50 +1,17 @@
 <!-- Контент кабинета преподавателя. Общий AppShell добавляется серверным renderer. -->
-<section class="onboarding-card" aria-labelledby="onboarding-title">
-        <div class="onboarding-copy">
-          <h2 id="onboarding-title">Начните за 3 шага</h2>
-          <ol class="steps">
-            <li>
-              <span class="step-number">1</span>
-              <div><h3>Создайте учебный класс</h3><p>Одна постоянная ссылка для ученика или группы.</p></div>
-            </li>
-            <li>
-              <span class="step-number">2</span>
-              <div><h3>Выберите готовый урок</h3><p>Используйте материалы из библиотеки EasyClass.</p></div>
-            </li>
-            <li>
-              <span class="step-number">3</span>
-              <div><h3>Отправьте ссылку ученику или группе</h3><p>Они смогут заходить без регистрации в любое время.</p></div>
-            </li>
-          </ol>
-        </div>
+{{HOME_INTRO}}
 
-        <div class="onboarding-visual" aria-hidden="true">
-          <span class="spark spark--one">✦</span>
-          <span class="spark spark--two">✦</span>
-          <span class="spark spark--three">✦</span>
-          <img src="/assets/images/onboarding-hero.png" alt="" />
-        </div>
-
-        <div class="onboarding-actions">
-          <div class="primary-action-wrap">
-            <button class="primary-cta" id="create-class-button" type="button"><span aria-hidden="true">＋</span> Создать первый класс</button>
-            <small>Это займёт меньше минуты</small>
-          </div>
-          <a class="secondary-cta" href="/library.html">Открыть библиотеку уроков</a>
-        </div>
-      </section>
-
-      <section class="library-panel" aria-labelledby="library-title">
-        <header class="library-header">
-          <div><h2 id="library-title">Новое в библиотеке</h2><span aria-hidden="true">•</span><p>Свежие уроки и обновления</p></div>
-          <a href="/library.html">Смотреть всю библиотеку <span aria-hidden="true">→</span></a>
-        </header>
-        <div class="lesson-carousel">
-          <div class="library-state" id="library-state">
-            <p id="library-status" role="status">Загружаем новые уроки…</p>
-            <button class="library-retry" id="library-retry" type="button" hidden>Попробовать снова</button>
-          </div>
-          <div class="lesson-track" id="lesson-track" aria-label="Новые уроки" hidden></div>
-          <button class="carousel-next" id="carousel-next" type="button" aria-label="Показать следующие уроки" hidden>›</button>
-        </div>
-      </section>
+<section class="library-panel" aria-labelledby="library-title">
+  <header class="library-header">
+    <div><h2 id="library-title">Новое в библиотеке</h2><span aria-hidden="true">•</span><p>Свежие уроки и обновления</p></div>
+    <a href="/library.html">Смотреть всю библиотеку <span aria-hidden="true">→</span></a>
+  </header>
+  <div class="lesson-carousel">
+    <div class="library-state" id="library-state">
+      <p id="library-status" role="status">Загружаем новые уроки…</p>
+      <button class="library-retry" id="library-retry" type="button" hidden>Попробовать снова</button>
+    </div>
+    <div class="lesson-track" id="lesson-track" aria-label="Новые уроки" hidden></div>
+    <button class="carousel-next" id="carousel-next" type="button" aria-label="Показать следующие уроки" hidden>›</button>
+  </div>
+</section>

@@ -89,3 +89,15 @@ test('an unknown class falls back to the ordinary library', async () => {
   assert.equal(page.search(), '');
   assert.equal(page.byId('library-class-hint').hidden, true);
 });
+
+test('welcome links open the requested view without overwriting the saved one', async () => {
+  for (const [view, other] of [['program', 'all'], ['all', 'program']]) {
+    const saved = { view: other, tab: 'B1' };
+    const page = await openLibrary('?view=' + view, saved);
+    assert.equal(page.view(), view);
+    assert.equal(page.saved(), saved);
+    page.switchTo(other);
+    assert.equal(page.search(), '');
+    assert.equal((await openLibrary(page.search(), page.saved())).view(), other);
+  }
+});
