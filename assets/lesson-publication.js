@@ -44,11 +44,13 @@
     <p data-intro>В библиотеке будет сохранена отдельная версия урока. Черновик останется доступен для правок.</p>
     <p data-error role="alert" hidden></p>
     <div data-fields>
+      <label data-order hidden>Заказ<select name="order"></select>
+        <small class="publication-hint publication-wishes" data-wishes></small></label>
       <label>Название<input name="title" required maxlength="120"></label>
       <label>Краткое описание<textarea name="description" required maxlength="500" rows="3"></textarea></label>
       <p data-profile></p>
       ${PROGRAM_FIELDS}
-      <div class="publication-row"><label>Категория<select name="category"><option>General English</option><option>Speaking</option><option>Grammar</option><option>ОГЭ / ЕГЭ</option></select></label>
+      <div class="publication-row"><label data-category>Категория<select name="category"><option>General English</option><option>Speaking</option><option>Grammar</option><option>ОГЭ / ЕГЭ</option></select></label>
       <label>Длительность<input name="duration" required maxlength="40" placeholder="45 мин"></label></div>
       <fieldset><legend>Навыки</legend>${skills.map(skill => `<label class="publication-check"><input type="checkbox" name="skills" value="${skill}">${skill}</label>`).join('')}</fieldset>
       <section class="publication-artwork">
@@ -72,10 +74,10 @@
     <div class="publication-actions"><button type="button" data-unpublish hidden>Снять с публикации</button><button type="submit" data-submit>Опубликовать</button></div>
     <section data-success class="publication-success" hidden>
       <div class="publication-success-symbol" aria-hidden="true">✦</div>
-      <p class="publication-eyebrow">ЕЩЁ ОДИН УРОК — БОЛЬШЕ ВОЗМОЖНОСТЕЙ</p>
-      <h2 data-success-title tabindex="-1">Ваш урок теперь в библиотеке!</h2>
-      <p>Всё готово к новым занятиям. Пусть этот урок станет началом интересного разговора!</p>
-      <article class="publication-success-card"><img data-success-cover alt="Обложка опубликованного урока"><div><h3 data-success-name></h3><p data-success-profile></p></div></article>
+      <p class="publication-eyebrow"></p>
+      <h2 data-success-title tabindex="-1"></h2>
+      <p data-success-note></p>
+      <article class="publication-success-card"><img data-success-cover alt="Обложка урока"><div><h3 data-success-name></h3><p data-success-profile></p></div></article>
       <a data-success-open class="publication-primary">Открыть урок →</a>
       <button type="button" data-return>Вернуться к редактированию</button>
     </section>
@@ -89,6 +91,8 @@
   let options = {};
   let trigger = null;
   let busy = false;
+  // The orders to choose from when the lesson goes to the teacher who ordered it; null for the library.
+  let orders = null;
   let coverUpload = null;
   let currentCover = null;
   function error(message) { find('[data-error]').textContent = message; find('[data-error]').hidden = !message; }
@@ -96,7 +100,25 @@
     busy = value;
     form.querySelectorAll('button, input, select, textarea').forEach(element => { element.disabled = value; });
   }
+  const chosenOrder = () => orders?.find(order => String(order.id) === form.elements.order.value);
+  function syncOrder() { find('[data-wishes]').textContent = chosenOrder()?.wishes ?? ''; }
+  form.elements.order.addEventListener('change', syncOrder);
+  function showOrders() {
+    find('[data-order]').hidden = !orders;
+    form.elements.order.required = Boolean(orders);
+    find('[data-category]').hidden = Boolean(orders);
+    const hint = new Option(orders?.length ? 'Выберите заказ' : 'Открытых заказов нет', '', true, true);
+    hint.disabled = true;
+    form.elements.order.replaceChildren(hint, ...(orders ?? []).map(order => (
+      new Option(`№${order.id} · ${order.teacherName} · ${order.level}, ${order.ageLabel}`, order.id))));
+    syncOrder();
+  }
   function sync() {
+    if (orders) {
+      find('#publication-title').textContent = 'Отдать урок учителю';
+      find('[data-submit]').textContent = 'Отдать учителю';
+      return;
+    }
     const publication = draft.publication;
     find('#publication-title').textContent = publication ? 'Публикация урока' : 'Добавить в библиотеку';
     find('[data-submit]').textContent = publication?.is_published ? 'Обновить опубликованную версию' : 'Опубликовать';
@@ -148,57 +170,108 @@
   drop.addEventListener('dragover', event => { event.preventDefault(); if (!busy) drop.classList.add('is-dragging'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('is-dragging'));
   drop.addEventListener('drop', event => { event.preventDefault(); drop.classList.remove('is-dragging'); selectCover(event.dataTransfer.files[0]); });
-  function showSuccess(wasPublished) {
+  const LIBRARY_EYEBROW = 'ЕЩЁ ОДИН УРОК — БОЛЬШЕ ВОЗМОЖНОСТЕЙ';
+  const LIBRARY_NOTE = 'Всё готово к новым занятиям. Пусть этот урок станет началом интересного разговора!';
+  function showSuccess({ title, eyebrow, note, cover, name, address }) {
     find('[data-fields]').hidden = true;
     find('[data-intro]').hidden = true;
     find('.publication-actions').hidden = true;
     find('[data-open]').hidden = true;
     find('#publication-title').textContent = 'Готово!';
-    find('[data-success-title]').textContent = wasPublished ? 'Урок обновлён!' : 'Ваш урок теперь в библиотеке!';
-    find('[data-success-cover]').src = draft.publication.cover;
-    find('[data-success-name]').textContent = draft.publication.title;
+    find('[data-success-title]').textContent = title;
+    find('.publication-eyebrow').textContent = eyebrow;
+    find('[data-success-note]').textContent = note;
+    find('[data-success-cover]').src = cover;
+    find('[data-success-name]').textContent = name;
     find('[data-success-profile]').textContent = find('[data-profile]').textContent;
-    find('[data-success-open]').href = `/library/${encodeURIComponent(draft.publication.id)}`;
+    find('[data-success-open]').hidden = !address;
+    if (address) find('[data-success-open]').href = address;
     find('[data-success]').hidden = false;
     dialog.scrollTop = 0;
     find('[data-success-title]').focus();
   }
 
-  async function save(method) {
+  async function request(address, method, body) {
+    const response = await fetch(address, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить урок.');
+    return payload;
+  }
+
+  // The checks before the lesson leaves the draft: true when the form is ready to be sent.
+  function isReady() {
+    if (!form.reportValidity()) return false;
+    if (coverUpload || currentCover) return true;
+    error('Загрузите обложку урока.');
+    find('[data-choose]').focus();
+    return false;
+  }
+
+  function lessonInput() {
+    return {
+      expectedUpdatedAt: draft.updatedAt,
+      title: form.elements.title.value, description: form.elements.description.value, duration: form.elements.duration.value,
+      ...programInput(form),
+      cover: currentCover, ...(coverUpload ? { coverUpload } : {}),
+      skills: [...form.querySelectorAll('[name="skills"]:checked')].map(input => input.value),
+      allowIncompleteImages: form.elements.allowIncompleteImages.checked,
+    };
+  }
+
+  // Runs one saving action of the window at a time and shows why it failed.
+  async function run(action) {
     if (busy || !draft) return;
-    if (options.isDirty?.()) { error('Сохраните изменения в упражнениях перед публикацией.'); return; }
-    if (method === 'POST' && !form.reportValidity()) return;
-    if (method === 'POST' && !coverUpload && !currentCover) { error('Загрузите обложку урока перед публикацией.'); find('[data-choose]').focus(); return; }
-    const wasPublished = draft.publication?.is_published;
+    if (options.isDirty?.()) { error('Сохраните изменения в упражнениях и попробуйте снова.'); return; }
     lock(true); error('');
-    try {
-      const body = { expectedRevision: draft.publication?.revision || 0 };
-      if (method === 'POST') Object.assign(body, {
-        expectedUpdatedAt: draft.updatedAt,
-        title: form.elements.title.value, description: form.elements.description.value,
-        category: form.elements.category.value, duration: form.elements.duration.value,
-        ...programInput(form),
-        cover: currentCover, ...(coverUpload ? { coverUpload } : {}),
-        skills: [...form.querySelectorAll('[name="skills"]:checked')].map(input => input.value),
-        allowIncompleteImages: form.elements.allowIncompleteImages.checked,
-      });
-      const response = await fetch(`/api/lesson-drafts/${encodeURIComponent(draft.id)}/publication`, {
-        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить публикацию.');
-      draft.publication = payload.publication;
-      sync();
-      find('[data-intro]').textContent = method === 'POST'
-        ? 'Версия сохранена в библиотеке. Следующие изменения черновика попадут туда только после обновления публикации.'
-        : 'Урок скрыт из библиотеки. Вы можете опубликовать его снова.';
-      if (method === 'POST') showSuccess(wasPublished);
-      options.onChange?.(payload.publication);
-    } catch (err) { error(err.message); }
+    try { await action(); }
+    catch (err) { error(err.message); }
     finally { lock(false); }
   }
-  form.addEventListener('submit', event => { event.preventDefault(); save('POST'); });
-  find('[data-unpublish]').addEventListener('click', () => save('DELETE'));
+
+  const publicationUrl = () => `/api/lesson-drafts/${encodeURIComponent(draft.id)}/publication`;
+
+  function publish() {
+    if (!isReady()) return;
+    const wasPublished = draft.publication?.is_published;
+    run(async () => {
+      const { publication } = await request(publicationUrl(), 'POST', {
+        expectedRevision: draft.publication?.revision || 0, category: form.elements.category.value, ...lessonInput(),
+      });
+      draft.publication = publication;
+      sync();
+      showSuccess({
+        title: wasPublished ? 'Урок обновлён!' : 'Ваш урок теперь в библиотеке!', eyebrow: LIBRARY_EYEBROW, note: LIBRARY_NOTE,
+        cover: publication.cover, name: publication.title, address: `/library/${encodeURIComponent(publication.id)}`,
+      });
+      options.onChange?.(publication);
+    });
+  }
+
+  function unpublish() {
+    run(async () => {
+      const { publication } = await request(publicationUrl(), 'DELETE', { expectedRevision: draft.publication?.revision || 0 });
+      draft.publication = publication;
+      sync();
+      find('[data-intro]').textContent = 'Урок скрыт из библиотеки. Вы можете опубликовать его снова.';
+      options.onChange?.(publication);
+    });
+  }
+
+  function deliver() {
+    if (!isReady()) return;
+    const order = chosenOrder();
+    run(async () => {
+      const { delivery } = await request(`/api/lesson-orders/${order.id}/delivery`, 'POST', { draftId: draft.id, ...lessonInput() });
+      showSuccess({
+        title: 'Урок у учителя!', eyebrow: `ЗАКАЗ №${order.id} ВЫПОЛНЕН`,
+        note: `${delivery.teacherName} увидит урок в «Моих материалах» и уведомление на сайте.${delivery.emailed ? ' Письмо тоже отправляем.' : ''}`,
+        cover: find('[data-cover]').src, name: delivery.title, address: null,
+      });
+    });
+  }
+
+  form.addEventListener('submit', event => { event.preventDefault(); if (orders) deliver(); else publish(); });
+  find('[data-unpublish]').addEventListener('click', unpublish);
   // Grammar, topic and season of a published lesson, edited from its library card without a new publication.
   const programDialog = document.createElement('dialog');
   programDialog.className = 'publication-dialog publication-dialog--program';
@@ -257,9 +330,10 @@
         .catch(err => { programError(err.message); lockProgram(false); programForm.elements.grammarPoint.disabled = true; programDialog.querySelector('[data-submit]').disabled = true; });
       return new Promise(resolve => programDialog.addEventListener('close', () => { opener?.focus(); resolve(programSaved); }, { once: true }));
     },
+    // config.forOrder gives the lesson to a teacher who ordered one instead of the library.
     async open(draftId, config = {}) {
       if (dialog.open) return;
-      options = config; trigger = document.activeElement; draft = null;
+      options = config; trigger = document.activeElement; draft = null; orders = null;
       form.reset(); error(''); coverUpload = null; currentCover = null;
       find('[data-success]').hidden = true; find('[data-intro]').hidden = false;
       find('.publication-actions').hidden = false; find('[data-copy-status]').textContent = '';
@@ -270,12 +344,19 @@
       find('[data-intro]').textContent = 'Загружаем данные урока…';
       dialog.showModal(); lock(true);
       try {
-        if (options.isDirty?.()) throw new Error('Сохраните изменения в упражнениях перед публикацией.');
+        if (options.isDirty?.()) throw new Error('Сохраните изменения в упражнениях и попробуйте снова.');
         const response = await fetch(`/api/lesson-drafts/${encodeURIComponent(draftId)}`, { cache: 'no-store' });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Не удалось загрузить черновик.');
         draft = payload.draft;
         if (draft.status !== 'review') throw new Error('Дождитесь завершения генерации урока.');
+        if (options.forOrder) {
+          const answer = await fetch('/api/lesson-orders/open', { cache: 'no-store' });
+          const open = await answer.json();
+          if (!answer.ok) throw new Error(open.error || 'Не удалось загрузить заказы.');
+          orders = open.orders;
+        }
+        showOrders();
         const pub = draft.publication;
         const meta = draft.content?.meta || {};
         form.elements.title.value = pub?.title || meta.title || draft.topic;
@@ -294,7 +375,9 @@
         find('[data-profile]').textContent = `${draft.ageLabel} · ${draft.level}`;
         find('[data-incomplete]').hidden = !hasMissingImages(draft.content);
         find('[data-fields]').hidden = false;
-        find('[data-intro]').textContent = 'В библиотеке будет сохранена отдельная версия урока. Черновик останется доступен для правок.';
+        find('[data-intro]').textContent = orders
+          ? 'У учителя появится своя копия урока. Черновик останется у вас, его можно отдельно добавить в библиотеку.'
+          : 'В библиотеке будет сохранена отдельная версия урока. Черновик останется доступен для правок.';
         sync();
       } catch (err) { error(err.message); find('[data-intro]').textContent = ''; }
       finally {

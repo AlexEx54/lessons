@@ -328,6 +328,14 @@
     return button;
   }
 
+  function deliveryButton(draft) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Отдать учителю';
+    button.addEventListener('click', () => window.LessonPublication.open(draft.id, { forOrder: true }));
+    return button;
+  }
+
   function draftCard(draft) {
     const current = cardState(draft);
     const card = document.createElement('article');
@@ -391,6 +399,7 @@
       actions.append(
         editorLink(draft),
         publicationButton(draft),
+        deliveryButton(draft),
       );
     }
     const managementActions = document.createElement('div');

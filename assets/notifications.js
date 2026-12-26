@@ -87,6 +87,13 @@
   // Product news is self-contained: it is read right in the panel and leads nowhere.
   register('announcement', ({ title, text }) => ({ title, text, open() {} }));
 
+  // An ordered lesson has come into «Мои материалы».
+  register('lesson_ready', ({ lessonId, title }) => ({
+    title: 'Ваш урок готов',
+    text: `«${title}» ждёт вас в «Моих материалах»`,
+    open() { window.location.href = `/my-lessons/${encodeURIComponent(lessonId)}`; },
+  }));
+
   bells.forEach(bell => bell.button.addEventListener('click', () => {
     if (bell.button.getAttribute('aria-expanded') === 'true') refresh();
   }));

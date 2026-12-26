@@ -161,7 +161,13 @@ const teacherLessonRoutes = createTeacherLessonRoutes({
   requireUser: requireTeacherAuth,
   sendMedia,
 });
-const lessonOrderRoutes = createLessonOrderRoutes({ database, requireUser: requireTeacherAuth });
+const lessonOrderRoutes = createLessonOrderRoutes({
+  database,
+  draftAssetsDirectory: DRAFT_ASSETS_DIR,
+  mediaDirectory: MEDIA_DIR,
+  requireUser: requireTeacherAuth,
+  requireAdmin: requireAdminAuth,
+});
 const boardRoutes = createBoardRoutes({
   database,
   mediaDirectory: MEDIA_DIR,
