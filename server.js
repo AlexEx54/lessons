@@ -118,6 +118,7 @@ const { json, readImageBody, readJsonBody, readRawBody } = require('./lib/http.j
 const { createDraftFiles } = require('./lib/draft-files.js');
 const { createLessonEditRoutes } = require('./lib/lesson-edit-routes.js');
 const { createTeacherLessonRoutes } = require('./lib/teacher-lesson-routes.js');
+const { createLessonOrderRoutes } = require('./lib/lesson-order-routes.js');
 const { readDraftNotes, saveDraftNotes } = require('./lib/lesson-notes-schema.js');
 const { LEVELS, isAgeGroup } = require('./lib/learner-profile.js');
 const { mediaPath, saveMedia, sweepUnusedMedia } = require('./lib/media-store.js');
@@ -160,6 +161,7 @@ const teacherLessonRoutes = createTeacherLessonRoutes({
   requireUser: requireTeacherAuth,
   sendMedia,
 });
+const lessonOrderRoutes = createLessonOrderRoutes({ database, requireUser: requireTeacherAuth });
 const boardRoutes = createBoardRoutes({
   database,
   mediaDirectory: MEDIA_DIR,
@@ -777,6 +779,7 @@ async function handleRequest(req, res) {
 
   if (await draftEditRoutes.handle(req, res, pathname)) return;
   if (await teacherLessonRoutes.handle(req, res, pathname)) return;
+  if (await lessonOrderRoutes.handle(req, res, pathname)) return;
   if (await boardRoutes.handle(req, res, pathname)) return;
   if (await stashRoutes.handle(req, res, pathname)) return;
 

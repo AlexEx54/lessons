@@ -1,0 +1,47 @@
+<dialog class="page-dialog lesson-order" id="lesson-order" aria-labelledby="lesson-order-title">
+  <button class="lesson-order__close" type="button" aria-label="Закрыть" data-lesson-order-close>×</button>
+  <form class="lesson-order__form" id="lesson-order-form" novalidate>
+    <h3 id="lesson-order-title">Урок на заказ</h3>
+    <p class="lesson-order__lead">Подготовим урок вручную и за 24 часа добавим его в «Мои материалы».</p>
+    <div class="class-choice">
+      <span class="class-choice__label" id="lesson-order-level-label">Уровень</span>
+      <div class="class-choice__options" id="lesson-order-level" role="radiogroup" aria-labelledby="lesson-order-level-label" aria-required="true">
+        <button type="button" role="radio" aria-checked="false" data-value="A1">A1</button>
+        <button type="button" role="radio" aria-checked="false" data-value="A2">A2</button>
+        <button type="button" role="radio" aria-checked="false" data-value="B1">B1</button>
+        <button type="button" role="radio" aria-checked="false" data-value="B2">B2</button>
+        <button type="button" role="radio" aria-checked="false" data-value="C1">C1</button>
+        <button type="button" role="radio" aria-checked="false" data-value="C2">C2</button>
+      </div>
+    </div>
+    <div class="class-choice">
+      <span class="class-choice__label" id="lesson-order-age-label">Возраст</span>
+      <div class="class-choice__options" id="lesson-order-age" role="radiogroup" aria-labelledby="lesson-order-age-label" aria-required="true">
+        <button type="button" role="radio" aria-checked="false" data-value="9-11">9–11 лет</button>
+        <button type="button" role="radio" aria-checked="false" data-value="12-14">12–14 лет</button>
+        <button type="button" role="radio" aria-checked="false" data-value="15-18">15–18 лет</button>
+        <button type="button" role="radio" aria-checked="false" data-value="adults">Взрослые</button>
+      </div>
+    </div>
+    <label class="page-field" for="lesson-order-wishes">Каким должен быть урок?
+      <textarea id="lesson-order-wishes" rows="5" maxlength="1500" required></textarea>
+    </label>
+    <label class="lesson-order__notify">
+      <input id="lesson-order-notify" type="checkbox" checked />
+      <span>Сообщить на почту, когда урок будет готов <small>{{TEACHER_EMAIL}}</small></span>
+    </label>
+    <p class="page-dialog__error" id="lesson-order-error" role="alert"></p>
+    <div class="lesson-order__footer">
+      <p id="lesson-order-quota"></p>
+      <button class="page-action page-action--primary" type="submit">Заказать урок</button>
+    </div>
+  </form>
+  <div class="lesson-order__message" id="lesson-order-message" hidden>
+    <h3 id="lesson-order-message-title" tabindex="-1"></h3>
+    <p></p>
+    <div class="page-dialog__actions">
+      <a class="page-action page-action--primary" href="/settings?tab=subscription"></a>
+      <button class="page-action" type="button" data-lesson-order-close>Закрыть</button>
+    </div>
+  </div>
+</dialog>

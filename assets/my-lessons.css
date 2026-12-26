@@ -3,6 +3,7 @@
 .my-lessons-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px 20px; }
 .my-lessons-heading h2 { color: var(--purple); font-size: 28px; letter-spacing: -0.04em; }
 .my-lessons-heading p { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.my-lessons-heading__tools { display: flex; align-items: center; gap: 12px; }
 .my-lessons-status { margin-top: 20px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .my-lessons-status:empty { display: none; }
 #my-lessons-retry { margin-top: 14px; }
@@ -14,5 +15,6 @@
 @media (max-width: 760px) {
   .my-lessons { padding: 17px 13px; }
   .my-lessons-heading { flex-direction: column; align-items: stretch; }
+  .my-lessons-heading__tools { flex-direction: column; align-items: stretch; }
   .my-lessons-heading .search { width: 100%; }
 }
