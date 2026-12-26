@@ -100,7 +100,7 @@
   }
 
   function updateHomeState() {
-    createClassButton.lastChild.textContent = ' Запланировать занятие';
+    createClassButton.textContent = 'Назначить занятие';
     const subtitle = document.querySelector('.welcome-row p');
     if (subtitle) subtitle.textContent = 'Готовьте новые уроки и открывайте назначенные занятия в расписании.';
   }

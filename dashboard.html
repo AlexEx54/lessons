@@ -1,37 +1,129 @@
 <!-- Контент кабинета преподавателя. Общий AppShell добавляется серверным renderer. -->
-<section class="onboarding-card" aria-labelledby="onboarding-title">
-        <div class="onboarding-copy">
-          <h2 id="onboarding-title">Начните за 3 шага</h2>
-          <ol class="steps">
-            <li>
-              <span class="step-number">1</span>
-              <div><h3>Создайте учебный класс</h3><p>Одна постоянная ссылка для ученика или группы.</p></div>
-            </li>
-            <li>
-              <span class="step-number">2</span>
-              <div><h3>Выберите готовый урок</h3><p>Используйте материалы из библиотеки EasyClass.</p></div>
-            </li>
-            <li>
-              <span class="step-number">3</span>
-              <div><h3>Отправьте ссылку ученику или группе</h3><p>Они смогут заходить без регистрации в любое время.</p></div>
-            </li>
-          </ol>
-        </div>
+<svg class="home-path-symbols" aria-hidden="true">
+  <defs>
+    <linearGradient id="path-sky" x2="0" y2="1"><stop stop-color="#e6deff"/><stop offset=".6" stop-color="#f6f3ff"/></linearGradient>
+    <path id="path-road" d="M850 212C850 306 640 262 440 262C250 262 34 268 34 366C34 428 78 448 135 448C205 448 316 478 402 448C480 424 590 423 669 448C750 474 855 473 936 448C1015 423 1080 424 1140 434"/>
+    <!-- Дорога для узкого экрана: на телефоне отрезок дороги принадлежит остановке и ведёт к следующей. -->
+    <path id="path-leg-in" vector-effect="non-scaling-stroke" d="M50 0C50 60 20 40 20 100"/>
+    <path id="path-leg-right" vector-effect="non-scaling-stroke" d="M20 0V62C20 90 80 72 80 100"/>
+    <path id="path-leg-left" vector-effect="non-scaling-stroke" d="M80 0V62C80 90 20 72 20 100"/>
+    <path id="path-cloud" d="M0 30a17 17 0 0 1 6-33 26 26 0 0 1 49-6 20 20 0 0 1 31 14 13 13 0 0 1-2 25z" fill="#fff" opacity=".9"/>
+    <g id="path-tree"><path d="M-3-14h6V8h-6z" fill="#8a68ff"/><path d="M0-78c20 0 26 24 22 42S12-10 0-10s-18-8-22-26 2-42 22-42z"/><path d="M0-78c20 0 26 24 22 42S12-10 0-10c14-16 14-48 0-68z" fill="#7a54fb" opacity=".2"/></g>
+    <symbol id="path-gift" viewBox="0 0 200 200" overflow="visible">
+      <ellipse cx="100" cy="190" rx="78" ry="5" fill="#8f78e6" opacity=".22"/>
+      <g fill="#dfff00"><path class="spark" d="M34 34l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/><path class="spark" fill="#7a54fb" d="M168 24l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5z"/><circle class="spark" fill="#8f70fd" cx="14" cy="84" r="4.5"/><circle class="spark" fill="#fff" cx="188" cy="78" r="5"/></g>
+      <path d="M36 98h128v82a10 10 0 0 1-10 10H46a10 10 0 0 1-10-10z" fill="#7a54fb"/><path d="M36 98h128v14H36z" fill="#5a31ee"/><path d="M90 98h20v92H90z" fill="#dfff00"/><path d="M90 98h20v14H90z" fill="#c3df00"/>
+      <g class="lid"><path d="M98 73C76 74 50 66 52 48s34-14 46 25zM102 73c22 1 48-7 46-25s-34-14-46 25z" fill="#dfff00"/><path d="M93 67c-13-1-29-6-28-15s18-5 28 15zM107 67c13-1 29-6 28-15s-18-5-28 15z" fill="#c3df00"/><rect x="26" y="72" width="148" height="32" rx="8" fill="#8f70fd"/><path d="M90 72h20v32H90z" fill="#dfff00"/><rect x="89" y="61" width="22" height="16" rx="7" fill="#dfff00"/><path d="M92 77h16" stroke="#c3df00" stroke-width="2" stroke-linecap="round"/></g>
+    </symbol>
+    <symbol id="path-library" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="145" rx="62" ry="5" fill="#8f78e6" opacity=".22"/><rect x="22" y="24" width="116" height="122" rx="9" fill="#7a54fb"/><rect x="31" y="33" width="98" height="47" rx="3" fill="#e6deff"/><rect x="31" y="88" width="98" height="47" rx="3" fill="#e6deff"/>
+      <rect x="37" y="43" width="13" height="37" rx="1.5" fill="#fff"/><rect x="52" y="48" width="12" height="32" rx="1.5" fill="#c9bcfb"/><rect x="66" y="41" width="13" height="39" rx="1.5" fill="#8f70fd"/><rect x="81" y="46" width="12" height="34" rx="1.5" fill="#dfff00"/><path d="M97 45.5l11.5-3 9.5 35.5-7.5 2h-4.2z" fill="#fff"/>
+      <rect x="37" y="98" width="12" height="37" rx="1.5" fill="#8f70fd"/><rect x="51" y="103" width="14" height="32" rx="1.5" fill="#fff"/><rect x="84" y="96" width="13" height="39" rx="1.5" fill="#c9bcfb"/><rect x="99" y="101" width="12" height="34" rx="1.5" fill="#fff"/><rect x="113" y="97" width="12" height="38" rx="1.5" fill="#8f70fd"/>
+    </symbol>
+    <symbol id="path-materials" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="145" rx="56" ry="5" fill="#8f78e6" opacity=".22"/><path d="M52 108l-13 37M108 108l13 37" stroke="#7a54fb" stroke-width="6.5" stroke-linecap="round"/><path d="M80 14v12" stroke="#7a54fb" stroke-width="7" stroke-linecap="round"/>
+      <rect x="20" y="22" width="120" height="86" rx="9" fill="#c9bcfb"/><rect x="25" y="27" width="110" height="76" rx="5" fill="#fff"/><rect x="34" y="37" width="42" height="36" rx="4" fill="#e6deff"/><path d="M34 69l12-13 9 8 7-6 14 12a4 4 0 0 1-4 3H38a4 4 0 0 1-4-4z" fill="#c9bcfb"/><circle cx="65" cy="47" r="4" fill="#fff"/>
+      <path d="M87 42h36M87 55h28M36 87h52" stroke="#e6deff" stroke-width="6.5" stroke-linecap="round"/><path d="M15 108h130" stroke="#7a54fb" stroke-width="8" stroke-linecap="round"/>
+      <g transform="rotate(34 120 78)"><path d="M114 48h12v42h-12z" fill="#dfff00"/><path d="M114 48v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3z" fill="#7a54fb"/><path d="M114 90h12l-6 13z" fill="#e6deff"/><path d="M117.7 98h4.6l-2.3 5z" fill="#32159f"/></g>
+    </symbol>
+    <symbol id="path-klass" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="145" rx="62" ry="5" fill="#8f78e6" opacity=".22"/><path d="M80 32V6" stroke="#5a31ee" stroke-width="4" stroke-linecap="round"/><path d="M82 5l22 8-22 8z" fill="#dfff00"/><path d="M30 68h100v74a4 4 0 0 1-4 4H34a4 4 0 0 1-4-4z" fill="#ddd4ff"/><path d="M30 68h100v13H30z" fill="#c9bcfb"/>
+      <path d="M80 26c3 0 5 1 7 3l54 38c4 4 2 9-4 9H23c-6 0-8-5-4-9l54-38c2-2 4-3 7-3z" fill="#7a54fb"/><circle cx="80" cy="55" r="8" fill="#e6deff"/><path d="M65 146v-32a15 15 0 0 1 30 0v32z" fill="#8f70fd"/><circle cx="88" cy="124" r="2.3" fill="#fff"/><rect x="41" y="96" width="15" height="24" rx="7.5" fill="#fff"/><rect x="104" y="96" width="15" height="24" rx="7.5" fill="#fff"/>
+    </symbol>
+    <symbol id="path-lesson" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="145" rx="70" ry="5" fill="#8f78e6" opacity=".22"/><rect x="19" y="38" width="122" height="96" rx="9" fill="#7a54fb"/><clipPath id="path-lesson-t1"><rect x="26" y="45" width="52" height="82" rx="4"/></clipPath>
+      <clipPath id="path-lesson-t2"><rect x="82" y="45" width="52" height="82" rx="4"/></clipPath>
+      <path d="M30 45h48v82H30a4 4 0 0 1-4-4V49a4 4 0 0 1 4-4z" fill="#e6deff"/><path d="M82 45h48a4 4 0 0 1 4 4v74a4 4 0 0 1-4 4H82z" fill="#fff"/>
+      <g clip-path="url(#path-lesson-t1)"><g transform="translate(-19 -7) scale(1.37)"><g transform="translate(52 0)"><path d="M-15 66a15 16 0 0 1 30 0c0 9 2 15 4 21h-38c2-6 4-12 4-21z" fill="#5a31ee"/><path d="M-20 98c0-12 8-18 20-18s20 6 20 18z" fill="#8f70fd"/><path d="M-5 74H5v7a5 5 0 0 1-10 0z" fill="#f7cdb9"/><circle cy="67" r="11.5" fill="#ffe1d2"/><path d="M-12.5 67c0-19 25-19 25 0-6-1-11-4-14-8-2 4-6 7-11 8z" fill="#5a31ee"/></g>
+      </g></g>
+      <g clip-path="url(#path-lesson-t2)"><g transform="translate(-40 -7) scale(1.37)"><g transform="translate(108 0)"><path d="M-20 98c0-12 8-18 20-18s20 6 20 18z" fill="#c9bcfb"/><path d="M-5 74H5v7a5 5 0 0 1-10 0z" fill="#f7cdb9"/><circle cy="67" r="11.5" fill="#ffe1d2"/><path d="M-12.5 65c-1-19 26-19 25 0-4 0-7-2-9-5-5 4-10 5-16 5z" fill="#32159f"/></g>
+      </g></g>
+      <path d="M6 134h148v3a9 9 0 0 1-9 9H15a9 9 0 0 1-9-9z" fill="#c9bcfb"/><path d="M64 134h32a5 5 0 0 1-5 4H69a5 5 0 0 1-5-4z" fill="#8f70fd"/><path d="M118 14h26a9 9 0 0 1 9 9v10a9 9 0 0 1-9 9h-12l-10 9v-9h-4a9 9 0 0 1-9-9V23a9 9 0 0 1 9-9z" fill="#dfff00"/>
+    </symbol>
+    <symbol id="path-mailbox" viewBox="0 0 160 130">
+      <g transform="translate(-16 -14) scale(1.2)"><ellipse cx="80" cy="114" rx="46" ry="5" fill="#8f78e6" opacity=".22"/><path d="M72 84h16v30H72z" fill="#c9bcfb"/><path d="M118 50V14" stroke="#5a31ee" stroke-width="5" stroke-linecap="round"/><path d="M118 12h22v14h-22z" fill="#dfff00"/><path d="M34 52a28 28 0 0 1 28-28h40a28 28 0 0 1 28 28v30a5 5 0 0 1-5 5H39a5 5 0 0 1-5-5z" fill="#7a54fb"/><path d="M34 52a26 28 0 0 1 52 0v35H39a5 5 0 0 1-5-5z" fill="#8f70fd"/>
+      <rect x="42" y="58" width="36" height="5" rx="2.5" fill="#32159f"/><path d="M45 60V41a3 3 0 0 1 3-3h24a3 3 0 0 1 3 3v19z" fill="#fff"/><path d="M46 40l14 11 14-11" fill="none" stroke="#c9bcfb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </symbol>
+  </defs>
+</svg>
 
-        <div class="onboarding-visual" aria-hidden="true">
-          <span class="spark spark--one">✦</span>
-          <span class="spark spark--two">✦</span>
-          <span class="spark spark--three">✦</span>
-          <img src="/assets/images/onboarding-hero.png" alt="" />
-        </div>
-
-        <div class="onboarding-actions">
-          <div class="primary-action-wrap">
-            <button class="primary-cta" id="create-class-button" type="button"><span aria-hidden="true">＋</span> Создать первый класс</button>
-            <small>Это займёт меньше минуты</small>
+<section class="home-path" aria-labelledby="path-title">
+        <div class="home-path__scene">
+          <svg viewBox="0 0 1120 496" aria-hidden="true">
+            <rect width="1120" height="496" fill="url(#path-sky)"/>
+            <g transform="translate(672 50)"><use class="cloud" href="#path-cloud"/></g>
+            <g transform="translate(985 70) scale(1.05)"><use class="cloud" href="#path-cloud"/></g>
+            <path d="M0 262C180 190 330 262 520 224S860 120 1120 176V496H0z" fill="#e2d9ff"/>
+            <use href="#path-tree" transform="translate(1010 196) scale(0.8)" fill="#b7a2ff"/><use href="#path-tree" transform="translate(1052 208) scale(1.05)" fill="#a48bff"/><use href="#path-tree" transform="translate(655 222) scale(0.6)" fill="#c0aefd"/><use href="#path-tree" transform="translate(684 226) scale(0.8)" fill="#b19bff"/>
+            <path d="M0 306C150 232 420 250 610 226S930 188 1120 232V496H0z" fill="#d6cbff"/>
+            <path d="M0 372C240 316 420 346 640 330S960 290 1120 318V496H0z" fill="#efeaff"/>
+            <path d="M0 436C240 396 470 414 680 402S980 384 1120 396V497H0z" fill="#fdfcff"/>
+            <use href="#path-tree" transform="translate(272 398) scale(0.62)" fill="#b19bff"/><use href="#path-tree" transform="translate(300 404) scale(0.85)" fill="#a48bff"/><use href="#path-tree" transform="translate(806 392) scale(0.8)" fill="#b19bff"/><use href="#path-tree" transform="translate(538 398) scale(0.7)" fill="#c0aefd"/>
+            <use class="road-edge" href="#path-road"/>
+            <use class="road-top" href="#path-road"/>
+            <path class="road-walk is-walked" pathLength="1" d="M850 212C850 306 640 262 440 262C250 262 34 268 34 366C34 428 78 448 135 448"/>
+            <path class="road-walk" pathLength="1" d="M135 448C205 448 316 478 402 448"/>
+            <path class="road-walk" pathLength="1" d="M402 448C480 424 590 423 669 448"/>
+            <path class="road-walk" pathLength="1" d="M669 448C750 474 855 473 936 448"/>
+            <use class="road-dash" href="#path-road"/>
+            <use href="#path-library" x="66" y="304" width="138" height="130"/>
+            <use href="#path-materials" x="333" y="304" width="138" height="130"/>
+            <use href="#path-klass" x="600" y="304" width="138" height="130"/>
+            <use href="#path-lesson" x="867" y="304" width="138" height="130"/>
+            <use href="#path-gift" x="752" y="34" width="196" height="196"/>
+            <g class="pin is-now" transform="translate(135 448)"><circle r="19"/><text y="6.5">1</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
+            <g class="pin" transform="translate(402 448)"><circle r="19"/><text y="6.5">2</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
+            <g class="pin" transform="translate(669 448)"><circle r="19"/><text y="6.5">3</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
+            <g class="pin" transform="translate(936 448)"><circle r="19"/><text y="6.5">4</text><path d="M-7.5 .5l5 5.5 10-11"/></g>
+          </svg>
+          <div class="home-path__gift">
+            <h2 id="path-title">{{GIFT_TITLE}}</h2>
+            <p>{{GIFT_TEXT}}</p>
+            {{GIFT_ACTION}}
+            <svg class="home-path__gift-art" aria-hidden="true"><use href="#path-gift" width="172" height="172"/></svg>
           </div>
-          <a class="secondary-cta" href="/library.html">Открыть библиотеку уроков</a>
         </div>
+
+        <ol class="home-path__stops">
+        <li class="home-path__stop is-now">
+          <svg class="home-path__road home-path__road--in" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-in"/><use class="road-top" href="#path-leg-in"/><use class="road-walk is-walked" href="#path-leg-in"/><use class="road-dash" href="#path-leg-in"/></svg>
+          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-right"/><use class="road-top" href="#path-leg-right"/><use class="road-walk" href="#path-leg-right"/><use class="road-dash" href="#path-leg-right"/></svg>
+          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-library" width="136" height="127"/><g class="pin is-now" transform="translate(68 130)"><circle r="19"/><text y="6.5">1</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
+          <h3>Выберите урок</h3>
+          <p>Посмотрите готовые уроки и прикиньте программу для ученика. Каждую неделю добавляем минимум два новых.</p>
+          <a class="home-path__go" href="/library.html">Открыть библиотеку</a>
+        </li>
+        <li class="home-path__stop">
+          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-left"/><use class="road-top" href="#path-leg-left"/><use class="road-walk" href="#path-leg-left"/><use class="road-dash" href="#path-leg-left"/></svg>
+          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-materials" width="136" height="127"/><g class="pin" transform="translate(68 130)"><circle r="19"/><text y="6.5">2</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
+          <h3>Настройте под ученика</h3>
+          <p><small>По желанию.</small> Добавьте урок в свои материалы и поменяйте тексты, картинки и задания.</p>
+          <a class="home-path__go" href="/my-lessons">Мои материалы</a>
+        </li>
+        <li class="home-path__stop">
+          <svg class="home-path__road" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use class="road-edge" href="#path-leg-right"/><use class="road-top" href="#path-leg-right"/><use class="road-walk" href="#path-leg-right"/><use class="road-dash" href="#path-leg-right"/></svg>
+          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-klass" width="136" height="127"/><g class="pin" transform="translate(68 130)"><circle r="19"/><text y="6.5">3</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
+          <h3>Назначьте занятие</h3>
+          <p>Создайте класс и выберите время. Ученик войдёт по постоянной ссылке, без регистрации.</p>
+          <button class="home-path__go" id="create-class-button" type="button">Создать класс</button>
+        </li>
+        <li class="home-path__stop">
+          <svg class="home-path__art" viewBox="0 0 136 150" aria-hidden="true"><use href="#path-lesson" width="136" height="127"/><g class="pin" transform="translate(68 130)"><circle r="19"/><text y="6.5">4</text><path d="M-7.5 .5l5 5.5 10-11"/></g></svg>
+          <h3>Проведите занятие</h3>
+          <p>Видеозвонок, доска и задания в одном окне. Ответы ученика вы видите сразу.</p>
+          <a class="home-path__go" href="/schedule">Открыть расписание</a>
+        </li>
+        </ol>
+
+        <section class="home-path__order" aria-labelledby="order-title">
+          <svg class="home-path__branch" viewBox="0 0 30 250" aria-hidden="true"><path d="M12 0C32 60 0 110 14 160S24 220 12 250"/></svg>
+          <svg class="home-path__mailbox" viewBox="0 0 160 130" aria-hidden="true"><use href="#path-mailbox"/></svg>
+          <div>
+            <h3 id="order-title">Не нашли подходящий урок?</h3>
+            <p>Опишите ученика и тему. Мы вручную соберём урок с красивыми материалами и за 24 часа положим его в «Мои материалы».</p>
+          </div>
+          <button class="home-path__go" type="button" aria-controls="support-chat" aria-expanded="false" data-support-chat-open>Заказать урок</button>
+        </section>
       </section>
 
       <section class="library-panel" aria-labelledby="library-title">

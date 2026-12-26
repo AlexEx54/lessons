@@ -38,6 +38,27 @@ test('home renders authenticated teacher profile data', async () => {
   assert.doesNotMatch(html, /id="new-lesson-modal"/);
 });
 
+test('home leads a new teacher along the path and shows what access they have today', async () => {
+  const user = { id: 'teacher-1', displayName: 'Анна', email: 'anna@example.com', role: 'teacher' };
+  const renderGift = async tariff => {
+    const html = await renderAppPage('home', { user: { ...user, tariff } });
+    return html.match(/<div class="home-path__gift">([\s\S]*?)<svg/)[1];
+  };
+  const html = await renderAppPage('home', { user: { ...user, tariff: { status: 'trial', daysLeft: 14 } } });
+  const path = html.match(/<section class="home-path"[\s\S]*?<section class="library-panel"/)[0];
+
+  assert.match(html, /Добро пожаловать, <span data-user-name>Анна<\/span>!/);
+  assert.deepEqual([...path.matchAll(/<a class="home-path__go" href="([^"]+)"/g)].map(match => match[1]), ['/library.html', '/my-lessons', '/schedule']);
+  assert.match(path, /id="create-class-button" type="button">Создать класс/);
+  assert.match(path, /data-support-chat-open>Заказать урок/);
+
+  assert.match(await renderGift({ status: 'trial', daysLeft: 14 }), /14 дней в подарок/);
+  assert.match(await renderGift({ status: 'trial', daysLeft: 2 }), /Ещё 2 дня бесплатно/);
+  assert.match(await renderGift({ status: 'expired', daysLeft: 0 }), /Продолжите с подпиской[\s\S]*href="\/settings\?tab=subscription"/);
+  assert.match(await renderGift({ status: 'active', subscriptionEndsAt: '2027-05-01T12:00:00.000Z', daysLeft: 100 }), /Подписка активна[\s\S]*до 01\.05\.2027/);
+  assert.match(await renderGift(null), /Весь EasyClass открыт/);
+});
+
 test('teacher reaches video calls from the sidebar and both profile menus and gets waiting-student alerts', async () => {
   const html = await renderAppPage('home', {
     user: { displayName: 'Анна', email: 'anna@example.com', role: 'teacher' },

@@ -1,0 +1,603 @@
+/* The new teacher's path: the scene, four stops and a side path to ordering a lesson.
+   In a narrow container the scene gives way to a road that winds between the stops. */
+.home-path-symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.home-path {
+  container-type: inline-size;
+  overflow: hidden;
+  border: 1px solid rgba(91, 65, 182, 0.12);
+  border-radius: 22px;
+  background: #fdfcff;
+  box-shadow: var(--shadow);
+}
+
+.home-path h2,
+.home-path h3 {
+  letter-spacing: -0.03em;
+}
+
+.home-path p {
+  color: #55577f;
+}
+
+.home-path__scene {
+  position: relative;
+}
+
+.home-path__scene > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.home-path__gift {
+  position: absolute;
+  top: 8%;
+  left: 3.6%;
+  width: 60%;
+}
+
+.home-path__gift h2 {
+  margin-bottom: 12px;
+  font-size: clamp(34px, 4.3cqw, 50px);
+  line-height: 1.04;
+}
+
+.home-path__gift p {
+  max-width: 470px;
+  font-size: clamp(15px, 1.55cqw, 17.5px);
+  line-height: 1.5;
+}
+
+.home-path__gift .home-path__go {
+  margin-top: 14px;
+}
+
+.home-path__gift-art {
+  display: none;
+}
+
+.home-path__stops {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+  margin: 0;
+  padding: 14px 40px 36px;
+  list-style: none;
+}
+
+.home-path__stop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.home-path__stop h3 {
+  margin-bottom: 8px;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.home-path__stop p {
+  margin-bottom: 18px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.home-path__stop p small {
+  display: inline-block;
+  margin-bottom: 2px;
+  color: var(--purple);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.home-path__stop .home-path__go {
+  margin-top: auto;
+}
+
+.home-path__stop .home-path__art,
+.home-path__stop .home-path__road {
+  display: none;
+}
+
+.home-path__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  color: var(--purple);
+  background: #efeaff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transition: transform 0.16s, background 0.16s, box-shadow 0.16s;
+}
+
+.home-path__go:hover {
+  transform: translateY(-2px);
+  background: #e5dcff;
+}
+
+.is-now .home-path__go {
+  color: var(--ink);
+  background: linear-gradient(105deg, #dfff00, #caff00);
+  box-shadow: 0 10px 24px rgba(184, 221, 0, 0.3);
+}
+
+.pin circle {
+  fill: #fff;
+  stroke: #b9a7fa;
+  stroke-width: 3;
+}
+
+.pin text {
+  fill: var(--purple);
+  font: 800 18px Inter, sans-serif;
+  text-anchor: middle;
+}
+
+.pin path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+
+.pin.is-now circle {
+  fill: var(--lime);
+  stroke: #fff;
+}
+
+.pin.is-now text {
+  fill: var(--ink);
+}
+
+.pin.is-done circle {
+  fill: var(--purple);
+  stroke: #fff;
+}
+
+.pin.is-done text {
+  visibility: hidden;
+}
+
+.pin.is-done path {
+  visibility: visible;
+}
+
+.road-edge,
+.road-top,
+.road-walk,
+.road-dash {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.road-edge {
+  stroke: #c6b7fb;
+  stroke-width: 36;
+}
+
+.road-top {
+  stroke: #fff;
+  stroke-width: 29;
+}
+
+.road-walk {
+  stroke: #7a54fb;
+  stroke-width: 29;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.road-dash {
+  stroke: #c9bcfb;
+  stroke-width: 2.6;
+  stroke-dasharray: 9 12;
+}
+
+.road-walk.is-walked {
+  stroke-dashoffset: 0;
+  animation: walk 1.3s ease-out;
+}
+
+.home-path__order {
+  position: relative;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 28px;
+  margin: 0 24px 24px;
+  padding: 20px 30px 20px 26px;
+  border-radius: 18px;
+  background: #f1edff;
+}
+
+.home-path__order > svg {
+  width: 150px;
+  height: auto;
+}
+
+.home-path__order h3 {
+  margin-bottom: 6px;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.home-path__order p {
+  max-width: 540px;
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+
+.home-path__gift .home-path__go,
+.home-path__order .home-path__go {
+  color: #fff;
+  background: var(--purple);
+}
+
+.home-path__gift .home-path__go:hover,
+.home-path__order .home-path__go:hover {
+  background: var(--purple-dark);
+}
+
+/* The side path runs in the gap between the first two stops. */
+.home-path__order > .home-path__branch {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  left: calc(25% - 15px);
+  width: 30px;
+  height: 280px;
+  overflow: visible;
+}
+
+.home-path__branch path {
+  fill: none;
+  stroke: #a994fb;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 10;
+}
+
+.lid {
+  transform-box: fill-box;
+  transform-origin: 20% 100%;
+  animation: lid 5s ease-in-out 1.2s infinite;
+}
+
+.spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: spark 5s ease-out 1.2s infinite;
+}
+
+.spark:nth-of-type(2n) {
+  animation-delay: 1.32s;
+}
+
+.cloud {
+  animation: drift 26s ease-in-out infinite alternate;
+}
+
+@keyframes walk {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes lid {
+  0%,
+  62%,
+  100% {
+    transform: none;
+  }
+
+  68% {
+    transform: translateY(-13px) rotate(-7deg);
+  }
+
+  76% {
+    transform: translateY(-9px) rotate(4deg);
+  }
+
+  84% {
+    transform: none;
+  }
+
+  88% {
+    transform: translateY(-3px);
+  }
+
+  92% {
+    transform: none;
+  }
+}
+
+@keyframes spark {
+  0%,
+  64% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.3);
+  }
+
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+
+  86% {
+    opacity: 1;
+  }
+
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(26px);
+  }
+}
+
+@container (max-width: 1000px) {
+  .home-path__stops {
+    gap: 24px;
+    padding-inline: 24px;
+  }
+
+  .home-path__order > .home-path__branch {
+    left: calc(25% - 20px);
+  }
+
+  .home-path__stop h3 {
+    font-size: 18px;
+  }
+
+  .home-path__stop .home-path__go {
+    padding-inline: 10px;
+    font-size: 14.5px;
+  }
+}
+
+@container (max-width: 819px) {
+  .home-path__scene > svg {
+    display: none;
+  }
+
+  .home-path__gift {
+    position: static;
+    width: auto;
+    padding: 26px 22px 0;
+    text-align: center;
+    background: linear-gradient(#e6deff, #f1ecff 55%, #fdfcff);
+  }
+
+  .home-path__gift h2 {
+    font-size: clamp(31px, 9cqw, 44px);
+  }
+
+  .home-path__gift p {
+    margin: 0 auto;
+    font-size: 16px;
+  }
+
+  .home-path__gift-art {
+    display: block;
+    width: 172px;
+    height: 172px;
+    margin: 6px auto 0;
+    overflow: visible;
+    position: relative;
+    z-index: 2;
+  }
+
+  .home-path__stops {
+    display: block;
+    width: min(100%, 560px);
+    margin: 0 auto;
+    padding: 0 14px 10px;
+  }
+
+  .home-path__stop:first-child {
+    margin-top: 64px;
+  }
+
+  .home-path__stop {
+    position: relative;
+    min-height: 190px;
+    padding: 32px 0 88px calc(20% + 80px);
+  }
+
+  .home-path__stop:nth-child(even) {
+    padding: 32px calc(20% + 80px) 88px 4px;
+  }
+
+  .home-path__stop:nth-child(4) {
+    padding-bottom: 26px;
+  }
+
+  .home-path__stop h3 {
+    font-size: 20px;
+  }
+
+  .home-path__stop .home-path__go {
+    margin-top: 0;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+
+  .home-path__stop .home-path__art {
+    position: absolute;
+    z-index: 2;
+    top: 12px;
+    left: 0;
+    display: block;
+    width: 136px;
+    height: 150px;
+    overflow: visible;
+  }
+
+  .home-path__stop:nth-child(odd) .home-path__art {
+    left: calc(20% - 68px);
+  }
+
+  .home-path__stop:nth-child(even) .home-path__art {
+    right: calc(20% - 68px);
+    left: auto;
+  }
+
+  .home-path__stop .home-path__road {
+    position: absolute;
+    top: 142px;
+    left: 0;
+    display: block;
+    width: 100%;
+    height: calc(100% - 126px);
+    overflow: visible;
+  }
+
+  .home-path__stop .home-path__road--in {
+    top: -76px;
+    height: 96px;
+  }
+
+  .home-path__stop h3,
+  .home-path__stop p,
+  .home-path__stop .home-path__go {
+    position: relative;
+    z-index: 1;
+  }
+
+  .road-edge {
+    stroke-width: 27;
+  }
+
+  .road-top,
+  .road-walk {
+    stroke-width: 21;
+  }
+
+  .road-dash {
+    stroke-width: 2;
+    stroke-dasharray: 6 9;
+  }
+
+  .home-path__stop .road-walk {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    visibility: hidden;
+  }
+
+  .home-path__stop .road-walk.is-walked {
+    visibility: visible;
+  }
+
+  .home-path__order {
+    grid-template-columns: 112px minmax(0, 1fr);
+    margin: 0 12px 12px;
+    padding: 18px;
+  }
+
+  .home-path__order > svg {
+    width: 112px;
+  }
+
+  .home-path__order p,
+  .home-path__order .home-path__go {
+    grid-column: 1 / -1;
+  }
+
+  .home-path__order div {
+    display: contents;
+  }
+
+  .home-path__order h3 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  .home-path__order > .home-path__branch {
+    display: none;
+  }
+}
+
+@container (max-width: 339px) {
+  .home-path__stops {
+    padding-inline: 10px;
+  }
+
+  .home-path__stop {
+    padding-left: 106px;
+  }
+
+  .home-path__stop:nth-child(even) {
+    padding-right: 106px;
+  }
+
+  .home-path__stop .home-path__art {
+    width: 104px;
+    height: 115px;
+    top: 30px;
+  }
+
+  .home-path__stop:nth-child(odd) .home-path__art {
+    left: calc(20% - 52px);
+  }
+
+  .home-path__stop:nth-child(even) .home-path__art {
+    right: calc(20% - 52px);
+  }
+
+  .home-path__stop .home-path__go {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+
+  .home-path__order {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 8px 14px;
+    padding: 16px;
+  }
+
+  .home-path__order > svg {
+    width: 84px;
+  }
+
+  .home-path__order h3 {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .home-path {
+    border-radius: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lid,
+  .spark,
+  .cloud,
+  .road-walk.is-walked {
+    animation: none;
+  }
+
+  .home-path__go {
+    transition: none;
+  }
+}
