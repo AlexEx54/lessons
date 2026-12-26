@@ -12,6 +12,7 @@ const { openDatabase } = require('../lib/db.js');
 const { completeLessonDraft, createLessonDraft } = require('../lib/lesson-draft-store.js');
 const { createLessonOrder, deliverLessonOrder, listOpenOrders } = require('../lib/lesson-order-store.js');
 const { findLibraryLesson, publishLesson } = require('../lib/library-store.js');
+const { lessonReadyLetter } = require('../lib/lesson-ready-letter.js');
 const { mediaPath } = require('../lib/media-store.js');
 const { listNotifications } = require('../lib/notification-store.js');
 const { createSession } = require('../lib/session-store.js');
@@ -53,8 +54,9 @@ test('a draft becomes a lesson of the teacher who ordered it and closes the orde
     [[first, 'anna', 'A2', '12–14 лет', 'Комиксы'], [second, 'boris', 'A2', '12–14 лет', 'Комиксы']]);
 
   const delivery = await deliverLessonOrder(first, admin, input, files);
-  assert.deepEqual(delivery, { lessonId: delivery.lessonId, title: 'Superhero comics', teacherName: 'anna', email: 'anna@example.com' });
+  assert.deepEqual(delivery, { lessonId: delivery.lessonId, title: 'Superhero comics', cover: delivery.cover, teacherName: 'anna', email: 'anna@example.com' });
   const lesson = findTeacherLesson(delivery.lessonId, anna.id, database);
+  assert.equal(delivery.cover, lesson.cover);
   assert.deepEqual([lesson.title, lesson.age, lesson.level, lesson.grammar_point, lesson.topic, lesson.source_lesson_id, lesson.content.meta.title],
     ['Superhero comics', '12-14', 'A2', 'will-future', 'Комиксы', null, 'Superhero comics']);
   for (const address of [lesson.cover, lesson.content.stages[0].content[0].audioSrc]) {
@@ -132,14 +134,37 @@ test('only an admin delivers over HTTP and the letter goes only to a teacher who
   const { delivery } = await (await deliver(admin, asked)).json();
   assert.equal(delivery.emailed, true);
   assert.equal(delivery.email, undefined);
-  const [{ recipients, text }] = await mail;
+  const [{ recipients, text, source }] = await mail;
   assert.deepEqual(recipients, ['anna@example.com']);
   assert.match(text, new RegExp(`«Superhero comics»[^]*https://www\\.easyclass-edu\\.ru/my-lessons/${delivery.lessonId}`));
   assert.equal(smtp.messages.length, 1);
+  assert.match(source, /Content-Type: text\/html/);
+  assert.match(source, /Content-Id: <logo>/i);
+  assert.match(source, /Content-Id: <cover>/i);
 
   const { lesson } = await (await fetch(`${base}/api/teacher-lessons/${delivery.lessonId}`, { headers: headers(anna) })).json();
   assert.equal((await fetch(base + lesson.cover, { headers: headers(anna) })).status, 200);
   assert.equal((await fetch(base + lesson.cover, { headers: headers(boris) })).status, 404);
+});
+
+test('the letter shows the cover and opens the lesson, and does without a cover it cannot read', async t => {
+  const { admin, anna, order, input, files } = fixture(t);
+  const title = 'Heroes <b> & "villains"';
+  const lesson = await deliverLessonOrder(order(anna), admin, { ...input, title }, files);
+  const address = `https://www.easyclass-edu.ru/my-lessons/${lesson.lessonId}`;
+  const letter = await lessonReadyLetter(lesson, address, files.mediaDirectory);
+  const { document } = new JSDOM(letter.html).window;
+  assert.ok(letter.text.includes(`«${title}»`) && letter.text.includes(address));
+  assert.ok(document.body.textContent.includes(`«${title}»`), 'the title is shown as text');
+  assert.deepEqual([...document.querySelectorAll('a')].map(link => [link.href, link.textContent]), [[address, ''], [address, 'Открыть урок']]);
+  assert.deepEqual([...document.images].map(image => image.getAttribute('src')), letter.attachments.map(({ cid }) => `cid:${cid}`));
+  const cover = letter.attachments.find(({ cid }) => cid === 'cover').content;
+  assert.equal(cover.subarray(0, 3).toString('hex'), 'ffd8ff', 'JPEG');
+
+  t.mock.method(console, 'error', () => {});
+  const plain = await lessonReadyLetter({ ...lesson, cover: '/assets/images/old.png' }, address, files.mediaDirectory);
+  assert.deepEqual(plain.attachments.map(({ cid }) => cid), ['logo']);
+  assert.doesNotMatch(plain.html, /cid:cover/);
 });
 
 const PROGRAM = { grammar: [{ key: 'will-future', level: 'A2', title: 'Will', hint: 'future' }], seasons: [] };

@@ -21,7 +21,7 @@ async function startSmtp(t) {
         const message = data.join('\n');
         const plain = message.match(/Content-Type: text\/plain[^]*?\n\n([^]*?)(?:\n--|$)/)[1];
         const text = Buffer.from(plain, 'base64').toString();
-        const mail = { recipients, text };
+        const mail = { recipients, text, source: message };
         inbox.messages.push(mail);
         data = null;
         socket.once('close', () => inbox.emit('mail', mail));
