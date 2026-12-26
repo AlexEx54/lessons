@@ -53,7 +53,7 @@
 .start :where(.island) { width: clamp(186px, 21cqw, 224px); }
 .start:not(.start--trial) .island {
   width: clamp(155px, 18cqw, 198px);
-  background: url('/assets/images/home/key.webp') center / contain no-repeat;
+  background: url('/assets/images/home/star-key.webp') center / contain no-repeat;
 }
 .start--expired { padding-block: 3cqw 46px; }
 .start--expired .island { align-self: end; margin-bottom: 12px; }
@@ -107,7 +107,8 @@
 .shortcut:hover strong { text-decoration: underline; }
 @media (prefers-reduced-motion:no-preference) {
   .start .island { animation: hover-island 4.4s ease-in-out infinite; }
-  @keyframes hover-island { 50% { transform: translateY(-7px) rotate(3deg); } }
+  .start--trial .island { --island-tilt: 3deg; }
+  @keyframes hover-island { 50% { transform: translateY(-7px) rotate(var(--island-tilt, 0deg)); } }
 }
 .lesson-order {
   position: fixed; width: min(490px, 94vw); max-height: 92dvh; border: none; color: var(--ink);
