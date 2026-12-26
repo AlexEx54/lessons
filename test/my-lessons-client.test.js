@@ -46,7 +46,7 @@ async function openMyLessons(answer) {
   };
 }
 
-test('an empty page leads to the library; a failed load can be repeated', async () => {
+test('an empty page offers a custom lesson and the library; a failed load can be repeated', async () => {
   let fail = true;
   const page = await openMyLessons(() => (fail ? { status: 500, error: 'Сломалось' } : { lessons: [] }));
   assert.equal(page.byId('status').textContent, 'Сломалось');
@@ -56,6 +56,7 @@ test('an empty page leads to the library; a failed load can be repeated', async 
   await settle();
   assert.equal(page.byId('status').textContent, '');
   assert.equal(page.byId('empty').hidden, false);
+  assert.ok(page.byId('empty').querySelector('[data-lesson-order-open]'));
   assert.equal(page.byId('empty').querySelector('a').getAttribute('href'), '/library.html');
   assert.equal(page.byId('search-field').hidden, true);
 });
@@ -68,6 +69,7 @@ test('lessons are searched, copied, renamed and deleted from their cards', async
     return { deleted: true };
   });
   assert.deepEqual(page.titles(), ['<i>Ёлка</i>', 'Heroes']);
+  assert.ok(page.document.querySelector('.my-lessons-heading [data-lesson-order-open]'));
   assert.match(page.document.querySelector('.plan-mark--planned').textContent, /^Занятие 3 января 2020/);
   const planned = [];
   page.window.ClassModal = { open: options => planned.push(options) };

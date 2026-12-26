@@ -7,6 +7,7 @@
   const empty = byId('my-lessons-empty');
   const grid = byId('my-lessons-grid');
   const searchField = byId('my-lessons-search-field');
+  const tools = document.querySelector('.my-lessons-heading__tools'), heading = tools.parentElement;
   const search = byId('my-lessons-search');
   const renameDialog = byId('my-lessons-rename-dialog');
   const renameInput = byId('my-lessons-rename-input');
@@ -72,6 +73,8 @@
     const found = lessons.filter(lesson => searchText(lesson).includes(searchKey(query)));
     empty.hidden = lessons.length > 0;
     searchField.hidden = !lessons.length;
+    const actions = empty.hidden ? heading : empty.querySelector('.page-empty');
+    if (tools.parentElement !== actions) actions.append(tools);
     grid.hidden = !found.length;
     grid.replaceChildren(...found.map(lessonCard));
     status.textContent = lessons.length && !found.length ? `Уроков по запросу «${query}» не нашлось.` : '';

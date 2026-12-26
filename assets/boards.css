@@ -7,9 +7,6 @@
 .boards-status { margin-top: 20px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .boards-status:empty { display: none; }
 #boards-retry { margin-top: 14px; }
-.boards-empty { display: grid; gap: 10px; max-width: 560px; margin-top: 24px; }
-.boards-empty h3 { font-size: 18px; }
-.boards-empty p { color: var(--muted); font-size: 14px; line-height: 1.6; }
 
 .boards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin-top: 20px; }
 .board-card { position: relative; display: flex; flex-direction: column; padding: 10px 10px 14px; border: 1px solid var(--line); border-radius: 18px; background: #fff; transition: border-color 0.16s ease, box-shadow 0.16s ease; }

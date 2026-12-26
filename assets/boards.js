@@ -3,6 +3,7 @@
   'use strict';
   const byId = id => document.getElementById(id);
   const status = byId('boards-status'), retry = byId('boards-retry'), empty = byId('boards-empty'), grid = byId('boards-grid');
+  const createButton = byId('boards-create'), heading = createButton.parentElement;
   const nameDialog = byId('boards-name-dialog'), nameInput = byId('boards-name-input');
   const confirmDialog = byId('boards-confirm-dialog');
   const menu = window.LessonCard.createMenu();
@@ -82,6 +83,8 @@
 
   function render() {
     empty.hidden = boards.length > 0;
+    const actions = empty.hidden ? heading : empty.querySelector('.page-empty');
+    if (createButton.parentElement !== actions) actions.append(createButton);
     grid.hidden = !boards.length;
     grid.replaceChildren(...boards.map(boardCard));
     status.textContent = '';
@@ -172,7 +175,7 @@
     confirmDialog.querySelector('[data-close]').focus();
   }
 
-  byId('boards-create').addEventListener('click', () => askName({ title: 'Новая доска', action: 'Создать', submit: create }));
+  createButton.addEventListener('click', () => askName({ title: 'Новая доска', action: 'Создать', submit: create }));
   retry.addEventListener('click', load);
   // The browser may bring the page back from its cache after the teacher has drawn on a board.
   window.addEventListener('pageshow', event => { if (event.persisted) load(); });

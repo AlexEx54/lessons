@@ -2,7 +2,7 @@
   <header class="boards-heading">
     <div>
       <h2 id="boards-title">Мои доски</h2>
-      <p>Отправьте ученику ссылку: он откроет доску без регистрации, и вы сможете рисовать вместе</p>
+      <p>Отправьте ученику ссылку, и он откроет доску без регистрации.</p>
     </div>
     <button class="page-action page-action--primary" id="boards-create" type="button">Новая доска</button>
   </header>
@@ -10,9 +10,19 @@
   <p class="boards-status" id="boards-status" role="status">Загружаем доски…</p>
   <button class="page-action" id="boards-retry" type="button" hidden>Попробовать ещё раз</button>
 
-  <div class="boards-empty" id="boards-empty" hidden>
-    <h3>Здесь появятся ваши доски</h3>
-    <p>Заведите по доске на каждого ученика, например «Маша». Всё, что вы на ней напишете, сохранится, и к следующему занятию подойдёт та же ссылка.</p>
+  <div id="boards-empty" hidden>
+    <div class="page-empty">
+      <img src="/assets/images/empty-boards.svg" alt="" width="176" height="128" loading="lazy" />
+      <h3>Доска по&nbsp;постоянной ссылке</h3>
+      <p>Создайте отдельную доску для ученика. На&nbsp;следующем занятии вы сможете продолжить с&nbsp;того же места.</p>
+    </div>
+    <aside class="page-hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 13l4-4 3 2 3-3"/></svg>
+      <div>
+        <h3>В каждом уроке есть своя доска</h3>
+        <p>Нажмите «Доска» на&nbsp;верхней панели урока. Ученик увидит доску без отдельной ссылки.</p>
+      </div>
+    </aside>
   </div>
 
   <div class="boards-grid" id="boards-grid" hidden></div>

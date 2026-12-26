@@ -2,21 +2,31 @@
   <header class="my-lessons-heading">
     <div>
       <h2 id="my-lessons-title">Мои материалы</h2>
-      <p>Ваши копии уроков из библиотеки. Правки видите только вы и ученики на ваших занятиях</p>
+      <p>Вы можете менять задания, тексты и картинки. Правки видите только вы и ваши ученики.</p>
     </div>
     <div class="my-lessons-heading__tools">
       <label class="search" id="my-lessons-search-field" hidden><span class="search-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.9" /><path d="M16.2 16.2 20 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" /></svg></span><span class="visually-hidden">Поиск в моих материалах</span><input id="my-lessons-search" type="search" placeholder="Найти урок" autocomplete="off" /></label>
-      <button class="page-action" type="button" aria-haspopup="dialog" data-lesson-order-open>Заказать урок</button>
+      <button class="page-action page-action--primary" type="button" aria-haspopup="dialog" data-lesson-order-open>Заказать урок</button>
     </div>
   </header>
 
   <p class="my-lessons-status" id="my-lessons-status" role="status">Загружаем материалы…</p>
   <button class="page-action" id="my-lessons-retry" type="button" hidden>Попробовать ещё раз</button>
 
-  <div class="my-lessons-empty" id="my-lessons-empty" hidden>
-    <h3>Здесь появятся ваши уроки</h3>
-    <p>Откройте библиотеку и нажмите «В мои материалы» на любом уроке. У вас появится своя копия: в ней можно менять тексты, задания, ответы, картинки и аудио.</p>
-    <a class="page-action page-action--primary" href="/library.html">Выбрать урок в библиотеке</a>
+  <div id="my-lessons-empty" hidden>
+    <div class="page-empty">
+      <img src="/assets/images/empty-materials.svg" alt="" width="176" height="128" loading="lazy" />
+      <h3>Урок для вашего ученика <span>за&nbsp;24&nbsp;часа</span></h3>
+      <p>Расскажите, чем увлекается ученик и&nbsp;что хотите отработать. Мы вручную подготовим урок с&nbsp;иллюстрациями и&nbsp;добавим его сюда.</p>
+    </div>
+    <aside class="page-hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+      <div>
+        <h3>Нужен готовый урок?</h3>
+        <p>Нажмите «В&nbsp;мои&nbsp;материалы» в&nbsp;библиотеке, чтобы сохранить свою копию.</p>
+      </div>
+      <a class="page-action" href="/library.html">Выбрать урок в библиотеке</a>
+    </aside>
   </div>
 
   <div class="lesson-grid" id="my-lessons-grid" hidden></div>

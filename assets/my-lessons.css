@@ -9,9 +9,6 @@
 #my-lessons-retry { margin-top: 14px; }
 .my-lessons .lesson-grid { margin-top: 20px; }
 .my-lessons .lesson-body h3 { overflow-wrap: anywhere; }
-.my-lessons-empty { display: grid; justify-items: start; gap: 10px; max-width: 560px; margin-top: 24px; }
-.my-lessons-empty h3 { font-size: 18px; }
-.my-lessons-empty p { margin-bottom: 6px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 @media (max-width: 760px) {
   .my-lessons { padding: 17px 13px; }
   .my-lessons-heading { flex-direction: column; align-items: stretch; }

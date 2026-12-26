@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 128" fill="none">
+  <defs>
+    <linearGradient id="frame" x2=".3" y2="1">
+      <stop stop-color="#bcaeff"/>
+      <stop offset="1" stop-color="#8769f6"/>
+    </linearGradient>
+    <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="5" r="1" fill="#e1dcfb"/>
+    </pattern>
+  </defs>
+  <ellipse cx="88" cy="114" rx="55" ry="5" fill="#f1eeff"/>
+  <path d="M66 83 51 113M106 82l15 31" stroke="#8872ea" stroke-width="8" stroke-linecap="round"/>
+  <g transform="rotate(-4 84 54)">
+    <rect x="27" y="19" width="114" height="76" rx="11" fill="#7153dd"/>
+    <rect x="27" y="16" width="114" height="76" rx="11" fill="url(#frame)"/>
+    <rect x="33" y="22" width="102" height="64" rx="6" fill="white"/>
+    <rect x="33" y="22" width="102" height="64" rx="6" fill="url(#dots)"/>
+    <path d="M47 64C55 49 75 32 78 42s-16 29-8 29 24-29 26-19-9 23 14 9" stroke="#7651f6" stroke-width="4" stroke-linecap="round"/>
+    <path d="M51 83h18" stroke="#f8b451" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(109 60) rotate(-35)">
+    <path d="M0 0 14-7h4V7h-4Z" fill="#ffda99"/>
+    <path d="M0 0 6-3v6Z" fill="#48388c"/>
+    <path d="M14-7h40a7 7 0 0 1 0 14H14Z" fill="#6240df"/>
+    <path d="M14-7h40a7 7 0 0 1 7 7H14Z" fill="#8867ff"/>
+    <path d="M47-7V7" stroke="#d7ccff" stroke-width="4"/>
+  </g>
+  <path d="M13 57q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9" fill="#ffc15c"/>
+  <circle cx="157" cy="79" r="3" fill="#b9a7ff"/>
+</svg>
