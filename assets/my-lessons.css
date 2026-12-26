@@ -9,9 +9,13 @@
 #my-lessons-retry { margin-top: 14px; }
 .my-lessons .lesson-grid { margin-top: 20px; }
 .my-lessons .lesson-body h3 { overflow-wrap: anywhere; }
+/* The menu still stands beside the page here, so the title and the tools take a row each. */
+@media (max-width: 1080px) {
+  .my-lessons-heading { flex-direction: column; align-items: stretch; }
+  .my-lessons-heading .search { flex-grow: 1; }
+}
 @media (max-width: 760px) {
   .my-lessons { padding: 17px 13px; }
-  .my-lessons-heading { flex-direction: column; align-items: stretch; }
   .my-lessons-heading__tools { flex-direction: column; align-items: stretch; }
   .my-lessons-heading .search { width: 100%; }
 }

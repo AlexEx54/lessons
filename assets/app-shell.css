@@ -230,6 +230,7 @@ p { margin: 0; }
   font-size: clamp(25px, 2.1vw, 33px);
   line-height: 1.1;
   letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 .welcome-row p {
@@ -949,6 +950,25 @@ p { margin: 0; }
   .brand__mark {
     width: 34px;
     height: 28px;
+  }
+
+  /* The greeting needs the room of the name and email.
+     They are only hidden from sight, as they name the button for screen readers. */
+  .account-actions { gap: 14px; }
+
+  .profile-button {
+    position: relative;
+    grid-template-columns: 62px 24px;
+    min-width: 0;
+  }
+
+  .profile-button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
