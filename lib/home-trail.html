@@ -43,21 +43,16 @@
     </div>
   </div>
   <aside class="custom-lesson" id="custom-lesson" aria-labelledby="custom-lesson-title" tabindex="-1">
-    <div class="custom-lesson__copy">
+    <div class="custom-lesson__heading">
+      <h3 id="custom-lesson-title">Урок на заказ</h3>
       <span class="custom-lesson__time">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
         За 24 часа
       </span>
-      <h3 id="custom-lesson-title">Урок на заказ</h3>
-      <p>Ученик обожает футбол? Разберём вчерашний матч и потренируем Past Simple.</p>
-      <p>Расскажите о его интересах и целях. Мы вручную подготовим урок с иллюстрациями и добавим его в «Мои материалы».</p>
-      <button class="route" type="button" aria-haspopup="dialog" aria-controls="lesson-order">Заказать урок <span aria-hidden="true">→</span></button>
     </div>
-    <div class="custom-lesson__art" aria-hidden="true">
-      <img src="/assets/images/home/football-book.webp" width="800" height="732" alt="" loading="lazy" />
-      <span>Past Simple</span>
-      <span>A2</span>
-    </div>
+    <p>Расскажите, что интересно ученику и чему он хочет научиться. Мы вручную подготовим урок с иллюстрациями и добавим его в «Мои материалы».</p>
+    <button class="route main" type="button" aria-haspopup="dialog" aria-controls="lesson-order">Заказать урок <span aria-hidden="true">→</span></button>
+    <img class="custom-lesson__art" src="/assets/images/home/quill-book.webp" width="660" height="529" alt="" loading="lazy" />
   </aside>
 </section>
 <dialog class="lesson-order" id="lesson-order" aria-labelledby="order-title">
@@ -65,10 +60,10 @@
   <h2 id="order-title">Урок на заказ</h2>
   <p>Скоро здесь можно будет заказать урок. Мы подготовим его вручную и добавим в «Мои материалы» в течение 24 часов.</p>
   <label>Для кого урок?
-    <input disabled placeholder="Например, для подростка 13 лет, A2" />
+    <input disabled placeholder="Например, 13 лет, A2" />
   </label>
   <label>Что хотите отработать?
-    <textarea disabled rows="4" placeholder="Ученик увлекается футболом. Хочется обсудить вчерашний матч и потренировать Past Simple."></textarea>
+    <textarea disabled rows="4" placeholder="Опишите тему, интересы ученика и цель занятия."></textarea>
   </label>
   <button class="route main" type="button" disabled>Отправить заявку</button>
 </dialog>

@@ -174,112 +174,63 @@ body:has(.lesson-order[open]) { overflow: hidden; }
 
 .custom-lesson {
   display: grid;
-  grid-template-columns: 58% 42%;
+  grid-template-columns: 63% 37%;
   align-items: center;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
+  justify-items: start;
   margin: 12px 3cqw 3cqw;
-  padding: 3.6cqw 4.8cqw;
+  padding: clamp(24px, 3cqw, 36px) 4.8cqw;
+  border: 2px solid white;
   border-radius: 24px;
-  color: white;
   background:
-    radial-gradient(ellipse 36% 100% at 84% 50%, #a697ff, transparent),
-    linear-gradient(120deg, #3920b9, #6135e9 59%, #8050fb);
-  box-shadow: 0 12px 30px #4721a729;
+    radial-gradient(ellipse 42% 100% at 82% 55%, #ffe8c9, transparent),
+    linear-gradient(110deg, #fff 30%, #fff6f5 65%, #fae3ff);
+  box-shadow: 0 8px 24px #4721a712;
   scroll-margin-block: 48px;
 }
-.custom-lesson::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 45%;
-  background: radial-gradient(circle, #ffffff52 1.4px, transparent 1.6px) 0 0 / 19px 19px;
-  mask-image: linear-gradient(90deg, transparent, black);
+.custom-lesson__heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.custom-lesson h3 {
+  font-size: clamp(24px, 3cqw, 34px);
+  letter-spacing: -.045em;
+  line-height: 1.16;
 }
 .custom-lesson__time {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  color: #f0ff95;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #eee7ff;
+  color: #5222c5;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 14px;
 }
-.custom-lesson h3 {
-  font-size: clamp(30px, 4.2cqw, 48px);
-  letter-spacing: -.05em;
-  line-height: 1.1;
-  margin: 8px 0 16px;
-}
-.custom-lesson p {
-  color: white;
-  font-size: clamp(15px, 1.55cqw, 18px);
-  max-width: 46ch;
-}
-.custom-lesson p + p { margin-top: 10px; }
-.custom-lesson .route {
-  margin-top: 22px;
-  background: var(--lime);
-  color: #21154d;
-  border: none;
-  font-weight: 750;
-}
-.custom-lesson .route:focus-visible { outline: 3px solid white; }
+.custom-lesson__time svg { max-width: 16px; }
+.custom-lesson p { margin: 12px 0 18px; max-width: 52ch; }
 .custom-lesson__art {
-  position: relative;
-  transform: rotate(-7deg);
-  margin-left: 8%;
-}
-.custom-lesson__art img {
-  width: 100%;
+  grid-area: 1 / 2 / 4;
+  justify-self: center;
+  width: min(22cqw, 244px);
   height: auto;
-  filter: drop-shadow(0 14px 14px #25006c66);
-}
-.custom-lesson__art span {
-  position: absolute;
-  bottom: 10%;
-  right: 4%;
-  padding: .5em .9em;
-  background: white;
-  border-radius: .8em;
-  color: #5024cb;
-  font-size: clamp(15px, 1.9cqw, 23px);
-  font-weight: 800;
-  letter-spacing: -.03em;
-  box-shadow: 0 5px 16px #2c064c38;
-  transform: rotate(12deg);
-}
-.custom-lesson__art span:last-child {
-  right: auto;
-  bottom: auto;
-  top: 20%;
-  left: -2%;
-  color: #352070;
-  background: var(--lime);
-  transform: rotate(-6deg);
-}
-@container (max-width: 690px) {
-  .custom-lesson { padding: 28px 4cqw; }
-  .custom-lesson__art span { font-size: 13px; }
+  filter: drop-shadow(0 10px 10px #76337226);
 }
 @container (max-width: 550px) {
   .custom-lesson {
-    grid-template-columns: 1fr;
-    margin: 6px 3cqw 3cqw;
-    padding: 0 5cqw 22px;
+    grid-template-columns: 1fr auto;
+    margin-top: 6px;
+    padding: 18px 5cqw;
     border-radius: 19px;
     background:
-      radial-gradient(ellipse 75% 39% at 55% 16%, #a697ff, transparent),
-      linear-gradient(140deg, #6236ed, #4324bb);
+      radial-gradient(ellipse 60% 48% at 88% 12%, #ffe8c9, transparent),
+      linear-gradient(25deg, white 40%, #fcedff);
   }
-  .custom-lesson::before { inset: 0 0 60%; }
-  .custom-lesson__art {
-    grid-row: 1;
-    width: min(69cqw, 240px);
-    justify-self: center;
-    margin: 2px 0;
-  }
-  .custom-lesson__art span { font-size: 14px; }
-  .custom-lesson h3 { font-size: 29px; margin-bottom: 12px; }
-  .custom-lesson__time { font-size: 14px; }
+  .custom-lesson__art { grid-row: 1; width: clamp(76px, 25cqw, 112px); }
+  .custom-lesson__heading { align-items: start; flex-direction: column; }
+  .custom-lesson h3 { font-size: clamp(21px, 6cqw, 26px); }
+  .custom-lesson__time { font-size: 13px; }
+  .custom-lesson p, .custom-lesson .route { grid-column: 1 / -1; }
 }
