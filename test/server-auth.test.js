@@ -93,7 +93,7 @@ test('search engines see only the public pages', async t => {
   const sitemap = await open('/sitemap.xml');
   assert.match(sitemap.headers.get('content-type'), /^application\/xml/);
   const addresses = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => new URL(address));
-  assert.deepEqual(addresses.map(address => address.pathname), ['/', '/terms', '/privacy', '/consent', '/games/numbers/']);
+  assert.deepEqual(addresses.map(address => address.pathname), ['/', '/terms', '/privacy', '/consent', '/games/numbers/', '/trenazhery/nepravilnye-glagoly']);
 
   for (const pathname of [...addresses.map(address => address.pathname), '/robots.txt', '/sitemap.xml', '/assets/images/landing/link-preview.jpg']) {
     const [page, head] = await Promise.all([open(pathname), open(pathname, 'HEAD')]);
@@ -108,7 +108,11 @@ test('search engines see only the public pages', async t => {
     assert.equal((await open(pathname)).headers.get('x-robots-tag'), 'noindex', pathname);
   }
 
-  for (const [second, main] of [['/index.html', '/'], ['/games/numbers', '/games/numbers/']]) {
+  for (const [second, main] of [
+    ['/index.html', '/'],
+    ['/games/numbers', '/games/numbers/'],
+    ['/trenazhery/nepravilnye-glagoly/', '/trenazhery/nepravilnye-glagoly'],
+  ]) {
     const answer = await open(second);
     assert.equal(answer.status, 301, second);
     assert.equal(answer.headers.get('location'), main);
