@@ -22,7 +22,9 @@
   <link rel="stylesheet" href="/assets/trainers/irregular-verbs/irregular-verbs.css">
   <script src="/assets/copy-text.js" defer></script>
   <script src="/assets/components/word-speech.js" defer></script>
-  <script src="/assets/trainers/irregular-verbs/verb-run.js" defer></script>
+  <script src="/assets/trainers/trainer-run.js" defer></script>
+  <script src="/assets/trainers/trainer-card.js" defer></script>
+  <script src="/assets/trainers/irregular-verbs/verb-rules.js" defer></script>
   <script src="/assets/trainers/irregular-verbs/irregular-verbs.js" defer></script>
 </head>
 <body>
@@ -41,27 +43,27 @@
         <p class="trainer-hero__lead">Впишите вторую и третью форму. Глаголы с&nbsp;ошибкой вернутся, пока не&nbsp;запомнятся. Бесплатно и&nbsp;без регистрации.</p>
       </div>
 
-      <section class="verb-trainer" id="trainer" aria-label="Тренажёр">
-        <div class="verb-trainer__top">
-          <div class="verb-sets" role="group" aria-label="Сколько глаголов">
+      <section class="trainer-card" id="trainer" aria-label="Тренажёр">
+        <div class="trainer-card__top">
+          <div class="trainer-sets" role="group" aria-label="Сколько глаголов">
             <button type="button" data-verb-set="25">25</button>
             <button type="button" data-verb-set="50">50</button>
             <button type="button" data-verb-set="100">100</button>
             <a id="verb-own-set" href="#table">Свой список</a>
           </div>
-          <button class="verb-send" id="verb-send" type="button">
+          <button class="trainer-send" id="trainer-send" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3" /><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3" /></svg>
             <span>Отправить ученику</span>
           </button>
         </div>
 
-        <div class="verb-progress" aria-hidden="true"><i id="verb-progress"></i></div>
-        <p class="verb-score">
-          <span id="verb-done"></span>
-          <span><b id="verb-right">0</b> верно · <b id="verb-wrong">0</b> с ошибкой</span>
+        <div class="trainer-progress" aria-hidden="true"><i id="trainer-progress"></i></div>
+        <p class="trainer-score">
+          <span id="trainer-done"></span>
+          <span><b id="trainer-right">0</b> верно · <b id="trainer-wrong">0</b> с ошибкой</span>
         </p>
 
-        <form id="verb-form" class="verb-question" autocomplete="off">
+        <form id="trainer-form" class="trainer-question" autocomplete="off">
           <div class="verb-question__word">
             <strong id="verb-base" lang="en"></strong>
             <button class="verb-listen" id="verb-listen" type="button" aria-label="Послушать">
@@ -72,37 +74,37 @@
           <div class="verb-question__fields">
             <div class="verb-field">
               <label for="verb-past">2-я форма</label>
-              <input id="verb-past" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-describedby="verb-past-fix">
+              <input class="trainer-input" id="verb-past" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-describedby="verb-past-fix">
               <b id="verb-past-fix" lang="en"></b>
             </div>
             <div class="verb-field">
               <label for="verb-participle">3-я форма</label>
-              <input id="verb-participle" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="verb-participle-fix">
+              <input class="trainer-input" id="verb-participle" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="verb-participle-fix">
               <b id="verb-participle-fix" lang="en"></b>
             </div>
           </div>
-          <p class="verb-question__note" id="verb-note" role="status"></p>
-          <div class="verb-actions">
-            <button class="verb-button" id="verb-submit">Проверить</button>
-            <button class="verb-button verb-button--plain" id="verb-give-up" type="button">Не помню</button>
+          <p class="trainer-question__note" id="trainer-note" role="status"></p>
+          <div class="trainer-actions">
+            <button class="trainer-button" id="trainer-submit">Проверить</button>
+            <button class="trainer-button trainer-button--plain" id="trainer-give-up" type="button">Не помню</button>
           </div>
         </form>
 
-        <div class="verb-result" id="verb-result" tabindex="-1" hidden>
-          <p class="verb-result__score"><strong id="verb-result-score"></strong> с первого раза</p>
-          <p class="verb-result__praise" id="verb-praise">Все формы верны. Отличная работа!</p>
-          <div id="verb-missed">
+        <div class="trainer-result" id="trainer-result" tabindex="-1" hidden>
+          <p class="trainer-result__score"><strong id="trainer-result-score"></strong> с первого раза</p>
+          <p class="trainer-result__praise" id="trainer-praise">Все формы верны. Отличная работа!</p>
+          <div id="trainer-missed">
             <h2>Стоит повторить</h2>
-            <ul id="verb-missed-list" lang="en"></ul>
+            <ul id="trainer-missed-list" lang="en"></ul>
           </div>
-          <div class="verb-actions">
-            <button class="verb-button" id="verb-repeat" type="button">Повторить ошибки</button>
-            <button class="verb-button verb-button--outline" id="verb-restart" type="button">Начать заново</button>
+          <div class="trainer-actions">
+            <button class="trainer-button" id="trainer-repeat" type="button">Повторить ошибки</button>
+            <button class="trainer-button trainer-button--outline" id="trainer-restart" type="button">Начать заново</button>
           </div>
         </div>
       </section>
 
-      <div class="verb-pictures" lang="en" aria-hidden="true">
+      <div class="trainer-pictures" lang="en" aria-hidden="true">
         <figure><img src="/assets/trainers/irregular-verbs/eat.webp" alt="" width="420" height="420"><figcaption>eat</figcaption></figure>
         <figure><img src="/assets/trainers/irregular-verbs/ate.webp" alt="" width="420" height="420"><figcaption>ate</figcaption></figure>
         <figure><img src="/assets/trainers/irregular-verbs/eaten.webp" alt="" width="420" height="420"><figcaption>eaten</figcaption></figure>
@@ -115,29 +117,29 @@
       <h2 id="rule-title">Коротко о правиле</h2>
       <p class="trainer-section__lead">Правильный глагол получает в прошедшем времени <b lang="en">-ed</b>: <span lang="en">play — played — played</span>. Неправильный меняется по-своему, поэтому его учат сразу тремя формами.</p>
 
-      <div class="verb-forms">
-        <article class="verb-form">
-          <p class="verb-form__name">1-я форма</p>
+      <div class="trainer-rules">
+        <article class="trainer-rule">
+          <p class="trainer-rule__name">1-я форма</p>
           <h3 lang="en">write</h3>
-          <p class="verb-form__use">Настоящее и будущее, а&nbsp;также после <b lang="en">did</b></p>
-          <p class="verb-form__example" lang="en">I write to Anna every week.</p>
+          <p class="trainer-rule__use">Настоящее и будущее, а&nbsp;также после <b lang="en">did</b></p>
+          <p class="trainer-rule__example" lang="en">I write to Anna every week.</p>
         </article>
-        <article class="verb-form">
-          <p class="verb-form__name">2-я форма · <span lang="en">Past Simple</span></p>
+        <article class="trainer-rule">
+          <p class="trainer-rule__name">2-я форма · <span lang="en">Past Simple</span></p>
           <h3 lang="en">wrote</h3>
-          <p class="verb-form__use">Действие закончилось в&nbsp;прошлом</p>
-          <p class="verb-form__example" lang="en">I wrote to Anna yesterday.</p>
+          <p class="trainer-rule__use">Действие закончилось в&nbsp;прошлом</p>
+          <p class="trainer-rule__example" lang="en">I wrote to Anna yesterday.</p>
         </article>
-        <article class="verb-form">
-          <p class="verb-form__name">3-я форма · <span lang="en">Past Participle</span></p>
+        <article class="trainer-rule">
+          <p class="trainer-rule__name">3-я форма · <span lang="en">Past Participle</span></p>
           <h3 lang="en">written</h3>
-          <p class="verb-form__use">После <b lang="en">have</b> и&nbsp;в&nbsp;пассиве</p>
-          <p class="verb-form__example" lang="en">I have written to Anna.</p>
+          <p class="trainer-rule__use">После <b lang="en">have</b> и&nbsp;в&nbsp;пассиве</p>
+          <p class="trainer-rule__example" lang="en">I have written to Anna.</p>
         </article>
       </div>
 
-      <h3 class="verb-patterns-title">Легче запоминать группами</h3>
-      <ul class="verb-patterns">
+      <h3 class="trainer-patterns-title">Легче запоминать группами</h3>
+      <ul class="trainer-patterns">
         <li><b lang="en">cut — cut — cut</b>все формы одинаковые: <span lang="en">put, let, cost, hit</span></li>
         <li><b lang="en">buy — bought — bought</b>вторая и третья совпадают: <span lang="en">bring, think, teach</span></li>
         <li><b lang="en">sing — sang — sung</b>меняется гласная <span lang="en">i → a → u: drink, swim, begin</span></li>
@@ -150,7 +152,7 @@
       <p class="trainer-section__lead">Сначала самые нужные, ближе к&nbsp;концу более редкие. Где даны два варианта, верен любой: <span lang="en">learnt</span> или <span lang="en">learned</span>. Только <span lang="en">was</span> ставим с&nbsp;<span lang="en">I, he, she, it</span>, а&nbsp;<span lang="en">were</span> с&nbsp;<span lang="en">you, we, they</span>.</p>
       <p class="trainer-section__lead">Отметьте нужные глаголы, чтобы потренировать только их или отправить ученику.</p>
       <div class="verb-groups">
-        <details class="verb-group" open>
+        <details class="verb-group trainer-fold" open>
           <summary>1–25</summary>
           <table>
             <thead><tr><th scope="col">1-я форма</th><th scope="col">2-я форма</th><th scope="col">3-я форма</th><th scope="col">Перевод</th></tr></thead>
@@ -183,7 +185,7 @@
             </tbody>
           </table>
         </details>
-        <details class="verb-group" open>
+        <details class="verb-group trainer-fold" open>
           <summary>26–50</summary>
           <table>
             <thead><tr><th scope="col">1-я форма</th><th scope="col">2-я форма</th><th scope="col">3-я форма</th><th scope="col">Перевод</th></tr></thead>
@@ -216,7 +218,7 @@
             </tbody>
           </table>
         </details>
-        <details class="verb-group" open>
+        <details class="verb-group trainer-fold" open>
           <summary>51–75</summary>
           <table>
             <thead><tr><th scope="col">1-я форма</th><th scope="col">2-я форма</th><th scope="col">3-я форма</th><th scope="col">Перевод</th></tr></thead>
@@ -249,7 +251,7 @@
             </tbody>
           </table>
         </details>
-        <details class="verb-group" open>
+        <details class="verb-group trainer-fold" open>
           <summary>76–100</summary>
           <table>
             <thead><tr><th scope="col">1-я форма</th><th scope="col">2-я форма</th><th scope="col">3-я форма</th><th scope="col">Перевод</th></tr></thead>
@@ -296,8 +298,8 @@
           <button id="verb-picked-clear" type="button">Снять выбор</button>
           <span id="verb-picked-names" lang="en"></span>
         </p>
-        <button class="verb-button verb-button--outline" id="verb-picked-send" type="button"><span>Отправить ученику</span></button>
-        <button class="verb-button" id="verb-picked-train" type="button">Тренировать</button>
+        <button class="trainer-button trainer-button--outline" id="verb-picked-send" type="button"><span>Отправить ученику</span></button>
+        <button class="trainer-button" id="verb-picked-train" type="button">Тренировать</button>
       </div>
     </section>
 
@@ -307,7 +309,7 @@
         <p class="trainer-lessons__lead">В тренажёре ученик запоминает формы, а&nbsp;на уроке начинает с&nbsp;ними говорить. Внутри игры, аудио и&nbsp;задания на&nbsp;речь.</p>
         <div class="trainer-lessons__cards">
           <article class="trainer-lesson">
-            <img src="/assets/trainers/irregular-verbs/one-unexpected-day.webp" alt="" width="800" height="500" loading="lazy">
+            <img src="/assets/trainers/lessons/one-unexpected-day.webp" alt="" width="800" height="500" loading="lazy">
             <b class="trainer-lesson__level">A2</b>
             <div class="trainer-lesson__text">
               <h3 lang="en">One Unexpected Day</h3>
@@ -316,7 +318,7 @@
             </div>
           </article>
           <article class="trainer-lesson">
-            <img src="/assets/trainers/irregular-verbs/an-unplanned-adventure.webp" alt="" width="800" height="500" loading="lazy">
+            <img src="/assets/trainers/lessons/an-unplanned-adventure.webp" alt="" width="800" height="500" loading="lazy">
             <b class="trainer-lesson__level">A2</b>
             <div class="trainer-lesson__text">
               <h3 lang="en">An Unplanned Adventure</h3>
@@ -325,7 +327,7 @@
             </div>
           </article>
           <article class="trainer-lesson">
-            <img src="/assets/trainers/irregular-verbs/life-experiences.webp" alt="" width="800" height="500" loading="lazy">
+            <img src="/assets/trainers/lessons/life-experiences.webp" alt="" width="800" height="500" loading="lazy">
             <b class="trainer-lesson__level">A2</b>
             <div class="trainer-lesson__text">
               <h3 lang="en">Life Experiences</h3>

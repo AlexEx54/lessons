@@ -1,0 +1,189 @@
+/* A trainer with a field right in the sentence, and the line for tutors under it */
+.sentence-trainer {
+  grid-area: 1 / 2 / span 2;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.sentence-trainer .trainer-sets > * { flex: 1 1 auto; padding: 0 10px; }
+
+.sentence-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 14px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sentence-trainer .trainer-progress { margin-top: 4px; }
+
+.sentence-task {
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.sentence {
+  margin: 14px 0 22px;
+  font-size: 27px;
+  font-weight: 650;
+  line-height: 1.75;
+  letter-spacing: -0.02em;
+}
+
+.sentence i {
+  color: var(--purple);
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sentence .trainer-input {
+  width: calc(var(--answer-length) * 0.56em + 32px);
+  min-width: 7em;
+  max-width: 100%;
+  height: 50px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 23px;
+  vertical-align: middle;
+}
+
+.sentence-fix {
+  padding: 15px 18px;
+  border-radius: 14px;
+  color: var(--text);
+  background: #effaf4;
+}
+
+.sentence-fix > b {
+  display: block;
+  color: var(--right);
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.sentence-fix + .trainer-question__note { margin-top: 12px; }
+
+.sentence-trainer .trainer-result ul { grid-template-columns: minmax(0, 1fr); }
+.sentence-trainer .trainer-result li { background: var(--soft); }
+.sentence-trainer .trainer-result li b { color: var(--right); }
+
+/* Without mistakes the next set is the main thing to do. */
+#trainer-repeat[hidden] + .trainer-button {
+  flex: 1;
+  border-color: transparent;
+  color: #fff;
+  background: var(--purple);
+}
+
+.sentence-tutor {
+  margin-top: 18px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.sentence-tutor a {
+  color: var(--lime);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sentence-pictures figcaption {
+  padding-inline: 2px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sentence-pictures figcaption b {
+  color: var(--purple);
+  font-weight: 800;
+}
+
+/* The same sentences as lists */
+.sentence-sets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 22px;
+  margin-top: 32px;
+}
+
+.sentence-set {
+  padding: 22px 26px 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.sentence-set ol {
+  margin: 14px 0 6px;
+  padding-left: 26px;
+}
+
+.sentence-set li { padding: 7px 0 7px 4px; }
+.sentence-set li::marker { color: var(--muted); }
+.sentence-set li > span { color: #aaa3c4; letter-spacing: -0.06em; }
+
+.sentence-set i {
+  color: var(--purple);
+  font-size: 15px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.sentence-set li > b { color: var(--right); }
+
+.sentence-set small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sentence-set small b { font-weight: 600; }
+
+.sentence-set:not(.has-answers) :is(li > b, small), .has-answers li > span { display: none; }
+
+.sentence-set__answers {
+  min-height: 44px;
+  color: var(--purple);
+  font-weight: 650;
+}
+
+@media (max-width: 860px) {
+  .sentence-trainer { grid-area: auto; }
+  .sentence-trainer .trainer-card { padding-bottom: 8px; }
+  .sentence-trainer .trainer-progress { margin-top: 8px; }
+
+  /* The link for the student goes under the buttons, so the keyboard leaves room for the sentence. */
+  .sentence-score { display: contents; }
+
+  .sentence-score p {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .sentence-score .trainer-send { order: 1; align-self: center; margin-top: 4px; }
+
+  .sentence-task { display: none; }
+  .sentence { margin: 14px 0 16px; font-size: 21px; }
+  .sentence .trainer-input { height: 48px; font-size: 19px; }
+  .sentence-fix > b { font-size: 19px; }
+  .sentence-tutor { margin-top: 14px; font-size: 14px; }
+  .sentence-pictures figcaption { font-size: 13px; line-height: 1.25; }
+
+  .sentence-sets { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sentence-set { padding: 16px 18px; }
+}
+
+/* Four names of the sets do not fit one line of a narrow card. */
+@container (max-width: 560px) {
+  .sentence-trainer .trainer-sets { display: grid; grid-template-columns: 1fr 1fr; }
+}

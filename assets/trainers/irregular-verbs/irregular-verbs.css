@@ -1,102 +1,4 @@
-/* The trainer */
-.verb-trainer {
-  display: flex;
-  flex-direction: column;
-  grid-area: 1 / 2 / span 2;
-  min-height: 560px;
-  padding: 26px 30px 30px;
-  border-radius: 26px;
-  color: var(--ink);
-  background: #fff;
-  box-shadow: 0 34px 72px -18px rgba(27, 11, 94, 0.5);
-  scroll-margin-top: 16px;
-}
-
-.verb-trainer__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 14px;
-}
-
-.verb-sets {
-  display: flex;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--soft);
-}
-
-.verb-sets > * {
-  display: grid;
-  place-items: center;
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 9px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.verb-sets > :hover { color: var(--purple); }
-.verb-sets > :is([aria-pressed="true"], .is-active) { color: #fff; background: var(--purple); }
-
-.verb-send {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  color: var(--purple);
-  font-size: 14px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.verb-trainer svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.verb-progress {
-  height: 8px;
-  margin-top: 16px;
-  overflow: hidden;
-  border-radius: 9px;
-  background: #ece8fb;
-}
-
-.verb-progress i {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: 9px;
-  background: var(--purple);
-  transition: width 250ms ease;
-}
-
-.verb-score {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 9px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-#verb-right { color: var(--right); }
-#verb-wrong { color: var(--wrong); }
-
-.verb-question, .verb-result {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
+/* The verb and its two forms */
 .verb-question__word {
   margin: 34px 0 28px;
   text-align: center;
@@ -144,211 +46,12 @@
   font-weight: 600;
 }
 
-.verb-field input {
-  width: 100%;
-  height: 60px;
-  padding: 0 18px;
-  border: 1.5px solid #d9d2f3;
-  border-radius: 14px;
-  background: #fbfaff;
-  font-size: 22px;
-  font-weight: 650;
-}
-
-.verb-field input:focus {
-  border-color: var(--purple);
-  outline: none;
-  background: #fff;
-  box-shadow: 0 0 0 4px rgba(89, 55, 239, 0.13);
-}
-
-.verb-field[data-state="right"] input { border-color: #7ecbaa; color: var(--right); background: #effaf4; box-shadow: none; }
-.verb-field[data-state="wrong"] input { border-color: #eda4b2; color: var(--wrong); background: #fff3f5; text-decoration: line-through; }
-
 .verb-field b {
   display: block;
   margin-top: 6px;
   color: var(--right);
   font-size: 20px;
   line-height: 1.2;
-}
-
-.verb-question__note {
-  min-height: 24px;
-  margin: 6px 0 14px;
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.verb-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: auto;
-}
-
-.verb-button {
-  flex: 1;
-  min-height: 56px;
-  padding: 0 24px;
-  border-radius: 13px;
-  color: #fff;
-  background: var(--purple);
-  font-weight: 750;
-  white-space: nowrap;
-  transition: background 160ms ease;
-}
-
-.verb-button:hover { background: #4a29dc; }
-
-.verb-button--outline, .verb-button--plain {
-  flex: none;
-  border: 1.5px solid #d9d2f3;
-  color: var(--purple);
-  background: #fff;
-}
-
-.verb-button--plain { border-color: transparent; color: var(--muted); }
-.verb-button--outline:hover, .verb-button--plain:hover { background: var(--soft); }
-.verb-send.is-done, .verb-button--outline.is-done { color: var(--right); }
-
-.verb-result { outline: none; }
-
-.verb-result__score {
-  margin-top: 26px;
-  color: var(--muted);
-  font-size: 18px;
-  text-align: center;
-}
-
-.verb-result__score strong {
-  display: block;
-  color: var(--ink);
-  font-size: 54px;
-  font-weight: 850;
-  line-height: 1.1;
-  letter-spacing: -0.045em;
-}
-
-.verb-result__praise {
-  margin-top: 22px;
-  font-size: 18px;
-  font-weight: 650;
-  text-align: center;
-}
-
-.verb-result h2 {
-  margin-top: 20px;
-  font-size: 17px;
-}
-
-.verb-result ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-  gap: 8px;
-  max-height: 212px;
-  margin: 10px 0 20px;
-  overflow-y: auto;
-}
-
-.verb-result li {
-  padding: 11px 14px;
-  border-radius: 11px;
-  background: #fff3f5;
-  font-size: 15px;
-}
-
-.verb-result li b { color: var(--wrong); }
-
-/* Pictures of the three forms */
-.verb-pictures {
-  align-self: start;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-
-.verb-pictures figure {
-  padding: 7px 7px 0;
-  border-radius: 18px;
-  color: var(--ink);
-  background: #fff;
-  box-shadow: 0 18px 36px -14px rgba(27, 11, 94, 0.5);
-}
-
-.verb-pictures figure:nth-child(1) { transform: rotate(-2deg); }
-.verb-pictures figure:nth-child(2) { transform: translateY(-6px); }
-.verb-pictures figure:nth-child(3) { transform: rotate(2deg); }
-
-.verb-pictures img {
-  width: 100%;
-  border-radius: 12px;
-}
-
-.verb-pictures figcaption {
-  padding: 7px 0 9px;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-align: center;
-}
-
-/* The rule */
-.verb-forms {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
-  margin-top: 32px;
-}
-
-.verb-form {
-  padding: 24px 26px;
-  border-radius: 20px;
-  background: var(--soft);
-}
-
-.verb-form__name {
-  color: var(--purple);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.verb-form h3 {
-  margin: 4px 0 8px;
-  font-size: 36px;
-  letter-spacing: -0.035em;
-}
-
-.verb-form__use { color: var(--text); }
-
-.verb-form__example {
-  margin-top: 14px;
-  font-weight: 650;
-}
-
-.verb-patterns-title {
-  margin-top: 44px;
-  font-size: 24px;
-  letter-spacing: -0.02em;
-}
-
-.verb-patterns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 40px;
-  margin-top: 12px;
-}
-
-.verb-patterns li {
-  padding: 15px 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-}
-
-.verb-patterns b {
-  display: block;
-  color: var(--ink);
-  font-size: 18px;
 }
 
 /* The table */
@@ -361,29 +64,9 @@
 }
 
 .verb-group summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   min-height: 44px;
   padding: 0 14px 0 6px;
-  font-size: 20px;
-  font-weight: 800;
-  list-style: none;
-  cursor: pointer;
 }
-
-.verb-group summary::-webkit-details-marker { display: none; }
-
-.verb-group summary::after {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border: solid var(--purple);
-  border-width: 0 2.5px 2.5px 0;
-  transform: rotate(45deg);
-}
-
-.verb-group[open] summary::after { transform: rotate(225deg); }
 
 .verb-group table {
   width: 100%;
@@ -461,36 +144,13 @@
   white-space: nowrap;
 }
 
-.verb-picked .verb-button { flex: none; min-height: 48px; padding: 0 20px; }
+.verb-picked .trainer-button { flex: none; min-height: 48px; padding: 0 20px; }
 
 @media (max-width: 860px) {
-  .verb-trainer {
-    grid-area: auto;
-    min-height: 0;
-    padding: 16px 16px 18px;
-    border-radius: 22px;
-  }
-
-  .verb-trainer__top { justify-content: center; gap: 4px; }
-  .verb-sets { width: 100%; }
-  .verb-sets > * { flex: 1 1 auto; min-height: 44px; padding: 0 9px; }
-  .verb-progress { margin-top: 4px; }
   .verb-question__word { margin: 18px 0 16px; }
   .verb-question__word p { margin-top: 2px; font-size: 16px; }
   .verb-question__fields { gap: 10px; }
-  .verb-field input { height: 54px; padding: 0 13px; font-size: 19px; }
   .verb-field b { font-size: 16px; }
-  .verb-button { min-height: 52px; padding: 0 16px; }
-  .verb-actions { gap: 8px; }
-  .verb-result .verb-button { flex: 1 1 auto; }
-
-  .verb-pictures { gap: 9px; }
-  .verb-pictures figure { padding: 5px 5px 0; border-radius: 14px; }
-  .verb-pictures figcaption { padding: 4px 0 6px; font-size: 16px; }
-
-  .verb-forms { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .verb-form { padding: 18px 20px; }
-  .verb-patterns { grid-template-columns: minmax(0, 1fr); }
 
   .verb-groups { gap: 12px; }
   .verb-group summary { min-height: 52px; padding: 0 16px; border-radius: 14px; background: var(--soft); }
@@ -517,6 +177,7 @@
     font-size: 13px;
     line-height: 1.3;
   }
+
   .verb-picked {
     bottom: 10px;
     flex-wrap: wrap;
@@ -524,5 +185,5 @@
   }
 
   .verb-picked p { flex: 1 0 100%; }
-  .verb-picked .verb-button { flex: 1; padding: 0 6px; font-size: 15px; }
+  .verb-picked .trainer-button { flex: 1; padding: 0 6px; font-size: 15px; }
 }

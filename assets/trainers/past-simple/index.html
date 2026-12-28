@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5735ee">
+  <title>Past Simple: упражнения с ответами онлайн, раскройте скобки | EasyClass</title>
+  <meta name="description" content="Упражнения на Past Simple с ответами: раскройте скобки в 40 предложениях. Утверждения, отрицания и вопросы, объяснение каждой ошибки и короткое правило. Бесплатно и без регистрации.">
+  <link rel="canonical" href="https://www.easyclass-edu.ru/trenazhery/past-simple">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="EasyClass">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:url" content="https://www.easyclass-edu.ru/trenazhery/past-simple">
+  <meta property="og:title" content="Past Simple: упражнения с ответами">
+  <meta property="og:description" content="Раскройте скобки в утверждениях, отрицаниях и вопросах. Ошибку объясним сразу. Бесплатно и без регистрации.">
+  <meta property="og:image" content="https://www.easyclass-edu.ru/assets/trainers/past-simple/link-preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/images/easyclass-mark-cropped.png">
+  <link rel="stylesheet" href="/assets/trainers/trainer-page.css">
+  <link rel="stylesheet" href="/assets/trainers/brackets/brackets.css">
+  <script src="/assets/copy-text.js" defer></script>
+  <script src="/assets/trainers/trainer-run.js" defer></script>
+  <script src="/assets/trainers/trainer-card.js" defer></script>
+  <script src="/assets/trainers/brackets/brackets.js" defer></script>
+</head>
+<body>
+  <div class="trainer-hero">
+    <header class="trainer-header page-width">
+      <a class="trainer-brand" href="/?from=/trenazhery/past-simple"><img src="/assets/images/easyclass-mark-cropped.png" alt="" width="38" height="31">EasyClass</a>
+      <div class="trainer-header__actions">
+        <a class="trainer-header__login" href="/?auth=login&amp;from=/trenazhery/past-simple">Войти</a>
+        <a class="lime-button lime-button--small" href="/?auth=register&amp;from=/trenazhery/past-simple">Начать бесплатно</a>
+      </div>
+    </header>
+
+    <div class="trainer-hero__grid page-width">
+      <div>
+        <h1>Past Simple: упражнения с&nbsp;ответами</h1>
+        <p class="trainer-hero__lead">Раскройте скобки в&nbsp;утверждениях, отрицаниях и&nbsp;вопросах. Ошибку объясним сразу. Бесплатно и&nbsp;без регистрации.</p>
+      </div>
+
+      <div class="sentence-trainer">
+        <section class="trainer-card" id="trainer" aria-label="Тренажёр">
+          <div class="trainer-sets" role="group" aria-label="Набор предложений">
+            <button type="button" data-sentence-set="affirmative">Утверждения</button>
+            <button type="button" data-sentence-set="negative">Отрицания</button>
+            <button type="button" data-sentence-set="questions">Вопросы</button>
+            <button type="button" data-sentence-set="mixed">Вперемешку</button>
+          </div>
+          <div class="sentence-score">
+            <p><b id="trainer-done"></b> · <b id="trainer-right">0</b> верно · <b id="trainer-wrong">0</b> с&nbsp;ошибкой</p>
+            <button class="trainer-send" id="trainer-send" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3" /><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3" /></svg>
+              <span>Отправить ученику</span>
+            </button>
+          </div>
+          <div class="trainer-progress" aria-hidden="true"><i id="trainer-progress"></i></div>
+
+          <form id="trainer-form" class="trainer-question" autocomplete="off">
+            <p class="sentence-task">Раскройте скобки в&nbsp;Past Simple</p>
+            <p class="sentence" lang="en"><span id="sentence-before"></span><input class="trainer-input" id="sentence-answer" aria-label="Ответ" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="sentence-bracket sentence-fix"> <i id="sentence-bracket"></i><span id="sentence-after"></span></p>
+            <div class="sentence-fix" id="sentence-fix" hidden>
+              <b id="sentence-right" lang="en"></b>
+              <p id="sentence-why"></p>
+            </div>
+            <p class="trainer-question__note" id="trainer-note" role="status"></p>
+            <div class="trainer-actions">
+              <button class="trainer-button" id="trainer-submit">Проверить</button>
+              <button class="trainer-button trainer-button--plain" id="trainer-give-up" type="button">Не знаю</button>
+            </div>
+          </form>
+
+          <div class="trainer-result" id="trainer-result" tabindex="-1" hidden>
+            <p class="trainer-result__score"><strong id="trainer-result-score"></strong> с первого раза</p>
+            <p class="trainer-result__praise" id="trainer-praise">Все ответы верны. Отличная работа!</p>
+            <div id="trainer-missed">
+              <h2>Стоит повторить</h2>
+              <ul id="trainer-missed-list" lang="en"></ul>
+            </div>
+            <div class="trainer-actions">
+              <button class="trainer-button" id="trainer-repeat" type="button">Повторить ошибки</button>
+              <button class="trainer-button trainer-button--outline" id="sentence-next-set" type="button"></button>
+            </div>
+          </div>
+        </section>
+        <p class="sentence-tutor" data-tutor-only>Нужны свои предложения? <a href="/?auth=register&amp;next=/library&amp;from=/trenazhery/past-simple">Возьмите урок в&nbsp;EasyClass</a> и&nbsp;измените задания под ученика.</p>
+      </div>
+
+      <div class="trainer-pictures sentence-pictures" lang="en" aria-hidden="true">
+        <figure><img src="/assets/trainers/past-simple/went.webp" alt="" width="420" height="420"><figcaption>I <b>went</b> to the sea</figcaption></figure>
+        <figure><img src="/assets/trainers/past-simple/rain.webp" alt="" width="420" height="420"><figcaption>It <b>didn’t rain</b></figcaption></figure>
+        <figure><img src="/assets/trainers/past-simple/see.webp" alt="" width="420" height="420"><figcaption><b>Did</b> you <b>see</b> it?</figcaption></figure>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section class="trainer-section page-width" aria-labelledby="rule-title">
+      <h2 id="rule-title">Коротко о правиле</h2>
+      <p class="trainer-section__lead"><span lang="en">Past Simple</span> рассказывает о&nbsp;том, что закончилось в&nbsp;прошлом. Подсказывают слова <span lang="en">yesterday, last week, two days ago, in 2020</span>.</p>
+
+      <div class="trainer-rules">
+        <article class="trainer-rule">
+          <p class="trainer-rule__name">Утверждение</p>
+          <h3 lang="en">played, went</h3>
+          <p class="trainer-rule__use">Правильный глагол с&nbsp;<b lang="en">-ed</b> или вторая форма неправильного</p>
+          <p class="trainer-rule__example" lang="en">We went to the sea.</p>
+        </article>
+        <article class="trainer-rule">
+          <p class="trainer-rule__name">Отрицание</p>
+          <h3 lang="en">didn’t go</h3>
+          <p class="trainer-rule__use"><b lang="en">didn’t</b> + первая форма, для всех лиц</p>
+          <p class="trainer-rule__example" lang="en">She didn’t go to school.</p>
+        </article>
+        <article class="trainer-rule">
+          <p class="trainer-rule__name">Вопрос</p>
+          <h3 lang="en">Did you go?</h3>
+          <p class="trainer-rule__use"><b lang="en">Did</b> + кто + первая форма</p>
+          <p class="trainer-rule__example" lang="en">Where did you go?</p>
+        </article>
+      </div>
+
+      <h3 class="trainer-patterns-title">На чём чаще всего ошибаются</h3>
+      <ul class="trainer-patterns">
+        <li><b><span lang="en">didn’t go</span>, а не <span lang="en">didn’t went</span></b>прошедшее время уже показал <span lang="en">did</span></li>
+        <li><b lang="en">was, were</b>глаголу <span lang="en">be</span> не нужен <span lang="en">did: She wasn’t late. Were you at home?</span></li>
+        <li><b lang="en">stop — stopped</b>в коротком глаголе согласная удваивается</li>
+        <li><b lang="en">study — studied</b>после согласной <span lang="en">y</span> меняется на <span lang="en">-ied</span>, но <span lang="en">play — played</span></li>
+      </ul>
+      <a class="trainer-neighbour" href="/trenazhery/nepravilnye-glagoly"><span><b>Забываете вторую форму?</b>Потренируйте 100 неправильных глаголов</span><i aria-hidden="true">→</i></a>
+    </section>
+
+    <section class="trainer-section page-width" aria-labelledby="sentences-title" data-tutor-only>
+      <h2 id="sentences-title">40 предложений на&nbsp;Past Simple</h2>
+      <p class="trainer-section__lead">Те же задания списком: можно разобрать на&nbsp;занятии или записать в&nbsp;тетрадь, а&nbsp;потом открыть ответы.</p>
+      <div class="sentence-sets">
+        <details class="sentence-set trainer-fold" id="affirmative" open>
+          <summary>Утверждения</summary>
+          <ol lang="en">
+            <li>We <b>played</b> <i>(play)</i> football after school yesterday. <small lang="ru">Правильный глагол: добавляем <b lang="en">-ed</b></small></li>
+            <li>Anna <b>bought</b> <i>(buy)</i> a new phone last week. <small lang="ru">Неправильный глагол: <b lang="en">buy — bought</b></small></li>
+            <li>The rain <b>stopped</b> <i>(stop)</i> ten minutes ago. <small lang="ru">Короткий глагол: удваиваем последнюю согласную</small></li>
+            <li>My grandparents <b>lived</b> <i>(live)</i> in a small village when they were young. <small lang="ru">Глагол уже на <b lang="en">-e</b>: добавляем только <b lang="en">-d</b></small></li>
+            <li>I <b>studied</b> <i>(study)</i> all evening before the test. <small lang="ru">Согласная + <b lang="en">y</b>: <b lang="en">y</b> меняется на <b lang="en">-ied</b></small></li>
+            <li>We <b>went</b> <i>(go)</i> to the seaside last summer. <small lang="ru">Неправильный глагол: <b lang="en">go — went</b></small></li>
+            <li>Tom <b>was</b> <i>(be)</i> very tired after the match. <small lang="ru"><b lang="en">I, he, she, it — was</b></small></li>
+            <li>My parents <b>were</b> <i>(be)</i> at work all day yesterday. <small lang="ru"><b lang="en">You, we, they — were</b></small></li>
+            <li>She <b>left</b> <i>(leave)</i> her keys on the bus yesterday morning. <small lang="ru">Неправильный глагол: <b lang="en">leave — left</b></small></li>
+            <li>He <b>told</b> <i>(tell)</i> a funny story, and everybody laughed. <small lang="ru">Неправильный глагол: <b lang="en">tell — told</b></small></li>
+          </ol>
+          <button class="sentence-set__answers" type="button">Показать ответы</button>
+        </details>
+        <details class="sentence-set trainer-fold" id="negative" open>
+          <summary>Отрицания</summary>
+          <ol lang="en">
+            <li>I <b>didn’t watch</b> <i>(not / watch)</i> TV last night. <small lang="ru"><b lang="en">didn’t</b> + глагол без <b lang="en">-ed</b></small></li>
+            <li>Kate <b>didn’t go</b> <i>(not / go)</i> to school on Friday because she was ill. <small lang="ru">После <b lang="en">didn’t</b> первая форма: <b lang="en">go</b>, а&nbsp;не&nbsp;<b lang="en">went</b></small></li>
+            <li>I <b>didn’t do</b> <i>(not / do)</i> my homework last night, so the teacher was angry. <small lang="ru"><b lang="en">didn’t</b> помогает, а <b lang="en">do</b> — сам глагол «делать»</small></li>
+            <li>They <b>didn’t know</b> <i>(not / know)</i> the answer, so they asked the teacher. <small lang="ru">После <b lang="en">didn’t</b> первая форма: <b lang="en">know</b>, а&nbsp;не&nbsp;<b lang="en">knew</b></small></li>
+            <li>The film <b>wasn’t</b> <i>(not / be)</i> very interesting, so we left early. <small lang="ru">С <b lang="en">be</b> не нужен <b lang="en">didn’t</b>: <b lang="en">was + not</b></small></li>
+            <li>You <b>weren’t</b> <i>(not / be)</i> at the party on Saturday. Where were you? <small lang="ru">С <b lang="en">be</b> не нужен <b lang="en">didn’t</b>: <b lang="en">were + not</b></small></li>
+            <li>My brother <b>didn’t eat</b> <i>(not / eat)</i> breakfast yesterday, so he was hungry by ten o’clock. <small lang="ru">После <b lang="en">didn’t</b> первая форма: <b lang="en">eat</b>, а&nbsp;не&nbsp;<b lang="en">ate</b></small></li>
+            <li>It <b>didn’t snow</b> <i>(not / snow)</i> much last winter. <small lang="ru"><b lang="en">didn’t</b> одинаков для всех лиц</small></li>
+            <li>Max <b>didn’t take</b> <i>(not / take)</i> his umbrella and got wet. <small lang="ru">После <b lang="en">didn’t</b> первая форма: <b lang="en">take</b>, а&nbsp;не&nbsp;<b lang="en">took</b></small></li>
+            <li>She <b>didn’t read</b> <i>(not / read)</i> my message, so I called her. <small lang="ru"><b lang="en">didn’t</b> + первая форма</small></li>
+          </ol>
+          <button class="sentence-set__answers" type="button">Показать ответы</button>
+        </details>
+        <details class="sentence-set trainer-fold" id="questions" open>
+          <summary>Вопросы</summary>
+          <ol lang="en">
+            <li><b>Did you watch</b> <i>(you / watch)</i> the match last night? <small lang="ru"><b lang="en">Did</b> + кто + глагол без <b lang="en">-ed</b></small></li>
+            <li><b>Were you</b> <i>(you / be)</i> at home yesterday evening? <small lang="ru">С <b lang="en">be</b> не нужен <b lang="en">did</b>: <b lang="en">were</b> встаёт вперёд</small></li>
+            <li>Where <b>did they go</b> <i>(they / go)</i> on holiday last summer? <small lang="ru">Вопросительное слово + <b lang="en">did</b> + кто + глагол</small></li>
+            <li>What time <b>did you get</b> <i>(you / get)</i> up on Sunday? <small lang="ru">После <b lang="en">did</b> первая форма: <b lang="en">get</b>, а&nbsp;не&nbsp;<b lang="en">got</b></small></li>
+            <li><b>Did Ben pass</b> <i>(Ben / pass)</i> his exam last week? <small lang="ru"><b lang="en">Did</b> одинаков для всех лиц</small></li>
+            <li>Why <b>was she</b> <i>(she / be)</i> late for school yesterday? <small lang="ru">С <b lang="en">be</b> не нужен <b lang="en">did</b>: <b lang="en">was</b> встаёт вперёд</small></li>
+            <li>Who <b>did you meet</b> <i>(you / meet)</i> at the party on Saturday? <small lang="ru">Кого ты встретил: спрашиваем не о том, кто действовал, поэтому нужен <b lang="en">did</b></small></li>
+            <li>How much <b>did he pay</b> <i>(he / pay)</i> for his new trainers? <small lang="ru">После <b lang="en">did</b> первая форма: <b lang="en">pay</b>, а&nbsp;не&nbsp;<b lang="en">paid</b></small></li>
+            <li>What <b>did your mum cook</b> <i>(your mum / cook)</i> for dinner last night? <small lang="ru"><b lang="en">did</b> + кто + глагол без <b lang="en">-ed</b></small></li>
+            <li>Who <b>wrote</b> <i>(write)</i> Romeo and Juliet? <small lang="ru">Кто написал: спрашиваем о том, кто действовал, поэтому <b lang="en">did</b> не нужен</small></li>
+          </ol>
+          <button class="sentence-set__answers" type="button">Показать ответы</button>
+        </details>
+        <details class="sentence-set trainer-fold" id="mixed" open>
+          <summary>Вперемешку</summary>
+          <ol lang="en">
+            <li>We <b>saw</b> <i>(see)</i> a great film at the cinema on Saturday. <small lang="ru">Неправильный глагол: <b lang="en">see — saw</b></small></li>
+            <li>It was cold, so I <b>closed</b> <i>(close)</i> the window. <small lang="ru">Глагол уже на <b lang="en">-e</b>: добавляем только <b lang="en">-d</b></small></li>
+            <li><b>Did you understand</b> <i>(you / understand)</i> everything at yesterday’s lesson? <small lang="ru">После <b lang="en">did</b> первая форма: <b lang="en">understand</b>, а&nbsp;не&nbsp;<b lang="en">understood</b></small></li>
+            <li>Lena <b>didn’t tell</b> <i>(not / tell)</i> us about the test, so nobody was ready. <small lang="ru">После <b lang="en">didn’t</b> первая форма: <b lang="en">tell</b>, а&nbsp;не&nbsp;<b lang="en">told</b></small></li>
+            <li>The shops <b>weren’t</b> <i>(not / be)</i> open yesterday because it was a holiday. <small lang="ru"><b lang="en">Shops</b> — это <b lang="en">they</b>: <b lang="en">were + not</b></small></li>
+            <li>When <b>did he take</b> <i>(he / take)</i> this photo? <small lang="ru">После <b lang="en">did</b> первая форма: <b lang="en">take</b>, а&nbsp;не&nbsp;<b lang="en">took</b></small></li>
+            <li>My sister <b>broke</b> <i>(break)</i> her leg when she was six. <small lang="ru">Неправильный глагол: <b lang="en">break — broke</b></small></li>
+            <li>The children <b>made</b> <i>(make)</i> a snowman and then went home. <small lang="ru">Неправильный глагол: <b lang="en">make — made</b></small></li>
+            <li><b>Were your friends</b> <i>(your friends / be)</i> at the concert last night? <small lang="ru"><b lang="en">Friends</b> — это <b lang="en">they</b>: <b lang="en">were</b> встаёт вперёд</small></li>
+            <li>I <b>tried</b> <i>(try)</i> to call you, but my phone was dead. <small lang="ru">Согласная + <b lang="en">y</b>: <b lang="en">y</b> меняется на <b lang="en">-ied</b></small></li>
+          </ol>
+          <button class="sentence-set__answers" type="button">Показать ответы</button>
+        </details>
+      </div>
+    </section>
+
+    <section class="trainer-lessons" aria-labelledby="lessons-title">
+      <div class="page-width">
+        <h2 id="lessons-title">Для репетиторов: <span>готовые уроки на&nbsp;Past Simple</span></h2>
+        <p class="trainer-lessons__lead">В тренажёре ученик отрабатывает правило, а&nbsp;на уроке начинает рассказывать о&nbsp;себе. Внутри игры, аудио и&nbsp;задания на&nbsp;речь.</p>
+        <div class="trainer-lessons__cards">
+          <article class="trainer-lesson">
+            <img src="/assets/trainers/lessons/last-summer-holidays.webp" alt="" width="800" height="500" loading="lazy">
+            <b class="trainer-lesson__level">A2</b>
+            <div class="trainer-lesson__text">
+              <h3 lang="en">Last Summer Holidays</h3>
+              <p class="trainer-lesson__facts">12–14 лет · 60 мин</p>
+              <p class="trainer-lesson__about">Past Simple, правильные глаголы: рассказываем, как прошло лето.</p>
+            </div>
+          </article>
+          <article class="trainer-lesson">
+            <img src="/assets/trainers/lessons/yesterday-was-weird.webp" alt="" width="800" height="500" loading="lazy">
+            <b class="trainer-lesson__level">A2</b>
+            <div class="trainer-lesson__text">
+              <h3 lang="en">Yesterday Was Weird</h3>
+              <p class="trainer-lesson__facts">12–14 лет · 50 мин</p>
+              <p class="trainer-lesson__about">Was и&nbsp;were: описываем самый странный день.</p>
+            </div>
+          </article>
+          <article class="trainer-lesson">
+            <img src="/assets/trainers/lessons/an-unplanned-adventure.webp" alt="" width="800" height="500" loading="lazy">
+            <b class="trainer-lesson__level">A2</b>
+            <div class="trainer-lesson__text">
+              <h3 lang="en">An Unplanned Adventure</h3>
+              <p class="trainer-lesson__facts">15–18 лет · 60 мин</p>
+              <p class="trainer-lesson__about">Past Simple, правильные и&nbsp;неправильные глаголы: рассказываем о&nbsp;приключении по порядку.</p>
+            </div>
+          </article>
+        </div>
+        <a class="lime-button" href="/?auth=register&amp;next=/library&amp;from=/trenazhery/past-simple">Открыть уроки бесплатно</a>
+        <p class="trainer-lessons__note">14 дней полного доступа, карта не нужна</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="trainer-footer">
+    <a class="trainer-footer__brand" href="/?from=/trenazhery/past-simple">EasyClass</a>
+    <span>Интерактивные уроки английского в один клик</span>
+    <a href="/privacy">Политика конфиденциальности</a>
+    <a href="/terms">Пользовательское соглашение</a>
+  </footer>
+</body>
+</html>
