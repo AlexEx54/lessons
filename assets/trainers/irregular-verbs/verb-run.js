@@ -9,11 +9,13 @@
 
   const wordsOf = text => text.toLowerCase().split(/[\s/,]+/).filter(Boolean);
 
-  // One variant is enough, and all of them written together are right as well.
+  // One variant is enough, and all of them written together are right as well, but each only once.
   function isRight(answer, form) {
     const words = wordsOf(answer);
     const variants = wordsOf(form);
-    return words.length > 0 && words.every(word => variants.includes(word));
+    return words.length > 0
+      && new Set(words).size === words.length
+      && words.every(word => variants.includes(word));
   }
 
   function shuffle(list, random) {

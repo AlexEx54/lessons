@@ -13,6 +13,8 @@ const root = path.join(__dirname, '..');
 const pathname = '/trenazhery/nepravilnye-glagoly';
 const html = fs.readFileSync(path.join(root, 'assets/trainers/irregular-verbs/index.html'), 'utf8');
 const { document } = new JSDOM(html).window;
+// The form without its pronunciation: "read /red/" is "read".
+const formOf = cell => cell.textContent.replace(/\/\S+\/$/, '').trim();
 
 function openTrainer(t, search = '') {
   const dom = new JSDOM(html, { url: `${SITE_URL}${pathname}${search}`, runScripts: 'outside-only' });
@@ -28,9 +30,9 @@ function openTrainer(t, search = '') {
   }
   const text = id => page.getElementById(id).textContent;
   const click = id => page.getElementById(id).click();
-  const rowOf = base => [...page.querySelectorAll('.verb-group tbody tr')].find(row => row.cells[0].textContent === base);
+  const rowOf = base => [...page.querySelectorAll('.verb-group tbody tr')].find(row => formOf(row.cells[0]) === base);
   // Fills both fields and presses Enter; without arguments answers right.
-  const answer = (past = rowOf(text('verb-base')).cells[1].textContent, participle = rowOf(text('verb-base')).cells[2].textContent) => {
+  const answer = (past = formOf(rowOf(text('verb-base')).cells[1]), participle = formOf(rowOf(text('verb-base')).cells[2])) => {
     page.getElementById('verb-past').value = past;
     page.getElementById('verb-participle').value = participle;
     click('verb-submit');
@@ -64,7 +66,7 @@ test('the table lists a hundred different verbs with every form and a translatio
   assert.deepEqual(groups.map(group => group.querySelectorAll('tbody tr').length), [25, 25, 25, 25]);
 
   const rows = groups.flatMap(group => [...group.querySelectorAll('tbody tr')])
-    .map(row => [...row.cells].map(cell => cell.textContent));
+    .map(row => [...row.cells].map(formOf));
   assert.equal(new Set(rows.map(([base]) => base)).size, 100);
   for (const [base, past, participle, translation] of rows) {
     for (const form of [base, past, participle]) assert.match(form, /^[a-z]+( \/ [a-z]+)?$/, base);
@@ -109,6 +111,26 @@ test('a mistake shows the right form, the verb comes back, and the result offers
   click('verb-submit');
   assert.equal(page.getElementById('verb-repeat').hidden, true);
   assert.equal(page.getElementById('verb-praise').hidden, false);
+});
+
+test('a right answer shows the other variants and the pronunciation under the fields', t => {
+  const wake = openTrainer(t, '?verbs=wake');
+  wake.answer('waked', 'woken');
+  assert.equal(wake.page.getElementById('verb-past').value, 'waked');
+  assert.equal(wake.text('verb-past-fix'), 'woke / waked');
+  assert.equal(wake.text('verb-participle-fix'), 'woken / waked');
+  assert.equal(wake.text('verb-right'), '1');
+
+  const read = openTrainer(t, '?verbs=read');
+  assert.equal(read.text('verb-base'), 'read');
+  assert.equal(read.text('verb-sound'), '/riːd/');
+  read.answer('read', 'read');
+  assert.equal(read.text('verb-past-fix'), 'read /red/');
+  assert.equal(read.text('verb-right'), '1');
+
+  const go = openTrainer(t, '?verbs=go');
+  go.answer('Went', 'gone');
+  assert.equal(go.text('verb-past-fix'), '');
 });
 
 test('an empty field or the Russian layout is not a mistake, and giving up is', t => {

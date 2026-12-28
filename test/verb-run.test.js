@@ -12,7 +12,8 @@ test('any variant of a form is right, in any case and with spare spaces', () => 
   for (const answer of ['learnt', 'learned', ' Learnt ', 'learnt/learned', 'learned, learnt']) {
     assert.equal(isRight(answer, 'learnt / learned'), true, answer);
   }
-  for (const answer of ['', ' ', 'learn', 'learnt learns']) assert.equal(isRight(answer, 'learnt / learned'), false, answer);
+  for (const answer of ['', ' ', 'learn', 'learnt learns', 'learnt learnt']) assert.equal(isRight(answer, 'learnt / learned'), false, answer);
+  assert.equal(isRight('went went', 'went'), false);
 });
 
 test('a verb with a mistake comes back three verbs later and again until it is right', () => {

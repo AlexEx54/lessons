@@ -3,15 +3,22 @@
 
   const { chooseVerbs, createRun, linkValue } = window.VerbRun;
   const NEXT_VERB_DELAY_MS = 1000;
+  // Longer when a right answer has other variants or a pronunciation to read.
+  const READ_NOTE_DELAY_MS = 2500;
   const COPIED_LABEL_MS = 2500;
   const byId = id => document.getElementById(id);
 
   // The table on the page is the only list of verbs.
   const rows = [...document.querySelectorAll('.verb-group tbody tr')];
+  // A form that is not read the way it looks has its pronunciation next to it, in <small>.
+  const textOf = cell => cell.firstChild.textContent.trim();
+  const soundOf = cell => cell.querySelector('small')?.textContent || '';
   const verbs = rows.map(row => {
-    const [base, past, participle, translation] = [...row.cells].map(cell => cell.textContent);
-    return { base, past, participle, translation };
+    const [base, past, participle, translation] = [...row.cells].map(textOf);
+    const [baseSound, pastSound, participleSound] = [...row.cells].map(soundOf);
+    return { base, past, participle, translation, sounds: { base: baseSound, past: pastSound, participle: participleSound } };
   });
+  const withSound = (verb, name) => `${verb[name]} ${verb.sounds[name]}`.trim();
 
   const form = byId('verb-form');
   const inputs = { past: byId('verb-past'), participle: byId('verb-participle') };
@@ -48,6 +55,7 @@
     answered = false;
     byId('verb-base').textContent = run.verb.base;
     byId('verb-translation').textContent = run.verb.translation;
+    byId('verb-sound').textContent = run.verb.sounds.base;
     for (const name of FORMS) {
       inputs[name].value = '';
       fixes[name].textContent = '';
@@ -66,10 +74,10 @@
     byId('verb-repeat').hidden = !missed.length;
     byId('verb-missed-list').replaceChildren(...missed.map(([verb, wrong]) => {
       const item = document.createElement('li');
-      item.append(verb.base);
+      item.append(withSound(verb, 'base'));
       for (const name of FORMS) {
         const element = document.createElement(wrong[name] ? 'b' : 'span');
-        element.textContent = verb[name];
+        element.textContent = withSound(verb, name);
         item.append(' — ', element);
       }
       return item;
@@ -105,16 +113,17 @@
     answered = true;
     for (const name of FORMS) {
       markField(name, right[name] ? 'right' : 'wrong');
-      // A right answer grows to all the variants: "was" becomes "was / were".
-      if (right[name]) inputs[name].value = verb[name];
-      else fixes[name].textContent = verb[name];
+      // The full form goes under the field if the answer differs from it: "was" gets "was / were".
+      const full = withSound(verb, name);
+      if (inputs[name].value.trim().toLowerCase() !== full) fixes[name].textContent = full;
     }
     showScore();
     submit.textContent = 'Дальше';
     giveUpButton.hidden = true;
     if (right.past && right.participle) {
       note.textContent = 'Верно!';
-      nextVerbTimer = setTimeout(nextVerb, NEXT_VERB_DELAY_MS);
+      const hasNote = FORMS.some(name => fixes[name].textContent);
+      nextVerbTimer = setTimeout(nextVerb, hasNote ? READ_NOTE_DELAY_MS : NEXT_VERB_DELAY_MS);
     } else {
       note.textContent = 'Этот глагол скоро вернётся';
       submit.focus();
@@ -190,8 +199,8 @@
     const tick = document.createElement('input');
     tick.type = 'checkbox';
     const label = document.createElement('label');
-    label.append(tick, verbs[index].base);
-    row.cells[0].replaceChildren(label);
+    label.append(tick, ...row.cells[0].childNodes);
+    row.cells[0].append(label);
     return tick;
   });
   const pickedVerbs = () => ({ size: null, verbs: verbs.filter((_verb, index) => ticks[index].checked) });

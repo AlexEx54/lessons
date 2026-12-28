@@ -408,6 +408,7 @@
 .verb-group thead th:last-child { width: 28%; border-radius: 0 10px 10px 0; }
 .verb-group tbody tr { border-bottom: 1px solid var(--line); }
 .verb-group td:last-child { color: var(--muted); }
+.verb-group small { color: var(--muted); font-size: 13px; font-weight: 400; }
 .verb-group tbody tr { cursor: pointer; }
 .verb-group tbody tr:hover { background: #faf9ff; }
 .verb-group tbody tr:has(:checked) { background: #f3f0ff; }
@@ -477,8 +478,8 @@
   .verb-question__word { margin: 18px 0 16px; }
   .verb-question__word p { margin-top: 2px; font-size: 16px; }
   .verb-question__fields { gap: 10px; }
-  .verb-field { min-height: 114px; }
   .verb-field input { height: 54px; padding: 0 13px; font-size: 19px; }
+  .verb-field b { font-size: 16px; }
   .verb-button { min-height: 52px; padding: 0 16px; }
   .verb-actions { gap: 8px; }
   .verb-result .verb-button { flex: 1 1 auto; }
