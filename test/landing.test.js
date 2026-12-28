@@ -26,6 +26,24 @@ test('landing navigation takes guests to the platform overview and lesson showca
   assert.match(cta, /<a class="final-cta__secondary" href="#lesson-showcase">\s*Посмотреть витрину уроков/);
 });
 
+test('search engines and messengers get one address, a description and a preview picture', t => {
+  const dom = new JSDOM(landing);
+  t.after(() => dom.window.close());
+  const { document } = dom.window;
+  const meta = name => document.querySelector(`meta[property="${name}"], meta[name="${name}"]`).content;
+  const siteUrl = 'https://www.easyclass-edu.ru/';
+
+  assert.match(document.title, /уроки английского для репетиторов/);
+  assert.match(meta('description'), /уроки английского/);
+  assert.equal(document.querySelector('link[rel="canonical"]').href, siteUrl);
+  assert.equal(meta('og:url'), siteUrl);
+
+  // Messengers need an absolute address and do not all support WebP, so the picture is a JPEG.
+  assert.ok(meta('og:image').startsWith(siteUrl));
+  const picture = fs.readFileSync(path.join(__dirname, '..', new URL(meta('og:image')).pathname));
+  assert.equal(picture.subarray(0, 3).toString('hex'), 'ffd8ff');
+});
+
 function signInPage(t, html) {
   const dom = new JSDOM(html, { url: 'https://easyclass.test/?next=%2Fschedule', runScripts: 'outside-only' });
   const { window } = dom;
