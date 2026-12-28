@@ -35,14 +35,27 @@
   const nextSetButton = byId('sentence-next-set');
   let selected;
 
-  // "Didn't", "didn’t" and "did not" are the same answer.
+  // "Didn't", "didn’t" and "did not" are the same answer, but there is no "amn't".
   function normalize(text) {
     return text.toLowerCase()
       .replace(/[’‘ʼ`´]/g, "'")
-      .replace(/n't\b/g, ' not')
+      .replace(/\b(?!am)(\w+)n't\b/g, '$1 not')
       .replace(/[.?!]+\s*$/, '')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  // How "be" is shortened, and after which words people write it so: "They're", but not "My parents're".
+  const SHORT_BE = { am: ["'m", /\bI $/], is: ["'s", /\w $/], are: ["'re", /\b(we|you|they) $/i] };
+
+  function rightAnswers({ before, answer, after }) {
+    const full = normalize(answer);
+    const [verb] = full.split(' ');
+    const [short, place] = SHORT_BE[verb] || [];
+    // A short answer keeps the verb: "Yes, I am", not "Yes, I'm".
+    const verbEndsSentence = full === verb && !/[a-z]/i.test(after);
+    if (!short || !place.test(before) || verbEndsSentence) return [full];
+    return [full, full.replace(verb, short)];
   }
 
   const card = createTrainerCard({
@@ -54,7 +67,7 @@
       byId('sentence-after').textContent = after;
       fix.hidden = true;
     },
-    checkAnswer: ({ answer }) => [normalize(input.value) === normalize(answer)],
+    checkAnswer: sentence => [rightAnswers(sentence).includes(normalize(input.value))],
     explain({ answer, why }, [isRight]) {
       if (isRight) return false;
       byId('sentence-right').textContent = answer;

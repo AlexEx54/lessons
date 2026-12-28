@@ -6,17 +6,22 @@ const path = require('node:path');
 const test = require('node:test');
 const { runInContext } = require('node:vm');
 const { JSDOM } = require('jsdom');
-const { SITE_URL } = require('../lib/public-pages.js');
+const { PUBLIC_PAGES, SITE_URL } = require('../lib/public-pages.js');
 
 const root = path.join(__dirname, '..');
-const pathname = '/trenazhery/past-simple';
-const html = fs.readFileSync(path.join(root, 'assets/trainers/past-simple/index.html'), 'utf8');
-const { document } = new JSDOM(html).window;
-const items = [...document.querySelectorAll('.sentence-set li')];
+const PAST_SIMPLE = '/trenazhery/past-simple';
+const TO_BE = '/trenazhery/to-be';
+
+function readPage(pathname) {
+  const html = fs.readFileSync(path.join(root, PUBLIC_PAGES.get(pathname)), 'utf8');
+  const { document } = new JSDOM(html).window;
+  return { html, document, items: [...document.querySelectorAll('.sentence-set li')] };
+}
 // The sentence with its answer, without the bracket and the explanation.
 const sentenceOf = item => item.textContent.replace(/ \(.*$/, '') + item.querySelector('i').nextSibling.textContent.trimEnd();
 
-function openTrainer(t, search = '') {
+function openTrainer(t, search = '', pathname = PAST_SIMPLE) {
+  const { html, items } = readPage(pathname);
   const dom = new JSDOM(html, { url: `${SITE_URL}${pathname}${search}`, runScripts: 'outside-only' });
   const { window } = dom;
   t.after(() => window.close());
@@ -43,22 +48,25 @@ function openTrainer(t, search = '') {
   return { page, window, copied, text, click, current, answer, pressed };
 }
 
-test('four sets of ten sentences, each with an answer, a bracket and an explanation', () => {
-  const lists = [...document.querySelectorAll('.sentence-set')];
-  assert.deepEqual(lists.map(list => list.querySelectorAll('li').length), [10, 10, 10, 10]);
-  assert.deepEqual(
-    [...document.querySelectorAll('[data-sentence-set]')].map(button => [button.dataset.sentenceSet, button.textContent]),
-    lists.map(list => [list.id, list.querySelector('summary').textContent]),
-  );
-  for (const item of items) {
-    const [answer, bracket, why] = item.children;
-    assert.deepEqual([answer.tagName, bracket.tagName, why.tagName, item.children.length], ['B', 'I', 'SMALL', 3], item.textContent);
-    assert.match(bracket.textContent, /^\([A-Za-z ]+( \/ [a-z]+)?\)$/);
-    assert.match(item.textContent, /^[A-Z].*[.?] \S/);
-    assert.ok(why.textContent.trim());
-  }
-  assert.equal(new Set(items.map(item => item.textContent)).size, 40);
-});
+for (const pathname of [PAST_SIMPLE, TO_BE]) {
+  test(`${pathname} has four sets of ten sentences, each with an answer, a bracket and an explanation`, () => {
+    const { document, items } = readPage(pathname);
+    const lists = [...document.querySelectorAll('.sentence-set')];
+    assert.deepEqual(lists.map(list => list.querySelectorAll('li').length), [10, 10, 10, 10]);
+    assert.deepEqual(
+      [...document.querySelectorAll('[data-sentence-set]')].map(button => [button.dataset.sentenceSet, button.textContent]),
+      lists.map(list => [list.id, list.querySelector('summary').textContent]),
+    );
+    for (const item of items) {
+      const [answer, bracket, why] = item.children;
+      assert.deepEqual([answer.tagName, bracket.tagName, why.tagName, item.children.length], ['B', 'I', 'SMALL', 3], item.textContent);
+      assert.match(bracket.textContent, /^\([A-Za-z ]+( \/ [a-z]+)?\)$/);
+      assert.match(item.textContent, /^[“A-Z].*[.?!]”? \S/);
+      assert.ok(why.textContent.trim());
+    }
+    assert.equal(new Set(items.map(item => item.textContent)).size, 40);
+  });
+}
 
 test('a mistake shows the right answer with the reason, the sentence comes back, and the result offers to repeat it', t => {
   const { page, text, click, current, answer } = openTrainer(t, '?set=negative');
@@ -114,6 +122,31 @@ test('the full form, any apostrophe and any case are right, a lost apostrophe is
   assert.equal(text('trainer-wrong'), '2');
 });
 
+test('short forms of "be" are right only where people write them', t => {
+  const { page, click, current, answer } = openTrainer(t, '', TO_BE);
+  const state = () => page.getElementById('sentence-answer').dataset.state;
+  // The first sentence that starts this way, answered with the given words.
+  const check = (set, start, value) => {
+    page.querySelector(`[data-sentence-set="${set}"]`).click();
+    while (!current().textContent.startsWith(start)) { answer(); click('trainer-submit'); }
+    answer(value);
+    return state();
+  };
+
+  const right = [
+    ['affirmative', 'I am', '’m'], ['affirmative', 'My sister', '’s'], ['affirmative', 'We are', "'re"],
+    ['negative', 'I am not', '’m not'], ['negative', 'She', '’s not'], ['negative', 'We', '’re not'],
+    ['questions', 'What', '’s your name'], ['mixed', '“Is Kate', '’s not'], ['mixed', '“Are you', 'am'],
+  ];
+  const wrong = [
+    ['negative', 'I am not', 'amn’t'], ['negative', 'I am not', 'isn’t'], ['affirmative', 'My parents', '’re'],
+    ['affirmative', 'I am', 's'], ['questions', 'Where are you', '’re you'], ['questions', 'Are you', '’re you'],
+    ['mixed', '“Are you', '’m'], ['mixed', '“Are these', '’re'],
+  ];
+  for (const example of right) assert.equal(check(...example), 'right', example.join(' '));
+  for (const example of wrong) assert.equal(check(...example), 'wrong', example.join(' '));
+});
+
 test('a set has its own link, and the result leads to the next set', async t => {
   const { page, window, copied, text, click, answer, pressed } = openTrainer(t);
   assert.equal(pressed(), 'Утверждения');
@@ -122,7 +155,7 @@ test('a set has its own link, and the result leads to the next set', async t => 
   assert.equal(window.location.search, '?set=questions');
   click('trainer-send');
   await new Promise(setImmediate);
-  assert.deepEqual(copied, [`${SITE_URL}${pathname}?set=questions&for=student`]);
+  assert.deepEqual(copied, [`${SITE_URL}${PAST_SIMPLE}?set=questions&for=student`]);
 
   const finish = () => { while (!page.getElementById('trainer-form').hidden) { answer(); click('trainer-submit'); } };
   finish();

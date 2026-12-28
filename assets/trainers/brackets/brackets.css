@@ -99,6 +99,7 @@
   padding-inline: 2px;
   font-size: 16px;
   font-weight: 600;
+  text-wrap: balance;
 }
 
 .sentence-pictures figcaption b {
