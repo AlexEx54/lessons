@@ -1,0 +1,116 @@
+/* The section page: a card for every trainer on the first screen. */
+.section-hero { padding-bottom: 72px; }
+
+.section-hero__text {
+  padding: 26px 0 40px;
+  text-align: center;
+}
+
+.section-hero .trainer-hero__lead {
+  max-width: 620px;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+.topics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.topic {
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 34px 72px -18px rgba(27, 11, 94, 0.5);
+}
+
+.topic__pictures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 12px 12px 0;
+}
+
+.topic__pictures img { border-radius: 12px; }
+
+.topic__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 20px 24px 24px;
+}
+
+.topic__facts {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.topic__facts b {
+  margin-right: 9px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  color: var(--purple);
+  background: var(--soft);
+}
+
+.topic h2 {
+  margin-top: 12px;
+  font-size: 27px;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.topic__about {
+  margin-top: 8px;
+  color: var(--text);
+}
+
+.topic__sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 22px;
+}
+
+.topic__sets a {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  color: var(--purple);
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.topic__sets a:hover { background: #e9e4ff; }
+
+.topic__start {
+  display: grid;
+  flex: none;
+  place-items: center;
+  margin-top: auto;
+}
+
+.section-steps h3 {
+  margin-top: 0;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 860px) {
+  .section-hero { padding-bottom: 36px; }
+
+  .section-hero__text {
+    padding: 10px 0 24px;
+    text-align: left;
+  }
+
+  .topics { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .topic__text { padding: 16px 18px 18px; }
+  .topic__sets a { min-height: 44px; }
+}

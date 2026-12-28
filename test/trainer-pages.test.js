@@ -9,10 +9,13 @@ const { TRIAL_DAYS, formatDays } = require('../assets/tariff.js');
 const { PUBLIC_PAGES, SITE_URL } = require('../lib/public-pages.js');
 
 const root = path.join(__dirname, '..');
-const pages = [...PUBLIC_PAGES].filter(([pathname]) => pathname.startsWith('/trenazhery/'));
+const SECTION = '/trenazhery';
+const pages = [...PUBLIC_PAGES.keys()].filter(pathname => pathname.startsWith(SECTION));
+const trainers = pages.filter(pathname => pathname !== SECTION);
+const readPage = pathname => new JSDOM(fs.readFileSync(path.join(root, PUBLIC_PAGES.get(pathname)), 'utf8')).window.document;
 
-for (const [pathname, file] of pages) {
-  const { document } = new JSDOM(fs.readFileSync(path.join(root, file), 'utf8')).window;
+for (const pathname of pages) {
+  const document = readPage(pathname);
   const all = selector => [...document.querySelectorAll(selector)];
 
   test(`${pathname} has one address, and all its files are in place`, () => {
@@ -40,3 +43,22 @@ for (const [pathname, file] of pages) {
     assert.match(document.querySelector('.trainer-lessons__note').textContent, new RegExp(`^${formatDays(TRIAL_DAYS)} полного доступа`));
   });
 }
+
+test('the section and the home page lead to every trainer, and every trainer leads back to the section', () => {
+  for (const pathname of trainers) {
+    assert.ok(readPage(SECTION).querySelector(`.topic__start[href="${pathname}"]`), pathname);
+    assert.ok(readPage('/').querySelector(`footer a[href="${pathname}"]`), pathname);
+    assert.ok(readPage(pathname).querySelector(`a[href="${SECTION}"]`), pathname);
+  }
+  assert.ok(readPage('/').querySelector(`#landing-nav a[href="${SECTION}"]`));
+});
+
+test('the sets on the section page exist in the trainers', () => {
+  const links = [...readPage(SECTION).querySelectorAll('.topic__sets a')].map(link => new URL(link.getAttribute('href'), SITE_URL));
+  assert.ok(links.length);
+  for (const { pathname, searchParams } of links) {
+    const [[name, value]] = searchParams;
+    const button = { set: 'data-sentence-set', verbs: 'data-verb-set' }[name];
+    assert.ok(readPage(pathname).querySelector(`[${button}="${value}"]`), `${pathname}?${searchParams}`);
+  }
+});

@@ -611,8 +611,8 @@ img { display: block; max-width: 100%; }
 .three-steps__benefit strong { font-weight: 750; }
 
 @media (max-width: 1120px) {
-  .landing-header { grid-template-columns: auto 1fr auto; }
-  .landing-nav { gap: 26px; }
+  .landing-header { grid-template-columns: auto 1fr auto; gap: 24px; }
+  .landing-nav { gap: 22px; }
   .landing-actions { gap: 18px; }
   .hero__content { grid-template-columns: minmax(300px, 0.82fr) minmax(420px, 1.18fr); gap: 28px; }
   .benefit { grid-template-columns: 52px 1fr; padding-inline: 18px; gap: 12px; }
@@ -635,6 +635,14 @@ img { display: block; max-width: 100%; }
   .three-steps__benefits { width: min(100%, 820px); gap: 28px; }
   .three-steps__benefit img { width: 48px; height: 48px; }
   .three-steps__benefit p { font-size: 14px; }
+}
+
+@media (min-width: 861px) and (max-width: 960px) {
+  .landing-header { gap: 14px; }
+  .landing-brand { font-size: 24px; }
+  .landing-nav { gap: 14px; }
+  .landing-actions { gap: 14px; }
+  .header-cta { padding-inline: 16px; white-space: nowrap; }
 }
 
 @media (max-width: 860px) {
@@ -1700,12 +1708,12 @@ img { display: block; max-width: 100%; }
 
 .landing-footer__inner {
   display: grid;
-  grid-template-columns: 1.15fr 1fr 1fr;
+  grid-template-columns: 1.15fr 1fr 1fr 1fr;
   width: min(100% - 80px, 1460px);
   min-height: 260px;
   margin: 0 auto;
   padding: 62px 28px 58px;
-  gap: clamp(60px, 10vw, 170px);
+  gap: clamp(50px, 6vw, 110px);
 }
 
 .landing-footer__brand {
@@ -1754,7 +1762,7 @@ img { display: block; max-width: 100%; }
   .final-cta h2 { font-size: clamp(40px, 4.5vw, 50px); }
   .final-cta__visual { min-height: 500px; }
   .final-cta__visual img { right: -8%; width: 112%; height: 114%; }
-  .landing-footer__inner { width: min(100% - 48px, 1040px); gap: 70px; }
+  .landing-footer__inner { width: min(100% - 48px, 1040px); gap: 40px; }
 }
 
 @media (max-width: 880px) {
@@ -1770,7 +1778,8 @@ img { display: block; max-width: 100%; }
     height: 100%;
     transform: translateX(50%);
   }
-  .landing-footer__inner { grid-template-columns: 1.25fr 1fr 1fr; padding-inline: 8px; gap: 34px; }
+  .landing-footer__inner { grid-template-columns: repeat(3, 1fr); padding-inline: 8px; gap: 34px; }
+  .landing-footer__about { grid-column: 1 / -1; }
 }
 
 @media (max-width: 600px) {
@@ -1795,7 +1804,7 @@ img { display: block; max-width: 100%; }
     padding: 48px 0 52px;
     gap: 38px 26px;
   }
-  .landing-footer__about { grid-column: 1 / -1; }
+  .landing-footer__column:last-child { grid-column: 1 / -1; }
 }
 
 /* Authentication modal */

@@ -110,6 +110,15 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
   padding: 20px 0 64px;
 }
 
+.trainer-back {
+  display: inline-block;
+  margin-bottom: 14px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 15px;
+}
+
+.trainer-back:hover { color: var(--lime); }
+
 .trainer-hero h1 {
   color: var(--lime);
   font-size: clamp(38px, 4.1vw, 52px);
@@ -591,6 +600,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
     padding: 8px 0 32px;
   }
 
+  .trainer-back { margin-bottom: 4px; padding: 6px 0; font-size: 14px; }
   .trainer-hero h1 { font-size: 33px; }
   .trainer-hero__lead { margin-top: 12px; font-size: 16px; }
 
