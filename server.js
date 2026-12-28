@@ -8,7 +8,7 @@ const { loadDotEnv } = require('./lib/env.js');
 loadDotEnv(path.join(__dirname, '.env'));
 
 const { renderAppPage } = require('./lib/app-shell.js');
-const { GOOGLE_VERIFICATION_FILE, PUBLIC_PAGES, SECOND_ADDRESSES, isIndexable, robotsTxt, sitemapXml } = require('./lib/public-pages.js');
+const { GOOGLE_VERIFICATION_FILE, PUBLIC_PAGES, SECOND_ADDRESSES, isIndexable, robotsTxt, signupPage, sitemapXml } = require('./lib/public-pages.js');
 const { withClassModal } = require('./lib/class-modal-kit.js');
 const { canScheduleLessons, findTariffPlan, getUserTariff } = require('./assets/tariff.js');
 const {
@@ -941,7 +941,9 @@ async function handleRequest(req, res) {
     const code = createEmailCode();
     const passwordHash = await hashPassword(password);
     if (!(await sendCodeLimited(req, res, email, code, 'registration'))) return;
-    const token = savePendingRegistration({ email, displayName, passwordHash, code }, database);
+    const token = savePendingRegistration({
+      email, displayName, passwordHash, code, signupPage: signupPage(body.from),
+    }, database);
     json(res, 202, { email, token, resendAfter: RESEND_SECONDS });
     return;
   }
@@ -989,14 +991,15 @@ async function handleRequest(req, res) {
     }
     const state = crypto.randomBytes(24).toString('base64url');
     const next = safeNextPath(requestUrl.searchParams.get('next'));
+    const from = signupPage(requestUrl.searchParams.get('from'));
     redirect(res, yandexAuthorizeUrl(config, state), {
-      'Set-Cookie': yandexStateCookie(state, next),
+      'Set-Cookie': yandexStateCookie(state, next, from),
     });
     return;
   }
 
   if (req.method === 'GET' && pathname === '/api/auth/yandex/callback') {
-    const { state: expectedState, next } = getYandexState(req);
+    const { state: expectedState, next, from } = getYandexState(req);
     const fail = reason => redirect(res, `/login?error=${reason}`, { 'Set-Cookie': clearYandexStateCookie() });
     const code = requestUrl.searchParams.get('code');
     if (!expectedState || requestUrl.searchParams.get('state') !== expectedState) return fail('yandex_failed');
@@ -1016,6 +1019,7 @@ async function handleRequest(req, res) {
       id: profile.id,
       email,
       displayName: profile.displayName.slice(0, MAX_DISPLAY_NAME_LENGTH) || email.split('@')[0],
+      signupPage: signupPage(from),
     }, database);
     if (!storedUser) return fail('yandex_conflict');
     if (storedUser.status !== 'active') return fail('account_blocked');

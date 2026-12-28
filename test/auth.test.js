@@ -123,11 +123,14 @@ test('users can be created as admins and invalid roles are rejected', async () =
 test('yandex users are created once, linked by email and never accept an empty password', async () => {
   const database = openDatabase(':memory:');
 
-  const created = findOrCreateYandexUser({ id: '101', email: 'new@yandex.ru', displayName: 'Анна' }, database);
+  const created = findOrCreateYandexUser({
+    id: '101', email: 'new@yandex.ru', displayName: 'Анна', signupPage: '/games/numbers/',
+  }, database);
   assert.equal(created.email, 'new@yandex.ru');
   assert.equal(created.display_name, 'Анна');
   assert.equal(created.role, 'teacher');
   assert.equal(created.yandex_id, '101');
+  assert.equal(created.signup_page, '/games/numbers/');
   assert.equal(created.email_verified_at, null);
   assert.equal(await verifyPassword('', created.password_hash), false);
 
@@ -140,10 +143,12 @@ test('yandex users are created once, linked by email and never accept an empty p
     displayName: 'Мария',
     passwordHash: await hashPassword('long-password-123'),
   }, database);
-  const linked = findOrCreateYandexUser({ id: '202', email: 'teacher@example.com', displayName: 'Maria' }, database);
+  const linked = findOrCreateYandexUser({ id: '202', email: 'teacher@example.com', displayName: 'Maria', signupPage: '/' }, database);
   assert.equal(linked.id, passwordUser.id);
   assert.equal(linked.display_name, 'Мария');
   assert.equal(linked.yandex_id, '202');
+  // Signing in to an existing account is not a registration.
+  assert.equal(linked.signup_page, null);
   assert.equal(linked.email_verified_at, null);
   assert.equal(await verifyPassword('long-password-123', linked.password_hash), true);
 

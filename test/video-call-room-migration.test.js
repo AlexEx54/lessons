@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { DatabaseSync } = require('node:sqlite');
 const { applyMigrations } = require('../lib/db.js');
-const { createUser } = require('../lib/user-store.js');
+const { insertOldUser } = require('./helpers/migrations.js');
 
 test('one-off video calls are dropped with their chats for permanent rooms', t => {
   const db = new DatabaseSync(':memory:');
@@ -17,7 +17,7 @@ test('one-off video calls are dropped with their chats for permanent rooms', t =
     db.exec(fs.readFileSync(path.join(directory, name), 'utf8'));
     db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(name, '2026-10-01');
   }
-  const user = createUser({ email: 'calls@test.local', displayName: 'Teacher', role: 'admin', passwordHash: 'unused' }, db);
+  const user = insertOldUser(db, { email: 'calls@test.local', displayName: 'Teacher', role: 'admin' });
   db.prepare(`INSERT INTO video_calls (id, owner_admin_id, guest_token_hash, status, created_at, expires_at)
     VALUES ('old', ?, 'hash', 'ended', '2026-10-01', '2026-10-02')`).run(user.id);
   const message = db.prepare(`INSERT INTO video_call_messages (call_id, sender_role, sender_key, sender_name, client_id, body, created_at)

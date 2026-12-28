@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
@@ -17,4 +18,13 @@ function migratedBefore(t, first) {
   return db;
 }
 
-module.exports = { migratedBefore };
+// createUser expects the latest schema, so a test with an older one writes the row directly.
+function insertOldUser(db, { email, displayName, role }) {
+  const user = { id: crypto.randomUUID() };
+  const now = new Date().toISOString();
+  db.prepare(`INSERT INTO users (id, email, password_hash, display_name, role, created_at, updated_at)
+    VALUES (?, ?, 'unused', ?, ?, ?, ?)`).run(user.id, email, displayName, role, now, now);
+  return user;
+}
+
+module.exports = { insertOldUser, migratedBefore };

@@ -65,6 +65,15 @@ test('the right code creates the user and records when the email was verified', 
   database.close();
 });
 
+test('the account remembers the page that brought the teacher, taken from the latest submission', async () => {
+  const database = openDatabase(':memory:');
+  await pendingRegistration(database, { signupPage: '/' });
+  const { token, code } = await pendingRegistration(database, { signupPage: '/games/numbers/' });
+  const { user } = confirmRegistration(token, code, database);
+  assert.equal(findUserByEmail(user.email, database).signup_page, '/games/numbers/');
+  database.close();
+});
+
 test('the code is confirmed only with the token of the latest submission', async () => {
   const database = openDatabase(':memory:');
   const owner = await pendingRegistration(database, { code: '111111' });

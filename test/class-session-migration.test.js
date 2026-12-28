@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { DatabaseSync } = require('node:sqlite');
 const { applyMigrations } = require('../lib/db.js');
-const { createUser } = require('../lib/user-store.js');
+const { insertOldUser } = require('./helpers/migrations.js');
 
 test('one-off classes are dropped for permanent classes while the library and drafts stay intact', t => {
   const db = new DatabaseSync(':memory:');
@@ -17,7 +17,7 @@ test('one-off classes are dropped for permanent classes while the library and dr
     db.exec(fs.readFileSync(path.join(directory, name), 'utf8'));
     db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(name, '2026-09-30');
   }
-  const user = createUser({ email: 'migration@test.local', displayName: 'Teacher', role: 'admin', passwordHash: 'unused' }, db);
+  const user = insertOldUser(db, { email: 'migration@test.local', displayName: 'Teacher', role: 'admin' });
   // Raw SQL: the draft store writes columns that later migrations add.
   db.prepare(`INSERT INTO lesson_drafts (id, owner_admin_id, topic, template_id, created_at, updated_at)
     VALUES ('kept', ?, 'Kept', 'general', '2026-09-01', '2026-09-01')`).run(user.id);

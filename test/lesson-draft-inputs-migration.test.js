@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { DatabaseSync } = require('node:sqlite');
 const { applyMigrations } = require('../lib/db.js');
-const { createUser } = require('../lib/user-store.js');
+const { insertOldUser } = require('./helpers/migrations.js');
 const { findLessonDraft } = require('../lib/lesson-draft-store.js');
 
 test('draft topics move into inputs_json and the old columns go', t => {
@@ -18,7 +18,7 @@ test('draft topics move into inputs_json and the old columns go', t => {
     db.exec(fs.readFileSync(path.join(directory, name), 'utf8'));
     db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(name, '2026-10-17');
   }
-  const user = createUser({ email: 'migration@test.local', displayName: 'Admin', role: 'admin', passwordHash: 'unused' }, db);
+  const user = insertOldUser(db, { email: 'migration@test.local', displayName: 'Admin', role: 'admin' });
   const insert = db.prepare(`INSERT INTO lesson_drafts (id, owner_admin_id, topic, warm_up_topic, grammar_topic, template_id, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, 'template-1', '2026-10-01', '2026-10-01')`);
   insert.run('typed', user.id, 'Travel', 'Holidays', 'Past Simple');

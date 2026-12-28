@@ -12,6 +12,7 @@ const { applyMigrations, openDatabase } = require('../lib/db.js');
 const { completePayment, createPayment, failPayment, findUserPayment, listPendingPayments, previewPromoCode } = require('../lib/payment-store.js');
 const { createSession, findUserBySessionToken } = require('../lib/session-store.js');
 const { createUser, findUserById } = require('../lib/user-store.js');
+const { insertOldUser } = require('./helpers/migrations.js');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'migrations');
@@ -217,7 +218,7 @@ test('migration 039 upgrades a populated pre-039 database without losing users',
     if (foreignKeysOff) database.exec('PRAGMA foreign_keys = ON');
   }
 
-  const existing = createUser({ email: 'legacy@example.com', displayName: 'Легаси', passwordHash: '' }, database);
+  const existing = insertOldUser(database, { email: 'legacy@example.com', displayName: 'Легаси', role: 'teacher' });
   applyMigrations(database);
 
   const upgraded = findUserById(existing.id, database);

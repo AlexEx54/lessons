@@ -271,3 +271,39 @@ test('landing pricing shows 14-day trial, three periods with ruble savings, and 
   assert.equal(document.getElementById('auth-register-panel').hidden, false);
   assert.equal(document.getElementById('auth-login-panel').hidden, true);
 });
+
+test('registration tells the server which page the teacher came from', async t => {
+  const register = async url => {
+    const dom = new JSDOM(landing, { url, runScripts: 'outside-only' });
+    const { window } = dom;
+    t.after(() => window.close());
+    const { document } = window;
+    window.matchMedia = () => ({ matches: true, addEventListener() {} });
+    const modal = document.querySelector('dialog');
+    modal.showModal = () => { modal.open = true; };
+    let sent;
+    window.fetch = async (_url, options) => {
+      sent = JSON.parse(options.body);
+      return Response.json({ error: 'stop' }, { status: 400 });
+    };
+    for (const script of document.scripts) {
+      runInContext(fs.readFileSync(path.join(__dirname, '..', script.getAttribute('src')), 'utf8'), dom.getInternalVMContext());
+    }
+    document.querySelector('[data-auth-open="register"]').click();
+    const form = document.querySelector('[data-auth-form="register"]');
+    form.elements['register-name'].value = 'Анна';
+    form.elements['register-email'].value = 'teacher@example.test';
+    form.elements['register-password'].value = form.elements['register-password-confirm'].value = 'long-password-123';
+    form.elements.terms.checked = form.elements.consent.checked = true;
+    form.dispatchEvent(new window.Event('submit', { cancelable: true }));
+    await new Promise(setImmediate);
+    const yandex = new URL(document.querySelector('#auth-register-panel .yandex-auth__button').href);
+    return { sent: sent.from, yandex: yandex.searchParams.get('from') };
+  };
+
+  assert.deepEqual(await register('https://easyclass.test/'), { sent: '/', yandex: '/' });
+  assert.deepEqual(
+    await register('https://easyclass.test/?auth=register&from=/games/numbers/'),
+    { sent: '/games/numbers/', yandex: '/games/numbers/' },
+  );
+});

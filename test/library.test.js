@@ -9,6 +9,7 @@ const { spawn } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 const { openDatabase, applyMigrations } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
+const { insertOldUser } = require('./helpers/migrations.js');
 const { createSession } = require('../lib/session-store.js');
 const { addLibraryLesson } = require('./helpers/library.js');
 const { createLessonDraft, completeLessonDraft, findLessonDraft, deleteLessonDraft } = require('../lib/lesson-draft-store.js');
@@ -45,7 +46,7 @@ test('migration 031 removes the seeded preview cards and keeps published lessons
     db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(name, '2026-11-26');
   }
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM library_lessons WHERE is_available = 0').get().n, 10);
-  const teacher = createUser({ email: 'teacher@test.local', displayName: 'Teacher', role: 'teacher', passwordHash: 'unused' }, db);
+  const teacher = insertOldUser(db, { email: 'teacher@test.local', displayName: 'Teacher', role: 'teacher' });
   db.prepare(`INSERT INTO library_lessons (id, title, age, level, category, description, skills_json, duration, cover, badge,
     is_available, content_json, revision, published_at, updated_at)
     VALUES ('real', 'Real', '12-14', 'A2', 'General English', 'Published', '["Speaking"]', '45 мин', '/cover.webp', 'new',
@@ -77,7 +78,7 @@ test('migration 032 lets drafts be for adults and levels C1–C2 and keeps their
     db.exec(fs.readFileSync(path.join(directory, name), 'utf8'));
     db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(name, '2026-11-26');
   }
-  const admin = createUser({ email: 'admin@test.local', displayName: 'Admin', role: 'admin', passwordHash: 'unused' }, db);
+  const admin = insertOldUser(db, { email: 'admin@test.local', displayName: 'Admin', role: 'admin' });
   // Store code expects the latest schema, so the old rows are written directly.
   const draft = { id: crypto.randomUUID() };
   db.prepare(`INSERT INTO lesson_drafts (id, owner_admin_id, topic, template_id, created_at, updated_at, student_age_group, student_level)

@@ -177,6 +177,7 @@ test('login protects teacher pages and exposes the current profile', async t => 
       email: '  New@Example.COM ',
       password: 'valid-password',
       termsAccepted: true,
+      from: '/games/numbers/',
     }),
   });
   assert.equal(registration.status, 202);
@@ -237,6 +238,7 @@ test('login protects teacher pages and exposes the current profile', async t => 
   assert.equal(duplicateRegistration.headers.get('set-cookie'), null);
 
   const registrationDatabase = openDatabase(databasePath);
+  assert.equal(findUserById(registeredUser.id, registrationDatabase).signup_page, '/games/numbers/');
   assert.equal(
     registrationDatabase.prepare('SELECT COUNT(*) AS count FROM users WHERE email = ?').get('new@example.com').count,
     1,
@@ -312,6 +314,13 @@ test('yandex login redirects with a state cookie and rejects forged callbacks', 
 
   const unsafeNext = await fetch(`${baseUrl}/api/auth/yandex?next=%2F%2Fevil.example`, { redirect: 'manual' });
   assert.match(decodeURIComponent(unsafeNext.headers.get('set-cookie')), /^yandex_oauth_state=[\w-]+ \/app;/);
+
+  const stateFrom = async from => {
+    const response = await fetch(`${baseUrl}/api/auth/yandex?${new URLSearchParams({ from })}`, { redirect: 'manual' });
+    return decodeURIComponent(response.headers.get('set-cookie').split(';')[0]);
+  };
+  assert.match(await stateFrom('/games/numbers/'), / \/app \/games\/numbers\/$/);
+  assert.match(await stateFrom('/unknown page'), / \/app$/);
 
   const forged = await fetch(`${baseUrl}/api/auth/yandex/callback?code=x&state=forged`, {
     headers: { Cookie: cookie },

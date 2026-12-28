@@ -17,6 +17,9 @@
   const MAIL_TIMEOUT_MS = 45_000;
   const { postJson, setAuthError, setAuthNotice, validEmail, checkNewPassword, setupPasswordReset, normalizeCode } = window.AuthForms;
   const closeReset = setupPasswordReset(loginForm);
+  const pageParams = new URLSearchParams(window.location.search);
+  // Other public pages name themselves in links to the landing, so we know which of them bring teachers.
+  const cameFrom = pageParams.get('from') || '/';
   let authNextPath = '/app';
   let registrationToken = '';
   let resendTimer = null;
@@ -132,7 +135,7 @@
     if (!authModal) return;
     authNextPath = safeNextPath(nextPath);
     authModal.querySelectorAll('.yandex-auth__button').forEach(link => {
-      link.href = `/api/auth/yandex?next=${encodeURIComponent(authNextPath)}`;
+      link.href = `/api/auth/yandex?${new URLSearchParams({ next: authNextPath, from: cameFrom })}`;
     });
     setAuthTab(name);
     if (!authModal.open) authModal.showModal();
@@ -248,7 +251,7 @@
     }
     return {
       endpoint: '/api/auth/register',
-      body: { displayName, email, password: passwordInput.value, termsAccepted: true },
+      body: { displayName, email, password: passwordInput.value, termsAccepted: true, from: cameFrom },
       timeoutMs: MAIL_TIMEOUT_MS,
       pendingLabel: 'Отправляем код…',
       onConflict: () => showExistingAccount(email),
@@ -409,9 +412,8 @@
   }
 
   // The server sends guests here from closed pages such as the library.
-  const requestedAuth = new URLSearchParams(window.location.search);
-  if (requestedAuth.has('auth')) {
-    openAuth(requestedAuth.get('auth'), requestedAuth.get('next'));
+  if (pageParams.has('auth')) {
+    openAuth(pageParams.get('auth'), pageParams.get('next'));
     window.history.replaceState(null, '', window.location.pathname + window.location.hash);
   }
 
