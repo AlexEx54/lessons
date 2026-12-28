@@ -70,6 +70,17 @@ function postJson(url, body, headers = {}) {
   });
 }
 
+test('Yandex Webmaster and Google Search Console can confirm the site', async t => {
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-platform-owner-'));
+  const baseUrl = await startServer(t, path.join(temporaryDirectory, 'app.sqlite'));
+
+  const home = await (await fetch(baseUrl)).text();
+  assert.match(home, /<meta name="yandex-verification" content="b9829452910f6e8f" \/>/);
+  const google = await fetch(`${baseUrl}/google8551f511201d54c3.html`);
+  assert.equal(google.status, 200);
+  assert.equal(await google.text(), 'google-site-verification: google8551f511201d54c3.html');
+});
+
 test('search engines see only the public pages', async t => {
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-platform-search-'));
   const baseUrl = await startServer(t, path.join(temporaryDirectory, 'app.sqlite'));

@@ -8,7 +8,7 @@ const { loadDotEnv } = require('./lib/env.js');
 loadDotEnv(path.join(__dirname, '.env'));
 
 const { renderAppPage } = require('./lib/app-shell.js');
-const { PUBLIC_PAGES, SECOND_ADDRESSES, isIndexable, robotsTxt, sitemapXml } = require('./lib/public-pages.js');
+const { GOOGLE_VERIFICATION_FILE, PUBLIC_PAGES, SECOND_ADDRESSES, isIndexable, robotsTxt, sitemapXml } = require('./lib/public-pages.js');
 const { withClassModal } = require('./lib/class-modal-kit.js');
 const { canScheduleLessons, findTariffPlan, getUserTariff } = require('./assets/tariff.js');
 const {
@@ -814,6 +814,11 @@ async function handleRequest(req, res) {
 
   if (isRead && pathname === '/sitemap.xml') {
     sendText(res, 'application/xml', sitemapXml());
+    return;
+  }
+
+  if (isRead && pathname === `/${GOOGLE_VERIFICATION_FILE}`) {
+    sendText(res, 'text/html', `google-site-verification: ${GOOGLE_VERIFICATION_FILE}`);
     return;
   }
 
