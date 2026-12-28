@@ -20,6 +20,10 @@
   <link rel="icon" href="/assets/images/easyclass-mark-cropped.png">
   <link rel="stylesheet" href="/assets/trainers/trainer-page.css">
   <link rel="stylesheet" href="/assets/trainers/irregular-verbs/irregular-verbs.css">
+  <script src="/assets/copy-text.js" defer></script>
+  <script src="/assets/components/word-speech.js" defer></script>
+  <script src="/assets/trainers/irregular-verbs/verb-run.js" defer></script>
+  <script src="/assets/trainers/irregular-verbs/irregular-verbs.js" defer></script>
 </head>
 <body>
   <div class="trainer-hero">
@@ -36,6 +40,68 @@
         <h1>Неправильные глаголы: тренажёр и&nbsp;таблица</h1>
         <p class="trainer-hero__lead">Впишите вторую и третью форму. Глаголы с&nbsp;ошибкой вернутся, пока не&nbsp;запомнятся. Бесплатно и&nbsp;без регистрации.</p>
       </div>
+
+      <section class="verb-trainer" id="trainer" aria-label="Тренажёр">
+        <div class="verb-trainer__top">
+          <div class="verb-sets" role="group" aria-label="Сколько глаголов">
+            <button type="button" data-verb-set="25">25</button>
+            <button type="button" data-verb-set="50">50</button>
+            <button type="button" data-verb-set="100">100</button>
+            <a id="verb-own-set" href="#table">Свой список</a>
+          </div>
+          <button class="verb-send" id="verb-send" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3" /><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3" /></svg>
+            <span>Отправить ученику</span>
+          </button>
+        </div>
+
+        <div class="verb-progress" aria-hidden="true"><i id="verb-progress"></i></div>
+        <p class="verb-score">
+          <span id="verb-done"></span>
+          <span><b id="verb-right">0</b> верно · <b id="verb-wrong">0</b> с ошибкой</span>
+        </p>
+
+        <form id="verb-form" class="verb-question" autocomplete="off">
+          <div class="verb-question__word">
+            <strong id="verb-base" lang="en"></strong>
+            <button class="verb-listen" id="verb-listen" type="button" aria-label="Послушать">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>
+            </button>
+            <p id="verb-translation"></p>
+          </div>
+          <div class="verb-question__fields">
+            <div class="verb-field">
+              <label for="verb-past">2-я форма</label>
+              <input id="verb-past" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-describedby="verb-past-fix">
+              <b id="verb-past-fix" lang="en"></b>
+            </div>
+            <div class="verb-field">
+              <label for="verb-participle">3-я форма</label>
+              <input id="verb-participle" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="verb-participle-fix">
+              <b id="verb-participle-fix" lang="en"></b>
+            </div>
+          </div>
+          <p class="verb-question__note" id="verb-note" role="status"></p>
+          <div class="verb-actions">
+            <button class="verb-button" id="verb-submit">Проверить</button>
+            <button class="verb-button verb-button--plain" id="verb-give-up" type="button">Не помню</button>
+          </div>
+        </form>
+
+        <div class="verb-result" id="verb-result" tabindex="-1" hidden>
+          <p class="verb-result__score"><strong id="verb-result-score"></strong> с первого раза</p>
+          <p class="verb-result__praise" id="verb-praise">Все формы верны. Отличная работа!</p>
+          <div id="verb-missed">
+            <h2>Стоит повторить</h2>
+            <ul id="verb-missed-list" lang="en"></ul>
+          </div>
+          <div class="verb-actions">
+            <button class="verb-button" id="verb-repeat" type="button">Повторить ошибки</button>
+            <button class="verb-button verb-button--outline" id="verb-restart" type="button">Начать заново</button>
+          </div>
+        </div>
+      </section>
+
       <div class="verb-pictures" lang="en" aria-hidden="true">
         <figure><img src="/assets/trainers/irregular-verbs/eat.webp" alt="" width="420" height="420"><figcaption>eat</figcaption></figure>
         <figure><img src="/assets/trainers/irregular-verbs/ate.webp" alt="" width="420" height="420"><figcaption>ate</figcaption></figure>
@@ -82,6 +148,7 @@
     <section class="trainer-section page-width" id="table" aria-labelledby="table-title">
       <h2 id="table-title">Таблица: 100 неправильных глаголов с&nbsp;переводом</h2>
       <p class="trainer-section__lead">Сначала самые нужные, ближе к&nbsp;концу более редкие. Где даны два варианта, верен любой: <span lang="en">learnt</span> или <span lang="en">learned</span>. Только <span lang="en">was</span> ставим с&nbsp;<span lang="en">I, he, she, it</span>, а&nbsp;<span lang="en">were</span> с&nbsp;<span lang="en">you, we, they</span>.</p>
+      <p class="trainer-section__lead">Отметьте нужные глаголы, чтобы потренировать только их или отправить ученику.</p>
       <div class="verb-groups">
         <details class="verb-group" open>
           <summary>1–25</summary>
@@ -222,6 +289,16 @@
           document.querySelectorAll('.verb-group:not(:first-child)').forEach(group => { group.open = false; });
         }
       </script>
+
+      <div class="verb-picked" id="verb-picked" role="group" aria-label="Свой список" hidden>
+        <p>
+          <b id="verb-picked-count"></b>
+          <button id="verb-picked-clear" type="button">Снять выбор</button>
+          <span id="verb-picked-names" lang="en"></span>
+        </p>
+        <button class="verb-button verb-button--outline" id="verb-picked-send" type="button"><span>Отправить ученику</span></button>
+        <button class="verb-button" id="verb-picked-train" type="button">Тренировать</button>
+      </div>
     </section>
 
     <section class="trainer-lessons" aria-labelledby="lessons-title">

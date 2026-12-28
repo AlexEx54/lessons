@@ -8,6 +8,8 @@
   --muted: #696482;
   --line: #e7e3f4;
   --soft: #f6f4ff;
+  --right: #17875a;
+  --wrong: #c9304f;
   --on-dark: #c7c1dc;
   --on-dark-muted: #a49cc4;
 }
@@ -29,9 +31,12 @@ body {
 
 h1, h2, h3, p, ul, figure { margin: 0; padding: 0; }
 ul { list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { padding: 0; border: 0; background: none; cursor: pointer; }
+[hidden] { display: none !important; }
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; height: auto; }
-a:focus-visible, summary:focus-visible { outline: 3px solid #9d86ff; outline-offset: 3px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #9d86ff; outline-offset: 3px; }
 
 .page-width {
   width: min(100% - 56px, 1240px);
@@ -58,7 +63,7 @@ a:focus-visible, summary:focus-visible { outline: 3px solid #9d86ff; outline-off
   border-radius: 10px;
 }
 
-/* First screen */
+/* First screen: the text and the pictures on the left, the trainer on the right */
 .trainer-hero {
   color: #fff;
   background:
