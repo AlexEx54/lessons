@@ -8,6 +8,7 @@ const { loadDotEnv } = require('./lib/env.js');
 loadDotEnv(path.join(__dirname, '.env'));
 
 const { renderAppPage } = require('./lib/app-shell.js');
+const { PUBLIC_PAGES, SECOND_ADDRESSES, isIndexable, robotsTxt, sitemapXml } = require('./lib/public-pages.js');
 const { withClassModal } = require('./lib/class-modal-kit.js');
 const { canScheduleLessons, findTariffPlan, getUserTariff } = require('./assets/tariff.js');
 const {
@@ -194,7 +195,6 @@ const CLASS_INVITE_PAGE = new RegExp(`^/join/(${INVITE_TOKEN_PATTERN})(?:/([a-f0
 const CLASS_OVERVIEW_API = new RegExp(`^/api/join/(${INVITE_TOKEN_PATTERN})$`, 'i');
 const CLASS_STUDENT_API = new RegExp(`^/api/join/(${INVITE_TOKEN_PATTERN})/student$`, 'i');
 const GUEST_CALL_PAGE = new RegExp(`^/call/(${INVITE_TOKEN_PATTERN})/?$`, 'i');
-const LEGAL_PAGES = new Set(['/terms', '/privacy', '/consent']);
 
 const interruptedGenerationIds = failInterruptedLessonGenerations(database);
 if (interruptedGenerationIds.length > 0) {
@@ -523,6 +523,11 @@ function requireAdminAuth(req, res) {
   return user;
 }
 
+function sendText(res, type, text) {
+  res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' });
+  res.end(text);
+}
+
 function redirect(res, location, extraHeaders = {}, statusCode = 302) {
   res.writeHead(statusCode, { Location: location, 'Cache-Control': 'no-store', ...extraHeaders });
   res.end();
@@ -779,6 +784,7 @@ async function handleRequest(req, res) {
   const requestUrl = new URL(req.url, `http://${req.headers.host}`);
   const pathname = requestUrl.pathname;
   setUserIdHeader(req, res, database);
+  if (!isIndexable(pathname)) res.setHeader('X-Robots-Tag', 'noindex');
   if (await videoCallChat.handle(req, res, requestUrl)) return;
   if (await sessionChat.handle(req, res, requestUrl)) return;
 
@@ -788,13 +794,26 @@ async function handleRequest(req, res) {
   if (await boardRoutes.handle(req, res, pathname)) return;
   if (await stashRoutes.handle(req, res, pathname)) return;
 
-  if (req.method === 'GET' && LEGAL_PAGES.has(pathname)) {
-    serveStatic(`${pathname}.html`, res);
+  // Crawlers and messengers may ask with HEAD first; Node leaves out the body of the answer itself.
+  const isRead = req.method === 'GET' || req.method === 'HEAD';
+  if (isRead && PUBLIC_PAGES.has(pathname)) {
+    if (pathname === '/' && getAuthenticatedUser(req, database)) redirect(res, '/app');
+    else serveStatic(PUBLIC_PAGES.get(pathname), res);
     return;
   }
 
-  if (['GET', 'HEAD'].includes(req.method) && (pathname === '/games/numbers/' || pathname === '/games/numbers')) {
-    serveStatic('/assets/games/numbers/index.html', res);
+  if (isRead && SECOND_ADDRESSES.has(pathname)) {
+    redirect(res, SECOND_ADDRESSES.get(pathname), {}, 301);
+    return;
+  }
+
+  if (isRead && pathname === '/robots.txt') {
+    sendText(res, 'text/plain', robotsTxt());
+    return;
+  }
+
+  if (isRead && pathname === '/sitemap.xml') {
+    sendText(res, 'application/xml', sitemapXml());
     return;
   }
 
@@ -1418,15 +1437,6 @@ async function handleRequest(req, res) {
       return;
     }
     await serveLessonPlayer(res);
-    return;
-  }
-
-  if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-    if (getAuthenticatedUser(req, database)) {
-      redirect(res, '/app');
-      return;
-    }
-    serveStatic('/index.html', res);
     return;
   }
 
@@ -2303,7 +2313,7 @@ async function handleRequest(req, res) {
     return;
   }
 
-  if (req.method === 'GET' && pathname.startsWith('/assets/')) {
+  if (isRead && pathname.startsWith('/assets/')) {
     // Browsers stream video in byte ranges (Safari refuses to play without them), which serveStatic does not do.
     const video = path.join(ROOT, safePathname(pathname.slice(1)));
     if (video.startsWith(path.join(ROOT, 'assets', 'video', path.sep))) { sendFile(req, res, video); return; }

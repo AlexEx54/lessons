@@ -70,6 +70,40 @@ function postJson(url, body, headers = {}) {
   });
 }
 
+test('search engines see only the public pages', async t => {
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-platform-search-'));
+  const baseUrl = await startServer(t, path.join(temporaryDirectory, 'app.sqlite'));
+  const open = (pathname, method = 'GET') => fetch(`${baseUrl}${pathname}`, { method, redirect: 'manual' });
+
+  const robots = await open('/robots.txt');
+  assert.match(robots.headers.get('content-type'), /^text\/plain/);
+  assert.match(await robots.text(), /^Sitemap: https:\/\/www\.easyclass-edu\.ru\/sitemap\.xml$/m);
+
+  const sitemap = await open('/sitemap.xml');
+  assert.match(sitemap.headers.get('content-type'), /^application\/xml/);
+  const addresses = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => new URL(address));
+  assert.deepEqual(addresses.map(address => address.pathname), ['/', '/terms', '/privacy', '/consent', '/games/numbers/']);
+
+  for (const pathname of [...addresses.map(address => address.pathname), '/robots.txt', '/sitemap.xml', '/assets/images/landing/link-preview.jpg']) {
+    const [page, head] = await Promise.all([open(pathname), open(pathname, 'HEAD')]);
+    assert.equal(page.status, 200, pathname);
+    assert.equal(page.headers.get('x-robots-tag'), null, pathname);
+    assert.equal(head.status, 200, pathname);
+    assert.equal(head.headers.get('content-type'), page.headers.get('content-type'), pathname);
+    assert.equal(await head.text(), '', pathname);
+  }
+
+  for (const pathname of ['/login', '/join/unknown', '/call/unknown', '/library.html', '/assets/anagrams/index.html', '/missing']) {
+    assert.equal((await open(pathname)).headers.get('x-robots-tag'), 'noindex', pathname);
+  }
+
+  for (const [second, main] of [['/index.html', '/'], ['/games/numbers', '/games/numbers/']]) {
+    const answer = await open(second);
+    assert.equal(answer.status, 301, second);
+    assert.equal(answer.headers.get('location'), main);
+  }
+});
+
 test('login protects teacher pages and exposes the current profile', async t => {
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'teach-platform-auth-'));
   const databasePath = path.join(temporaryDirectory, 'app.sqlite');
