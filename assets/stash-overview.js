@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { element, icon, groupTitle, words, counted, wasOn } = window.StashKit;
+  const { element, icon, art, groupTitle, words, counted, wasOn } = window.StashKit;
   const { MAX_TEXT, stateOf } = window.StashRules;
   const HARDEST = 5;
   const MISSING = 5;
@@ -13,15 +13,16 @@
     false: { icon: 'unlocked', label: isGroup => isGroup ? 'Ученики тоже добавляют слова' : 'Ученик тоже добавляет слова', title: 'Оставить добавление слов только себе' },
   };
 
-  // `refresh()` reads the stash again after a change, `notify` tells what went wrong. In the narrow panel of a lesson
-  // the parts start `folded`, so that the words stay in view.
+  // `refresh()` reads the stash again after a change, `notify` tells what went wrong. On a narrow page and in
+  // the panel of a lesson the parts start `folded`, so that the words stay in view.
   function create({ api, folded, refresh, notify }) {
     const node = element('div', 'stash__overview');
     const lock = element('button', 'stash__lock', { type: 'button' });
-    const learners = element('div', 'stash__learners');
-    const hardest = section('Чаще всего забываются'), missing = section('Дополните для повторения');
+    const progress = element('div', 'stash__learning'), learners = element('div', 'stash__learners');
+    progress.append(art('sprout'), learners);
+    const hardest = section('Чаще всего забываются', 'cloud'), missing = section('Дополните для повторения', 'puzzle');
     let locked = true;
-    node.append(lock, learners, missing.node, hardest.node);
+    node.append(lock, progress, missing.node, hardest.node);
 
     lock.addEventListener('click', async () => {
       lock.disabled = true;
@@ -32,8 +33,8 @@
       lock.disabled = false;
     });
 
-    function section(title) {
-      const details = element('details', 'stash__part', { open: !folded }), summary = groupTitle(title);
+    function section(title, picture) {
+      const details = element('details', 'stash__part', { open: !folded }), summary = groupTitle(title, { picture });
       const count = summary.lastChild, list = element('ul', '');
       details.append(summary, list);
       return { node: details, count, list };
@@ -101,7 +102,7 @@
       lock.append(label(isGroup));
       lock.title = title;
       lock.classList.toggle('stash__lock--open', !locked);
-      learners.hidden = !stash.cards.length;
+      progress.hidden = !stash.cards.length;
       learners.replaceChildren(...stash.learners.map(learner));
       const hard = stash.cards.filter(card => card.mistakes && stateOf(card) === 'learning').sort((a, b) => b.mistakes - a.mistakes).slice(0, HARDEST);
       hardest.node.hidden = !hard.length;

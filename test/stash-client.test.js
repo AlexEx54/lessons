@@ -340,3 +340,34 @@ test('the steps grow while the word is remembered', () => {
   assert.deepEqual([days, progress.step], [[3, 7, 14, 30, 60], 6]);
   assert.deepEqual(Rules.nextProgress({ step: 4 }, false, '2026-12-31'), { step: 0, dueOn: '2027-01-01' });
 });
+
+test('the teacher goes from the panel of a lesson to the page of the stash', async t => {
+  const link = async options => {
+    const { stash, $ } = fixture(t, options);
+    await stash.refresh();
+    return $('.stash__whole')?.getAttribute('href');
+  };
+  assert.equal(await link(), '/classes/class/stash');
+  assert.equal(await link({ sessionId: null }), undefined);
+  assert.equal(await link({ role: 'student' }), undefined);
+});
+
+test('the page of the stash names the class or tells that there is none', async t => {
+  const id = '6bb6aceb-8c8e-4c7f-a182-22d91937f435';
+  const open = async classes => {
+    const { window } = new JSDOM(fs.readFileSync(path.join(__dirname, '../class-stash.html'), 'utf8'), { runScripts: 'outside-only', url: `http://localhost/classes/${id}/stash` });
+    t.after(() => window.close());
+    const opened = [];
+    window.fetch = async () => ({ ok: true, json: async () => ({ classes }) });
+    window.AppShell = { showToast() {} };
+    window.Stash = { create: options => { opened.push(options); return { refresh() {} }; } };
+    window.eval(fs.readFileSync(path.join(__dirname, '../assets/class-stash.js'), 'utf8'));
+    await tick();
+    const text = name => window.document.getElementById(name).textContent;
+    return { opened, name: text('class-stash-class'), status: text('class-stash-status') };
+  };
+  const { opened: [stash], name, status } = await open([{ id: 'other', name: 'Вова' }, { id, name: 'Аня', level: 'A2', age_label: '12–14 лет' }]);
+  assert.deepEqual([stash.classId, stash.role, name, status], [id, 'teacher', 'Аня · A2 · 12–14 лет', '']);
+  const missing = await open([]);
+  assert.deepEqual([missing.opened.length, missing.status], [0, 'Такого класса нет.']);
+});

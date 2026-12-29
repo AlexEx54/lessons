@@ -49,6 +49,7 @@
 .class-home__all:hover { border-color: #b9a8ee; background: #f7f4ff; }
 
 .class-sessions, .class-stash { width: min(100%, 600px); }
+.class-stash h1 { display: flex; align-items: center; gap: 10px; }
 .class-stash .stash { margin-top: 22px; }
 .class-stash__error { margin: 12px 0 0; color: #b32949; font-size: 14px; }
 .class-stash__error:empty { display: none; }

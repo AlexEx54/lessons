@@ -1605,6 +1605,14 @@ async function handleRequest(req, res) {
     return;
   }
 
+  // The page is the same for every class; the script asks for the class and tells if the teacher has none like that.
+  if (req.method === 'GET' && /^\/classes\/[a-f0-9-]{36}\/stash\/?$/.test(pathname)) {
+    const user = getAuthenticatedUser(req, database);
+    if (!user) { redirect(res, loginRedirect(pathname)); return; }
+    await serveAppPage('classStash', res, { user });
+    return;
+  }
+
   if (req.method === 'GET' && pathname === '/api/classes') {
     const user = requireTeacherAuth(req, res);
     if (!user) return;

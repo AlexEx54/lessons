@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { element, iconButton, groupTitle, formatDay, words, comesBack } = window.StashKit;
+  const { element, icon, iconButton, art, groupTitle, formatDay, words, comesBack } = window.StashKit;
   const { STEPS, splitWords, isMultiline, cardKey, stateOf } = window.StashRules;
   const Saving = window.StashSaving, Review = window.StashReview;
 
@@ -21,9 +21,9 @@
     // The groups the reader opened or closed; the others keep to the rule «the latest one is open».
     const opened = new Map();
 
-    const root = element('div', 'stash'), status = element('p', 'stash__status', { textContent: 'Загружаем копилку…' });
+    const root = element('div', 'stash'), main = element('div', 'stash__main'), status = element('p', 'stash__status', { textContent: 'Загружаем копилку…' });
     status.setAttribute('role', 'status');
-    const overview = teacher ? window.StashOverview.create({ api, folded: Boolean(sessionId), refresh, notify }) : null;
+    const overview = teacher ? window.StashOverview.create({ api, folded: Boolean(sessionId) || window.matchMedia('(max-width: 760px)').matches, refresh, notify }) : null;
     const progress = element('div', 'stash__progress', { hidden: true });
     const addForm = window.StashForm.create({ submitLabel: 'Добавить', submit: addTyped, cancel: () => showForm(false) });
     const opener = element('button', 'stash__open', { type: 'button', textContent: 'Добавить карточку' });
@@ -39,10 +39,19 @@
     const tools = element('div', 'stash__search-line', { hidden: true });
     tools.append(search, ...(teacher ? [choose] : []));
     const list = element('div', 'stash__list'), chosenBar = createChosenBar();
-    root.append(...[overview?.node, progress, adding, status, tools, list, chosenBar.node].filter(Boolean));
+    main.append(progress, adding, status, tools, list, chosenBar.node);
+    const body = element('div', 'stash__body');
+    body.append(...[overview?.node, main].filter(Boolean));
     if (overview) overview.node.hidden = true;
+    root.append(...[teacher && sessionId && wholeLink(), body].filter(Boolean));
     container.append(root);
 
+    // From the narrow panel of a lesson to the page of the stash.
+    function wholeLink() {
+      const link = element('a', 'stash__whole', { href: `/classes/${classId}/stash`, target: '_blank', rel: 'noopener', textContent: 'Открыть целиком' });
+      link.insertAdjacentHTML('beforeend', icon('open'));
+      return link;
+    }
     function showForm(open) {
       opener.hidden = open;
       addForm.node.hidden = !open;
@@ -187,12 +196,13 @@
 
     // Learned words leave their lessons. The other cards of one lesson stand together, the rest go by the day they were added.
     function groupOf(card) {
-      if (stateOf(card) === 'learned') return { key: 'learned', title: 'Выучено', date: '' };
+      if (stateOf(card) === 'learned') return { key: 'learned', title: 'Выучено', date: '', picture: 'cup' };
       if (card.lesson) return { key: card.lesson.id, title: card.lesson.title, date: formatDay(card.lesson.scheduledAt) };
       return { key: formatDay(card.createdAt), title: formatDay(card.createdAt), date: '' };
     }
-    function renderGroup({ key, title, date, cards }, isOpen) {
-      const node = element('details', 'stash__group', { open: isOpen }), summary = groupTitle(title, [date, words(cards.length)].filter(Boolean).join(' · '));
+    function renderGroup({ key, title, date, picture, cards }, isOpen) {
+      const node = element('details', 'stash__group', { open: isOpen });
+      const summary = groupTitle(title, { aside: [date, words(cards.length)].filter(Boolean).join(' · '), picture });
       summary.addEventListener('click', () => { opened.set(key, !node.open); });
       const items = element('ul', '');
       if (chosen) {

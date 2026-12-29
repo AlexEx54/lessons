@@ -1,0 +1,16 @@
+.content--class-stash { max-width: 1180px; }
+.class-stash { padding: 28px; border: 1px solid #fff; border-radius: 22px; background: #fff; box-shadow: var(--shadow); }
+.class-stash__back { display: inline-block; margin-bottom: 14px; color: var(--purple); font-size: 14px; font-weight: 600; }
+.class-stash__back:hover { text-decoration: underline; }
+.class-stash__head { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+.class-stash__head img { flex: none; }
+.class-stash__head h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+.class-stash__head p { margin-top: 4px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.class-stash__status { color: var(--muted); line-height: 1.6; }
+.class-stash__status:empty { display: none; }
+
+@media (max-width: 760px) {
+  .class-stash { padding: 20px 16px; }
+  .class-stash__head { gap: 12px; margin-bottom: 18px; }
+  .class-stash__head img { width: 56px; height: 56px; }
+}

@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { element, icon, today, words, comesBack } = window.StashKit;
+  const { element, icon, art, today, words, comesBack } = window.StashKit;
   const Rules = window.StashRules;
   // As many as a student goes through in one sitting.
   const BATCH = 15;
@@ -174,7 +174,7 @@
         problem.textContent = await attempt;
         retry.hidden = !problem.textContent;
       }
-      dialog.replaceChildren(title, summary, problem, element('h3', '', { textContent: 'Когда слова вернутся' }), list, actions);
+      dialog.replaceChildren(art('cup'), title, summary, problem, element('h3', '', { textContent: 'Когда слова вернутся' }), list, actions);
       (more ?? close).focus({ preventScroll: true });
       dialog.scrollTop = 0;
       settle(save());

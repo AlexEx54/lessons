@@ -37,6 +37,7 @@
 .stash-review__later:hover { background: #e9e2ff; }
 .stash-review__result .stash-review__next { flex: none; min-width: 140px; }
 
+.stash-review .stash__art { display: block; width: 84px; height: 84px; margin-bottom: 14px; }
 .stash-review h2 { font-size: clamp(26px, 5vw, 34px); line-height: 1.15; letter-spacing: -.035em; }
 .stash-review__summary { margin-top: 10px; color: #716889; }
 .stash-review__problem { margin-top: 10px; color: #b32949; font-size: 14px; }

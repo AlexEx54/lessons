@@ -147,6 +147,14 @@ test('classes page sits after schedule in the sidebar and shares the level and a
   assert.match(html, /id="classes-age-choice" role="radiogroup"/);
 });
 
+test('the stash of a class is a page of the section «Классы»', async () => {
+  const html = await renderAppPage('classStash', { user: { displayName: 'Анна', email: 'anna@example.com', role: 'teacher' } });
+
+  assert.deepEqual(activeNavigationItems(html), ['/classes']);
+  assert.match(html, /id="class-stash-words"/);
+  assert.match(html, /src="\/assets\/stash\.js" defer><\/script>\s*<script src="\/assets\/class-stash\.js"/);
+});
+
 test('my lessons render with the shared lesson card and their own navigation item', async () => {
   const html = await renderAppPage('myLessons', {
     user: { displayName: 'Анна', email: 'anna@example.com', role: 'teacher' },

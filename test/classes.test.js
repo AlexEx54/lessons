@@ -258,6 +258,9 @@ test('session API creates once, renders schedule and teacher lesson, protects al
   const request = (route, auth = cookie, method = 'GET', body) => fetch(base + route, { method, redirect: 'manual', headers: { ...(auth ? { Cookie: auth } : {}), 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   assert.equal((await request('/schedule', null)).status, 302);
   assert.equal((await request('/classes', null)).headers.get('location'), '/login?next=%2Fclasses');
+  const stashPage = `/classes/${crypto.randomUUID()}/stash`;
+  assert.equal((await request(stashPage, null)).headers.get('location'), `/login?next=${encodeURIComponent(stashPage)}`);
+  assert.equal((await request(stashPage)).status, 200);
   assert.equal((await request('/api/sessions', null)).status, 401);
   assert.equal((await request('/api/sessions', null, 'POST', input)).status, 401);
   assert.equal((await request('/api/classes', null)).status, 401);

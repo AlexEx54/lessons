@@ -82,12 +82,12 @@
     return link;
   }
 
-  // A part of the card that opens under it by its button.
-  function panelOf(item, name, label) {
+  // The history opens under the card by its button.
+  function historyOf(item) {
     const panel = element('div', 'class-card__panel');
-    panel.id = `class-${name}-${item.id}`;
+    panel.id = `class-history-${item.id}`;
     panel.hidden = true;
-    const toggle = button('page-action page-action--quiet class-card__toggle', label, name);
+    const toggle = button('page-action page-action--quiet class-card__toggle', 'История', 'history');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', panel.id);
     toggle.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>');
@@ -118,16 +118,18 @@
 
     const program = item.level && item.age ? programLink(item) : null;
 
-    const panels = [panelOf(item, 'history', 'История'), panelOf(item, 'stash', 'Копилка')];
+    const history = historyOf(item);
+    const stash = element('a', 'page-action page-action--quiet class-card__toggle', 'Копилка');
+    stash.href = `/classes/${item.id}/stash`;
     const actions = element('div', 'class-card__actions');
     // A row of the list says only «Запланировать». One label span keeps the words a single flex item of the button.
     const plan = button('page-action page-action--soft', '', 'plan');
     const planLabel = element('span', '', 'Запланировать');
     planLabel.append(element('span', 'class-card__plan-object', ' занятие'));
     plan.append(planLabel);
-    actions.append(plan, ...panels.map(({ toggle }) => toggle));
+    actions.append(plan, history.toggle, stash);
 
-    card.append(...[head, summary(item), program, actions, ...panels.map(({ panel }) => panel)].filter(Boolean));
+    card.append(...[head, summary(item), program, actions, history.panel].filter(Boolean));
     return card;
   }
 
@@ -162,25 +164,11 @@
     }
   }
 
-  function showStash(panel, classId) {
-    panel.replaceChildren();
-    return window.Stash.create({ classId, role: 'teacher', container: panel, notify: window.AppShell.showToast }).refresh();
-  }
-
-  // Only one panel of a card is open at a time.
-  async function togglePanel(card, clicked, show) {
-    let shown = null;
-    for (const toggle of card.querySelectorAll('.class-card__toggle')) {
-      const open = toggle === clicked && toggle.getAttribute('aria-expanded') !== 'true';
-      const panel = byId(toggle.getAttribute('aria-controls'));
-      toggle.setAttribute('aria-expanded', String(open));
-      panel.hidden = !open;
-      if (open) shown = show(panel, card.dataset.classId);
-    }
-    // A card with an open stash moves to a row of its own, so the page follows it.
-    if (!card.classList.toggle('class-card--wide', !byId(`class-stash-${card.dataset.classId}`).hidden)) return;
-    await shown;
-    card.scrollIntoView({ block: 'start' });
+  function toggleHistory(toggle, classId) {
+    const panel = byId(toggle.getAttribute('aria-controls'));
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) showHistory(panel, classId);
   }
 
   // «е» and «ё» are one letter for the search: «Семён» is found by «семен».
@@ -331,8 +319,7 @@
     const item = classes.find(entry => entry.id === card.dataset.classId);
     if (control.dataset.action === 'plan') planSession(item.id);
     if (control.dataset.action === 'edit') openEdit(item);
-    if (control.dataset.action === 'history') togglePanel(card, control, showHistory);
-    if (control.dataset.action === 'stash') togglePanel(card, control, showStash);
+    if (control.dataset.action === 'history') toggleHistory(control, item.id);
   });
   // Tiles and rows share the card markup; the list class alone switches the layout.
   function showView(view) {
