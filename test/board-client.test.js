@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { validFields } = require('../assets/board-scene.js');
+const { validFields, validObject } = require('../assets/board-scene.js');
 const { fixture, blank, tick, words, snapshot } = require('./helpers/board.js');
 
 test('loads on first open, restores the task, keeps the selected sheet only within the tab', async t => {
@@ -454,9 +454,13 @@ test('the field stops at its far edge instead of running out of coordinates', as
   for (const [deltaX, deltaY] of [[1e7, -1e7], [1e7, -1e7]]) {
     f.paper.dispatchEvent(Object.assign(new f.window.Event('wheel', { cancelable: true }), { deltaX, deltaY, deltaMode: 0, clientX: 30, clientY: 100 }));
   }
-  assert.deepEqual(at(f, 430, 340), [30000, -30000]);
+  assert.deepEqual([at(f, 830, 340)[0], at(f, 430, 100)[1]], [50000, -50000]);
   f.write('edge');
-  assert.ok(f.window.BoardScene.validObject(f.sent[0].changes[0].object));
+  const { object } = f.sent[0].changes[0];
+  assert.ok(validObject(object));
+  f.click('show-all');
+  const [[left, top], [right, bottom]] = corners(f, 800, 480);
+  assert.ok(left <= object.x && object.x < right && top <= object.y && object.y < bottom, 'whatever can be drawn can be shown');
 });
 
 test('a mouse moves the field by its empty space, by the middle button and with Space, a click still writes', async t => {
@@ -774,6 +778,65 @@ test('the teacher shows the class the part of the sheet on the screen: at once, 
   wheel(f, 10);
   t.mock.timers.runAll();
   assert.deepEqual(f.areas, []);
+});
+
+test('what the teacher does around the usual area is shown to the class as well', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const press = (f, type, x, y) => f.el('sheet').dispatchEvent(Object.assign(
+    new f.window.MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), { pointerId: 1 }));
+  for (const work of [
+    f => { press(f, 'dblclick', 280, 150); f.type('top'); },
+    f => { f.tool('point'); press(f, 'pointermove', 280, 135); },
+  ]) {
+    const f = fixture(t);
+    await f.open();
+    f.frame(500, 800);
+    t.mock.timers.runAll();
+    f.click('gather');
+    assert.deepEqual(f.areas.at(-1).area, part(0, 0), 'the empty space around is not worth smaller words');
+    work(f);
+    // The board looks around first and tells the class after that.
+    t.mock.timers.runAll();
+    t.mock.timers.runAll();
+    const shown = part(0, -320, 1000, 1600);
+    assert.deepEqual(f.areas.at(-1), { type: 'board-area', pageId: 'first', area: shown });
+    f.click('gather');
+    assert.deepEqual(f.areas.at(-1).area, shown);
+    assert.deepEqual(corner(f), [0, -320], 'the teacher stays in place');
+  }
+});
+
+test('a new sheet that is not saved yet does not move the class over the old one', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture(t);
+  f.reply(twoSheets);
+  await f.open();
+  f.frame(500, 480);
+  wheel(f, 1000);
+  t.mock.timers.runAll();
+  f.areas.length = 0;
+  f.click('add');
+  t.mock.timers.runAll();
+  wheel(f, 10);
+  t.mock.timers.runAll();
+  assert.deepEqual(f.areas, []);
+  f.ack();
+  assert.deepEqual(f.areas, [{ type: 'board-view', pageId: f.sent[0].changes[0].pageId, area: part(20, 0) }]);
+});
+
+test('a student who is typing goes along to another sheet and keeps following there', async t => {
+  const f = fixture(t, 'student');
+  f.reply(twoSheets);
+  f.board.receive({ ...view('first'), area: part(0, 0) });
+  await tick();
+  f.frame(500, 480);
+  f.tool('text');
+  f.type('answer');
+  f.board.receive({ ...view('second'), area: part(3000, 0) });
+  assert.deepEqual([f.label().textContent, corner(f)], ['second', [3000, 0]]);
+  assert.deepEqual(words(f.sent[0]), ['answer']);
+  f.board.receive({ type: 'board-area', pageId: 'second', area: part(5000, 0) });
+  assert.deepEqual([corner(f), f.el('to-teacher').hidden], [[5000, 0], true]);
 });
 
 test('a student goes along with the teacher until moving the field, the button and a new view bring back', async t => {

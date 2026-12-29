@@ -7,8 +7,9 @@
   const { HOME, LIMIT } = window.BoardScene;
   // By hand. A sheet that is too large for it is shown whole all the same, see `fit`.
   const MIN_SCALE = 0.1, MAX_SCALE = 4;
-  // The middle of the view stays this near to the start, so nothing can be put beyond the limit of coordinates.
-  const EDGE = 30000;
+  // The view stays this near to the start. It is half of the limit of coordinates: nothing can be put beyond the limit,
+  // and everything between the edges fits into one view.
+  const EDGE = LIMIT / 2;
   // The dots lie on a grid of the field. Far away only every second, fourth… of them is left.
   const GRID = 40, MIN_GRID_PX = 18;
   // Free space around what the camera moves to, in pixels.
@@ -28,7 +29,7 @@
     // The field point in the top left corner of the frame and the pixels in one unit of the field.
     let x = 0, y = 0, scale = 1;
     let width = 0, height = 0;
-    // The area the viewer chose last. A frame of another size shows it again.
+    // The area the viewer chose last. A frame of another size shows it again, with a little more around it.
     let chosen = HOME;
 
     function paint() {
@@ -45,8 +46,9 @@
 
     // Put the middle of the view on this point.
     function centre(middleX, middleY) {
-      x = clamp(middleX, -EDGE, EDGE) - width / scale / 2;
-      y = clamp(middleY, -EDGE, EDGE) - height / scale / 2;
+      const w = width / scale, h = height / scale;
+      x = clamp(middleX - w / 2, -EDGE, EDGE - w);
+      y = clamp(middleY - h / 2, -EDGE, EDGE - h);
       paint();
     }
 
@@ -57,15 +59,20 @@
     function fit(box) {
       chosen = box;
       if (!width) return;
-      // The view itself is an area of the field too, so it has to stay within the limit.
+      // No view is larger than the field between its edges.
       scale = clamp(Math.min(width / box.w, height / box.h), Math.max(width, height) / LIMIT, MAX_SCALE);
       centre(box.x + box.w / 2, box.y + box.h / 2);
     }
 
-    function moveBy(dx, dy) {
-      centre(x + dx + width / scale / 2, y + dy + height / scale / 2);
+    // From now on everything in the frame belongs to the chosen area.
+    function chooseAll() {
       chosen = area();
       onMove();
+    }
+
+    function moveBy(dx, dy) {
+      centre(x + dx + width / scale / 2, y + dy + height / scale / 2);
+      chooseAll();
     }
 
     // From the screen to the units of the field.
@@ -109,7 +116,7 @@
       fit(chosen);
     }).observe(frame, { box: 'border-box' });
 
-    const camera = { fit, hold, moveBy, zoomAt, zoomBy, reveal, toField, area,
+    const camera = { fit, chooseAll, hold, moveBy, zoomAt, zoomBy, reveal, toField, area,
       get scale() { return scale; },
       get chosen() { return chosen; } };
     listenToWheel(frame, camera);

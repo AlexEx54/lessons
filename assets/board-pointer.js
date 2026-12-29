@@ -34,12 +34,13 @@
     }
 
     // The teacher's side: the spot follows the mouse or a finger while `active` allows it.
-    function follow(frame, { active, toField }) {
+    function follow(frame, { active, toField, onPoint }) {
       function move(event) {
         // The second finger moves the field.
         if (!active() || event.isPrimary === false) return;
         const { x, y } = toField(event.clientX, event.clientY);
         point({ pageId: openPage, x: Math.round(x), y: Math.round(y) });
+        onPoint({ x, y });
       }
       frame.addEventListener('pointerdown', move);
       frame.addEventListener('pointermove', move);

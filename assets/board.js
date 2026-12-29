@@ -56,7 +56,7 @@
         if (teacher) guide.moved();
       },
     });
-    const guide = window.BoardFollow.createGuide({ camera, send, presented: () => !board.hidden && presentedView?.pageId });
+    const guide = window.BoardFollow.createGuide({ camera, send, presented: () => !board.hidden && presentedView?.pageId === openPage && openPage });
     const follower = window.BoardFollow.createFollower({ frame: paper, camera, button: byId('to-teacher'), openPage: () => openPage, numberOf });
     byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / ZOOM_STEP));
     byId('zoom-in').addEventListener('click', () => camera.zoomBy(ZOOM_STEP));
@@ -156,7 +156,8 @@
           if (name !== 'select') selection.clear();
           hidePointer();
         } });
-      if (teacher) pointer.follow(paper, { active: () => toolbar.tool.name === 'point' && sync.editable(), toField: camera.toField });
+      if (teacher) pointer.follow(paper, { active: () => toolbar.tool.name === 'point' && sync.editable(), toField: camera.toField,
+        onPoint: point => guide.cover([{ ...point, w: 0, h: 0 }]) });
       const gestures = window.BoardGestures.create({ frame: paper, camera, view, desk, selection, editor, toolbar });
       const images = window.BoardImages.create({ url: `${imagesUrl}?role=${role}`, button: byId('image'), input: byId('file'), desk, allowed: canAddImages });
       window.BoardKeyboard.create({ origin: api, board, frame: paper, camera, desk, selection, toolbar, gestures, images });
@@ -272,12 +273,13 @@
       else showAll();
     }
 
-    // Far from everything on the sheet the viewer is offered the way back.
+    // Far from everything on the sheet the viewer is offered the way back. What the teacher sees is shown to the class.
     function watchSight() {
       sightTimer ??= window.setTimeout(() => {
         sightTimer = null;
-        const objects = page()?.objects ?? [], area = camera.area();
-        lost.hidden = !objects.length || objects.some(object => overlap(area, view.bounds(object)));
+        const boxes = (page()?.objects ?? []).map(view.bounds), area = camera.area();
+        lost.hidden = !boxes.length || boxes.some(box => overlap(area, box));
+        if (teacher) guide.cover(boxes);
       }, SIGHT_DELAY_MS);
     }
 
@@ -324,6 +326,8 @@
       if (message.type === 'board-view') {
         if (teacher) return;
         pointer.clear();
+        // Work that is still going on would keep the student here.
+        tools.settle();
         presentedView = message.mode === 'task' ? null : message;
         follower.join();
         follower.move(presentedView);
