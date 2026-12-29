@@ -2,8 +2,8 @@
 (function (root) {
   'use strict';
 
-  // A stroke with so many points still fits into one 8 KB message of the lesson socket.
-  const MAX_POINTS = 500;
+  // A stroke with so many points fits into one 8 KB message of the socket, however far it goes.
+  const MAX_POINTS = 440;
   const round = value => Math.round(value * 10) / 10;
 
   // Keep the points at least `gap` apart and always the last one.

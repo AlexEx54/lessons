@@ -1,4 +1,4 @@
-/* The tools under the sheet: which one is active and its colour, thickness, size or sticker. */
+/* The tools under the board: which one is active and its colour, thickness, size or sticker. */
 (() => {
   'use strict';
 
@@ -25,7 +25,7 @@
     return cursor(image, 22, 'copy');
   }
 
-  function create({ root, canvas, onSelect }) {
+  function create({ root, frame, onSelect }) {
     const tools = root.querySelector('.board-tools');
     const popover = document.getElementById('board-popover');
     const ink = popover.querySelector('.board-ink'), colors = ink.querySelector('.board-colors');
@@ -35,7 +35,7 @@
     const options = {
       pen: { color: 'ink', width: 8 },
       marker: { color: 'yellow', width: 40, marker: true },
-      // The size is in pixels of the screen, so on an enlarged sheet the same eraser is finer.
+      // The size is in pixels of the screen, so on an enlarged field the same eraser is finer.
       erase: { size: 32, whole: false },
       stick: { sticker: '⭐', size: EMOJI_SIZE },
     };
@@ -98,7 +98,7 @@
     // Choosing a size also returns from whole objects to parts of a line.
     function pickEraser({ whole = false, size = options.erase.size }) {
       options.erase = { size, whole };
-      canvas.style.setProperty('--eraser-cursor', eraserCursor(options.erase));
+      frame.style.setProperty('--eraser-cursor', eraserCursor(options.erase));
       for (const button of eraser.querySelectorAll('button')) {
         const { mode, size: own } = button.dataset;
         button.setAttribute('aria-pressed', String(mode ? (mode === 'whole') === whole : !whole && Number(own) === size));
@@ -107,7 +107,7 @@
 
     function pickSticker(name) {
       options.stick = { sticker: name, size: Object.hasOwn(Stickers.BADGES, name) ? BADGE_SIZE : EMOJI_SIZE };
-      canvas.style.setProperty('--sticker-cursor', emojiCursor(name));
+      frame.style.setProperty('--sticker-cursor', emojiCursor(name));
       for (const button of stickers.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.value === name));
     }
 
@@ -151,7 +151,7 @@
       showOptions();
     });
     document.addEventListener('pointerdown', event => {
-      if (!popover.contains(event.target) && !tools.contains(event.target) && !canvas.contains(event.target)) closePopover();
+      if (!popover.contains(event.target) && !tools.contains(event.target) && !frame.contains(event.target)) closePopover();
     });
     // The colour of both pens is visible from the start.
     for (const name of ['pen', 'marker']) buttons.get(name).dataset.color = options[name].color;

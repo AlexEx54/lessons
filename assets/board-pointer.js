@@ -2,7 +2,6 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT } = window.BoardScene;
   // The class sees the spot move about 20 times a second.
   const SEND_INTERVAL_MS = 50;
   // A lifted finger cannot keep pointing, so its spot stays long enough to be noticed.
@@ -35,16 +34,16 @@
     }
 
     // The teacher's side: the spot follows the mouse or a finger while `active` allows it.
-    function follow(canvas, { active, toSheet }) {
+    function follow(frame, { active, toField }) {
       function move(event) {
-        // The second finger zooms the sheet.
+        // The second finger moves the field.
         if (!active() || event.isPrimary === false) return;
-        const { x, y } = toSheet(event.clientX, event.clientY);
-        point({ pageId: openPage, x: Math.round(Math.min(Math.max(x, 0), WIDTH)), y: Math.round(Math.min(Math.max(y, 0), HEIGHT)) });
+        const { x, y } = toField(event.clientX, event.clientY);
+        point({ pageId: openPage, x: Math.round(x), y: Math.round(y) });
       }
-      canvas.addEventListener('pointerdown', move);
-      canvas.addEventListener('pointermove', move);
-      canvas.addEventListener('pointerleave', event => {
+      frame.addEventListener('pointerdown', move);
+      frame.addEventListener('pointermove', move);
+      frame.addEventListener('pointerleave', event => {
         if (event.pointerType === 'mouse') point(null);
         else touchTimer = window.setTimeout(point, TOUCH_MS, null);
       });

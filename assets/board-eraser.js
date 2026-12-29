@@ -18,10 +18,10 @@
     }));
   }
 
-  function create({ zoom, view, desk }) {
+  function create({ camera, view, desk }) {
     // Only the pen and the highlighter are wiped. What is left of a line are ordinary lines, the first keeps its ID.
     function wipe(start, size) {
-      const radius = zoom.toSheet(size / 2, 0).x - zoom.toSheet(0, 0).x;
+      const radius = size / 2 / camera.scale;
       const before = desk.objects();
       let objects = before, last = start;
       const changes = () => diff([{ id: desk.pageId(), objects: before }], [{ id: desk.pageId(), objects }]);

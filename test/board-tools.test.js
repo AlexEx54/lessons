@@ -9,13 +9,12 @@ const frame = { id: 'frame', kind: 'frame', x: 550, y: 150, w: 400, h: 400, text
 const star = { id: 'star', kind: 'sticker', x: 1200, y: 600, w: 100, sticker: '⭐', z: 4 };
 const board = (...objects) => ({ revision: 1, pages: [{ id: 'first', objects }] });
 
-// The sheet is shown one to one, so the screen is the sheet shifted by 30 and 100.
+// The field is shown one to one, so the screen is the field shifted by 30 and 100.
 const open = (t, ...objects) => openAs('teacher', t, ...objects);
 async function openAs(role, t, ...objects) {
   const f = fixture(t, role, { saved: board(...objects), joined: { shared: true, locked: false, view: null } });
   await f.open();
   f.frame(1600, 960);
-  f.paper.scrollLeft = f.paper.scrollTop = 0;
   // Nobody has a size in jsdom, so labels are points and the eraser is told what it touches.
   f.document.elementsFromPoint = (x, y) => {
     const hit = objects.findLast(object => object.kind !== 'frame' && x - 30 >= object.x && x - 30 <= object.x + (object.w ?? 80) &&
@@ -32,8 +31,8 @@ async function openAs(role, t, ...objects) {
   };
   f.drag = (points, target, init) => {
     f.press('pointerdown', points[0], target, init);
-    for (const point of points.slice(1)) f.press('pointermove', point, f.el('canvas'), init);
-    f.press('pointerup', points.at(-1), f.el('canvas'), init);
+    for (const point of points.slice(1)) f.press('pointermove', point, f.paper, init);
+    f.press('pointerup', points.at(-1), f.paper, init);
   };
   f.tap = (point, target, init) => f.drag([point], target, init);
   f.key = (code, init = {}) => f.document.body.dispatchEvent(new f.window.KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true, ...init }));
@@ -48,11 +47,11 @@ test('the pen shows the line while it is drawn and saves it once, a long line fi
   const f = await open(t);
   f.pick('pen');
   f.press('pointerdown', [100, 100]);
-  for (let step = 1; step <= 40; step++) f.press('pointermove', [100 + step * 10, 100 + step % 2 * 30], f.el('canvas'));
+  for (let step = 1; step <= 40; step++) f.press('pointermove', [100 + step * 10, 100 + step % 2 * 30], f.paper);
   t.mock.timers.runAll();
   assert.equal(f.sent.length, 0);
   assert.equal(f.drafts.at(-1).changes[0].object.kind, 'stroke');
-  f.press('pointerup', [500, 100], f.el('canvas'));
+  f.press('pointerup', [500, 100], f.paper);
   assert.equal(f.sent.length, 1);
   const { object } = f.changes()[0];
   assert.deepEqual([object.x, object.width, object.color, object.marker], [100, 8, 'ink', undefined]);
@@ -61,10 +60,19 @@ test('the pen shows the line while it is drawn and saves it once, a long line fi
 
   f.pick('marker');
   f.press('pointerdown', [0, 0]);
-  for (let step = 1; step < 1500; step++) f.press('pointermove', [800 + 790 * Math.sin(step / 7), 480 + 470 * Math.cos(step / 11)], f.el('canvas'));
-  f.press('pointerup', [900, 900], f.el('canvas'));
+  for (let step = 1; step < 1500; step++) f.press('pointermove', [800 + 790 * Math.sin(step / 7), 480 + 470 * Math.cos(step / 11)], f.paper);
+  f.press('pointerup', [900, 900], f.paper);
   assert.ok(Buffer.byteLength(JSON.stringify(f.sent.at(-1))) <= 8192);
   assert.equal(f.changes()[0].object.marker, true);
+  // Over the whole width of the farthest view the numbers are the longest.
+  f.ack();
+  f.frame(160, 96);
+  f.press('pointerdown', [0, 0]);
+  for (let step = 1; step < 1500; step++) f.press('pointermove', [1600.7 * Math.abs(Math.sin(step / 7)), 960.3 * Math.abs(Math.cos(step / 11))], f.paper);
+  f.press('pointerup', [900, 900], f.paper);
+  assert.ok(f.changes()[0].object.points.some(value => value > 10000));
+  assert.ok(Buffer.byteLength(JSON.stringify(f.sent.at(-1))) <= 8192);
+  f.frame(1600, 960);
   // A tap leaves a dot.
   f.ack();
   f.pick('pen');
@@ -140,17 +148,17 @@ test('an interrupted line leaves nothing: neither here nor for the class', async
   f.pick('pen');
   for (const interrupt of [
     () => f.press('pointerdown', [300, 300], f.el('sheet'), { pointerId: 2, pointerType: 'touch' }),
-    () => f.press('pointercancel', [300, 300], f.el('canvas')),
+    () => f.press('pointercancel', [300, 300], f.paper),
     () => f.key('Escape'),
     () => f.pick('marker'),
   ]) {
     f.press('pointerdown', [100, 100]);
-    f.press('pointermove', [200, 200], f.el('canvas'));
+    f.press('pointermove', [200, 200], f.paper);
     t.mock.timers.runAll();
     assert.equal(f.shown().length, 1);
     interrupt();
     t.mock.timers.runAll();
-    f.press('pointerup', [300, 300], f.el('canvas'));
+    f.press('pointerup', [300, 300], f.paper);
     assert.deepEqual([f.shown(), f.drafts.at(-1).changes, f.sent], [[], [], []]);
   }
 });
@@ -162,13 +170,13 @@ test('the eraser wipes a part of a line, the class sees it at once and one undo 
   f.pick('erase');
   f.press('pointerdown', [300, 56]);
   // The browser reports a fast hand only after it has crossed the line. The words on the way stay.
-  f.press('pointermove', [300, 184], f.el('canvas'));
+  f.press('pointermove', [300, 184], f.paper);
   t.mock.timers.runAll();
   const [draft] = f.drafts.at(-1).changes;
   assert.deepEqual([draft.kind, draft.objectId, f.sent.length], ['set', 'line', 0]);
   // Back exactly to the middle: half of the eraser and half of the line, 16 + 4 to both sides.
-  f.press('pointermove', [300, 120], f.el('canvas'));
-  f.press('pointerup', [300, 120], f.el('canvas'));
+  f.press('pointermove', [300, 120], f.paper);
+  f.press('pointerup', [300, 120], f.paper);
   const [first, second] = f.changes();
   assert.equal(f.changes().length, 2);
   assert.deepEqual(first, { kind: 'set', pageId: 'first', objectId: 'line', fields: { points: [0, 0, 180, 0] } });
@@ -210,7 +218,7 @@ test('an interrupted pass of the eraser leaves the line whole', async t => {
   f.press('pointerdown', [300, 120]);
   assert.equal(f.shown().length, 2);
   f.key('Escape');
-  f.press('pointerup', [300, 120], f.el('canvas'));
+  f.press('pointerup', [300, 120], f.paper);
   assert.deepEqual([f.shown(), f.sent], [['line'], []]);
 });
 
@@ -270,17 +278,23 @@ test('a pass over whole objects removes either lines or everything else, whichev
   assert.deepEqual(erased([[800, 320], [180, 120]]), ['word', 'note']);
 });
 
-test('a frame carries what lies on it, everything stays on the sheet', async t => {
+test('a frame carries what lies on it as far as it is dragged', async t => {
   const f = await open(t, word, note, frame);
+  // Until it is chosen, the field moves under the hand and the frame stays where it was put.
+  f.drag([[560, 500], [600, 520]], f.node('frame'), { buttons: 1 });
+  assert.equal(f.sent.length, 0);
+  assert.equal(f.camera().x, -40);
+  f.drag([[600, 520], [560, 500]], f.node('frame'), { buttons: 1 });
+  f.tap([560, 500], f.node('frame'));
   f.drag([[560, 500], [600, 520], [660, 480]], f.node('frame'));
   assert.deepEqual(f.changes(), [
     { kind: 'set', pageId: 'first', objectId: 'note', fields: { x: 700, y: 180 } },
     { kind: 'set', pageId: 'first', objectId: 'frame', fields: { x: 650, y: 130 } },
   ]);
   f.ack();
-  f.drag([[660, 500], [5000, 5000]], f.node('frame'));
+  f.drag([[660, 500], [-5000, 5000]], f.node('frame'));
   const moved = Object.fromEntries(f.changes().map(change => [change.objectId, change.fields]));
-  assert.deepEqual(moved, { note: { x: 1250, y: 610 }, frame: { x: 1200, y: 560 } });
+  assert.deepEqual(moved, { note: { x: -4960, y: 4680 }, frame: { x: -5010, y: 4630 } });
   f.ack();
   f.click('undo');
   f.ack();
@@ -290,7 +304,7 @@ test('a frame carries what lies on it, everything stays on the sheet', async t =
 
 test('several objects are chosen by an area or with Shift and changed together', async t => {
   const f = await open(t, note, { ...note, id: 'second', x: 1000, color: 'pink' }, star);
-  f.drag([[580, 180], [900, 300], [1100, 400]]);
+  f.drag([[580, 180], [900, 300], [1100, 400]], undefined, { shiftKey: true });
   assert.ok(!f.el('selection').hidden && f.el('edit').hidden);
   f.el('selection').querySelector('[data-color="green"]').click();
   assert.deepEqual(f.changes().map(change => [change.objectId, change.fields]), [['note', { color: 'green' }], ['second', { color: 'green' }]]);
@@ -370,13 +384,13 @@ test('stickers are stamped until another tool is chosen, picking one closes the 
   f.ack();
   f.tap([1590, 10]);
   const { object } = f.changes()[0];
-  assert.deepEqual([object.sticker, object.x, object.y], ['well-done', 1260, 0]);
+  assert.deepEqual([object.sticker, object.x, object.y], ['well-done', 1420, -41]);
   assert.match(f.node(object.id).textContent, /Well done!/);
   f.ack();
   // A moved badge keeps the colour of its words.
   f.pick('select');
   f.drag([[1300, 20], [1200, 200]], f.node(object.id));
-  assert.equal(f.changes()[0].fields.x, 1160);
+  assert.equal(f.changes()[0].fields.x, 1320);
   assert.equal(f.node(object.id).firstElementChild.dataset.color, 'purple');
   f.pick('stick');
   f.key('Escape');
@@ -418,12 +432,12 @@ test('the pointer follows the mouse, is sent at intervals and leaves nothing on 
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = await open(t, word);
   const points = () => f.sent.filter(message => message.type === 'board-point');
-  f.press('pointermove', [100, 100], f.el('canvas'));
+  f.press('pointermove', [100, 100], f.paper);
   t.mock.timers.runAll();
   assert.equal(points().length, 0);
   f.key('KeyL');
-  f.press('pointermove', [100, 100], f.el('canvas'));
-  f.press('pointermove', [200, 150], f.el('canvas'));
+  f.press('pointermove', [100, 100], f.paper);
+  f.press('pointermove', [200, 150], f.paper);
   assert.deepEqual([f.el('point').hidden, f.el('point').style.left, f.el('point').style.top], [false, '200px', '150px']);
   t.mock.timers.runAll();
   assert.deepEqual(points(), [{ type: 'board-point', pageId: 'first', x: 200, y: 150 }]);
@@ -435,7 +449,7 @@ test('the pointer follows the mouse, is sent at intervals and leaves nothing on 
   // A finger is lifted after every touch, the class still has time to look.
   f.key('KeyL');
   f.tap([300, 300], undefined, { pointerType: 'touch' });
-  f.press('pointerleave', [300, 300], f.el('canvas'), { pointerType: 'touch' });
+  f.press('pointerleave', [300, 300], f.paper, { pointerType: 'touch' });
   assert.ok(!f.el('point').hidden);
   t.mock.timers.runAll();
   assert.ok(f.el('point').hidden);
@@ -462,11 +476,14 @@ test('every pasted copy is next to the earlier one, on a new sheet it keeps the 
   f.click('add');
   f.ack();
   assert.deepEqual(pasted(), [600, 200]);
+  // Away from the original a copy comes to the middle of what the author sees.
+  f.paper.dispatchEvent(Object.assign(new f.window.Event('wheel', { cancelable: true }), { deltaX: 5000, deltaY: 0, deltaMode: 0 }));
+  assert.deepEqual([pasted(), pasted()], [[5680, 360], [5704, 384]]);
 });
 
 test('the late mouse press after a tap does not end typing', async t => {
   const f = await open(t);
-  const press = () => f.el('canvas').dispatchEvent(new f.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  const press = () => f.paper.dispatchEvent(new f.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   assert.ok(press());
   f.pick('card');
   f.tap([300, 300], undefined, { pointerType: 'touch' });
@@ -544,10 +561,10 @@ test('the lock takes the tools away in the middle of a line together with everyt
   f.pick('pen');
   f.drag([[100, 300], [300, 300]]);
   f.press('pointerdown', [100, 400]);
-  f.press('pointermove', [200, 400], f.el('canvas'));
+  f.press('pointermove', [200, 400], f.paper);
   assert.equal(f.shown().length, 3);
   lock(true);
-  f.press('pointerup', [300, 400], f.el('canvas'));
+  f.press('pointerup', [300, 400], f.paper);
   t.mock.timers.runAll();
   assert.deepEqual([f.shown(), f.sent, f.el('tools').hidden, f.mayLeave()], [['word'], [], true, true]);
   assert.equal(f.notices.length, 1);
@@ -600,13 +617,13 @@ test('everybody draws at once: unfinished work is seen by its author and left al
   const line = id => ({ kind: 'put', pageId: 'first', object: { id, kind: 'stroke', x: 0, y: 700, points: [0, 0, 300, 0], color: 'ink', width: 8, z: 50 } });
   f.pick('pen');
   f.press('pointerdown', [100, 300]);
-  f.press('pointermove', [200, 300], f.el('canvas'));
+  f.press('pointermove', [200, 300], f.paper);
   draft(1, line('one'));
   draft(2, line('two'), { kind: 'remove', pageId: 'first', objectId: 'star' });
   assert.equal(f.shown().length, 4);
   draft(1);
   assert.ok(!f.shown().includes('one') && f.shown().includes('two'));
-  f.press('pointerup', [300, 300], f.el('canvas'));
+  f.press('pointerup', [300, 300], f.paper);
   assert.equal(f.changes().length, 1, 'only the own line is saved');
   f.ack();
 

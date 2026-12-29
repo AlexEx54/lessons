@@ -1,10 +1,10 @@
-/* What a press, a drag and a release on the sheet do with each tool.
+/* What a press, a drag and a release on the board do with each tool or with the field itself.
    A tool answers a press with a gesture: `move` while the pointer goes, `end` on release, `cancel` when it is
    interrupted. Until the release everything is only a draft. */
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, newId } = window.BoardScene;
+  const { newId } = window.BoardScene;
   const { between, overlap, inside, dragCorner } = window.BoardGeometry;
   const { toStroke } = window.BoardInk;
   const Stickers = window.BoardStickers;
@@ -16,18 +16,50 @@
 
   const round = value => Math.round(value * 10) / 10;
   const roundBox = ({ x, y, w, h }) => ({ x: round(x), y: round(y), w: round(w), h: round(h) });
-  const clamp = (value, max) => Math.min(Math.max(value, 0), max);
 
-  function create({ canvas, zoom, view, desk, selection, editor, toolbar }) {
+  function create({ frame, camera, view, desk, selection, editor, toolbar }) {
     const marquee = document.getElementById('board-marquee');
-    const erase = window.BoardEraser.create({ zoom, view, desk });
-    let active = null, dragged = false;
+    const erase = window.BoardEraser.create({ camera, view, desk });
+    // `grabbing` while Space is held.
+    let active = null, dragged = false, grabbing = false;
 
-    function pointOf(event) {
-      const { x, y } = zoom.toSheet(event.clientX, event.clientY);
-      return { x: clamp(x, WIDTH), y: clamp(y, HEIGHT) };
-    }
+    const pointOf = event => camera.toField(event.clientX, event.clientY);
     const put = object => ({ kind: 'put', object });
+    const choosing = () => desk.editable() && toolbar.tool.name === 'select';
+
+    // A frame is a background for other objects. Until it is chosen, it moves with the field like an empty place.
+    function onField({ target }) {
+      if (target.closest('[data-handle]')) return false;
+      const id = view.idAt(target);
+      return !id || (view.node(id).dataset.kind === 'frame' && !selection.has(id));
+    }
+
+    // The field follows the pointer that holds it. A click chooses the frame under it or nothing.
+    function pan(start, { target }) {
+      const stop = () => frame.classList.remove('board-panning');
+      return {
+        move(_point, event) {
+          // The button can be released where the page does not see it, for example over a context menu.
+          if (!event.buttons) { cancel(); return; }
+          frame.classList.add('board-panning');
+          camera.hold(start, event.clientX, event.clientY);
+        },
+        end(_point, isDrag) {
+          stop();
+          if (!isDrag && choosing()) selection.set([view.idAt(target)].filter(Boolean));
+        },
+        cancel: stop,
+      };
+    }
+
+    // The middle button and Space move the field with any tool, without them it is moved by an empty place.
+    // Who cannot draw now moves it with any tool as well, and a finger even by the objects.
+    function takesField(event) {
+      if (event.button === 1 || (grabbing && !event.button)) return true;
+      if (event.button) return false;
+      if (!desk.editable()) return onField(event) || event.pointerType === 'touch';
+      return choosing() && onField(event) && !event.shiftKey;
+    }
 
     // The pen and the highlighter.
     function draw(start, _event, { color, width, marker }) {
@@ -68,8 +100,8 @@
       });
     }
     function typeAt(kind, color, { x, y }) {
-      const object = { id: newId(), kind, x: Math.round(Math.min(x, WIDTH - 320)),
-        y: Math.round(clamp(y - LABEL_HALF_LINE, HEIGHT - 160)), text: '', color, z: desk.top() };
+      const object = { id: newId(), kind, x: Math.round(x),
+        y: Math.round(y - LABEL_HALF_LINE), text: '', color, z: desk.top() };
       if (!desk.hasRoom()) return;
       editor.open(object, { isNew: true });
       selection.set([object.id]);
@@ -80,7 +112,7 @@
       return start => {
         const id = newId(), z = desk.top();
         const shape = area => ({ id, kind, ...roundBox(area), text: '', color, z });
-        const usual = { x: clamp(start.x - size.w / 2, WIDTH - size.w), y: clamp(start.y - size.h / 2, HEIGHT - size.h), w: size.w, h: size.h };
+        const usual = { x: start.x - size.w / 2, y: start.y - size.h / 2, w: size.w, h: size.h };
         let area = usual;
         return {
           move(point) {
@@ -104,7 +136,7 @@
         end() {
           const h = size * Stickers.ratio(sticker);
           desk.commit([put({ id: newId(), kind: 'sticker', sticker, w: size, z: desk.top(),
-            x: round(clamp(start.x - size / 2, WIDTH - size)), y: round(clamp(start.y - h / 2, HEIGHT - h)) })]);
+            x: round(start.x - size / 2), y: round(start.y - h / 2) })]);
         },
       };
     }
@@ -144,7 +176,7 @@
       };
     }
 
-    function selectArea(start) {
+    function selectArea(start, { target }) {
       return {
         move(point) {
           const area = between(start, point);
@@ -154,7 +186,11 @@
           selection.set(desk.objects().filter(object =>
             (object.kind === 'frame' ? inside : overlap)(area, view.bounds(object))).map(object => object.id));
         },
-        end() { marquee.hidden = true; },
+        end(_point, isDrag) {
+          marquee.hidden = true;
+          const id = view.idAt(target);
+          if (!isDrag && id) selection.toggle(id);
+        },
         cancel() { marquee.hidden = true; },
       };
     }
@@ -162,13 +198,8 @@
     function select(start, event) {
       const handle = event.target.closest('[data-handle]')?.dataset.handle;
       if (handle) return resize(handle);
+      if (onField(event)) return selectArea(start, event);
       const id = view.idAt(event.target);
-      if (!id) {
-        if (!event.shiftKey) selection.clear();
-        // A finger scrolls the page, and a mouse moves an enlarged sheet by its empty space.
-        const free = event.pointerType !== 'touch' && (!zoom.enlarged || event.shiftKey);
-        return free ? selectArea(start) : null;
-      }
       if (event.shiftKey) { selection.toggle(id); return null; }
       const wasSelected = selection.has(id);
       if (!wasSelected) selection.set([id]);
@@ -193,8 +224,8 @@
     function stop(finish) {
       const { gesture, pointerId } = active;
       active = null;
-      canvas.classList.remove('board-dragged');
-      if (canvas.hasPointerCapture?.(pointerId)) canvas.releasePointerCapture(pointerId);
+      frame.classList.remove('board-dragged');
+      if (frame.hasPointerCapture?.(pointerId)) frame.releasePointerCapture(pointerId);
       finish(gesture);
     }
     function cancel() {
@@ -202,47 +233,53 @@
       stop(gesture => { gesture.cancel?.(); desk.preview([]); });
     }
 
-    canvas.addEventListener('pointerdown', event => {
+    frame.addEventListener('pointerdown', event => {
       if (active) {
-        // The second finger zooms the sheet instead.
+        // The second finger moves the field instead.
         if (!mine(event)) cancel();
         return;
       }
       dragged = false;
-      if (event.button || !desk.editable() || event.target.closest('textarea, .board-panel')) return;
+      if (event.target.closest('textarea, .board-panel')) return;
+      const field = takesField(event);
+      if (!field && (event.button || !desk.editable())) return;
       editor.finish();
-      canvas.focus({ preventScroll: true });
+      frame.focus({ preventScroll: true });
       const { name, options } = toolbar.tool;
       const point = pointOf(event);
-      const gesture = TOOLS[name](point, event, options);
+      const gesture = field ? pan(point, event) : TOOLS[name](point, event, options);
       if (gesture) active = { gesture, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-      if (gesture && name !== 'select') toolbar.closePopover();
+      if (gesture && !field && name !== 'select') toolbar.closePopover();
     });
-    canvas.addEventListener('pointermove', event => {
+    frame.addEventListener('pointermove', event => {
       if (!mine(event)) return;
       if (!dragged) {
         if (Math.hypot(event.clientX - active.x, event.clientY - active.y) < CLICK_PX) return;
         dragged = true;
-        canvas.classList.add('board-dragged');
-        canvas.setPointerCapture(event.pointerId);
+        frame.classList.add('board-dragged');
+        frame.setPointerCapture(event.pointerId);
       }
       active.gesture.move(pointOf(event), event);
     });
-    canvas.addEventListener('pointerup', event => {
+    frame.addEventListener('pointerup', event => {
       if (mine(event)) stop(gesture => gesture.end(pointOf(event), dragged));
     });
-    canvas.addEventListener('pointercancel', event => { if (mine(event)) cancel(); });
-    // After a tap the browser also sends a mouse press. It must not take the focus from the words opened by the tap.
-    canvas.addEventListener('mousedown', event => {
-      if (editor.id && !event.target.closest('textarea')) event.preventDefault();
+    frame.addEventListener('pointercancel', event => { if (mine(event)) cancel(); });
+    frame.addEventListener('mousedown', event => {
+      // After a tap the browser also sends a mouse press. It must not take the focus from the words opened by the tap.
+      const typing = editor.id && !event.target.closest('textarea');
+      // The middle button would start the browser's own scrolling.
+      if (typing || event.button === 1) event.preventDefault();
     });
+    // The words of a board under the lock can be selected, but not while the field moves.
+    frame.addEventListener('selectstart', event => { if (active) event.preventDefault(); });
     // A drag that began on a link does not follow it, and other tools never do.
-    canvas.addEventListener('click', event => {
-      const otherTool = desk.editable() && toolbar.tool.name !== 'select';
+    frame.addEventListener('click', event => {
+      const otherTool = desk.editable() && !choosing();
       if (event.target.closest('a') && (dragged || otherTool)) event.preventDefault();
     }, true);
-    canvas.addEventListener('dblclick', event => {
-      if (toolbar.tool.name !== 'select' || !desk.editable() || event.target.closest('a, textarea, .board-panel')) return;
+    frame.addEventListener('dblclick', event => {
+      if (!choosing() || event.target.closest('a, textarea, .board-panel')) return;
       const id = view.idAt(event.target);
       const object = id && desk.objects().find(item => item.id === id);
       if (object) edit(object);
@@ -256,6 +293,12 @@
     }
 
     return { cancel, edit, get busy() { return Boolean(active); },
+      // Space turns any tool into a hand while it is held.
+      get grabbing() { return grabbing; },
+      grab(on) {
+        grabbing = on;
+        frame.classList.toggle('board-grab', on);
+      },
       // From the keyboard a tool works at the given place instead of a press.
       use(name, point) {
         TOOLS[name](point).end(point, false);

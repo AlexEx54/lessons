@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, newId } = window.BoardScene;
+  const { newId } = window.BoardScene;
   const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   // The server keeps at most this side and refuses files over 5 MB.
   const MAX_SIDE = 1600, MAX_BYTES = 4 * 1024 * 1024;
@@ -65,8 +65,8 @@
           const scale = Math.min(ROOM.w / width, ROOM.h / height, 1);
           const w = Math.max(Math.round(width * scale), 40), h = Math.max(Math.round(height * scale), 40);
           const place = point ? {
-            x: Math.round(Math.min(Math.max(point.x - w / 2 + index * 40, 0), WIDTH - w)),
-            y: Math.round(Math.min(Math.max(point.y - h / 2 + index * 40, 0), HEIGHT - h)),
+            x: Math.round(point.x - w / 2) + index * 40,
+            y: Math.round(point.y - h / 2) + index * 40,
           } : desk.freePlace({ w, h }, pageId);
           desk.place({ id: newId(), kind: 'image', asset, ...place, w, h }, pageId);
         }

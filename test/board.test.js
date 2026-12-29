@@ -284,16 +284,17 @@ test('every kind of object keeps its own fields, a partial change is checked aga
     write({ ...text, points: [0, 0] }), write({ ...note, w: undefined }), write({ ...note, color: '#ff0000' }),
     write({ ...stroke, points: [0, 0, 1] }), write({ ...stroke, points: [0, NaN] }), write({ ...stroke, marker: false }),
     write({ ...sticker, sticker: 'two words' }), write({ ...sticker, kind: 'constructor' }),
-    change('text', {}), change('text', { x: -1 }), change('text', { id: 'other' }), change('text', { text: ' ' }),
+    change('text', {}), change('text', { x: -100001 }), change('text', { id: 'other' }), change('text', { text: ' ' }),
     change('note', { points: [0, 0] }), change('text', { __proto__: null, toString: 1 }), change('text', ['x']),
   ]) {
     teacher.send(edit(change('card', { x: 500 }), invalid));
     assert.equal((await teacher.next()).type, 'board-error', JSON.stringify(invalid));
   }
   assert.deepEqual((await board()).pages[0].objects, objects);
-  teacher.send(edit(change('text', { x: 700, color: 'green' })));
+  // The field has no edge at its start.
+  teacher.send(edit(change('text', { x: -700, color: 'green' })));
   assert.equal((await teacher.next()).revision, 2);
-  assert.deepEqual((await board()).pages[0].objects[0], { ...text, x: 700, color: 'green' });
+  assert.deepEqual((await board()).pages[0].objects[0], { ...text, x: -700, color: 'green' });
 });
 
 test('a sheet is removed with everything on it, the last one stays', t => {
@@ -475,7 +476,7 @@ test('the pointer reaches the class of an open board and only the teacher moves 
   assert.deepEqual(await viewer.next(), point);
   owner.send({ type: 'board-point' });
   assert.deepEqual(await viewer.next(), { type: 'board-point' });
-  for (const invalid of [{ ...point, x: -1 }, { ...point, html: '<b>' }, { type: 'board-point', x: 1 }, { type: 'board-point', pageId: 'first' }]) {
+  for (const invalid of [{ ...point, x: 100001 }, { ...point, html: '<b>' }, { type: 'board-point', x: 1 }, { type: 'board-point', pageId: 'first' }]) {
     owner.send(invalid);
     assert.equal((await owner.next()).type, 'board-error');
   }
@@ -540,7 +541,7 @@ test('a malformed change rejects the whole batch without resetting the lesson or
   const { connect, board } = await fixture(t);
   const teacher = await connect();
   const text = put('hello');
-  const invalidObjects = [{ id: '' }, { kind: 'html' }, { x: -1 }, { y: 2000 }, { x: '10' }, { text: '  ' },
+  const invalidObjects = [{ id: '' }, { kind: 'html' }, { x: -100001 }, { y: 1e6 }, { x: '10' }, { text: '  ' },
     { text: 'я'.repeat(1500) }, { text: 10 }, { html: '<b>hello</b>' }];
   const invalid = [null, add('first'), add('bad id'), add('a'.repeat(200)), { ...add('new'), objects: [] },
     { kind: 'delete', pageId: 'first' }, ...invalidObjects.map(fields => ({ ...text, object: { ...text.object, ...fields } }))];

@@ -5,8 +5,10 @@
 (function (root) {
   'use strict';
 
-  // The sheet's own units, the same as in board.css.
-  const WIDTH = 1600, HEIGHT = 960;
+  // A sheet is an endless field. An empty one opens on this area, one unit is about a pixel of a large screen.
+  const HOME = { x: 0, y: 0, w: 1600, h: 960 };
+  // Nobody gets that far, see EDGE in board-camera.js. The limit keeps the numbers and the messages short.
+  const LIMIT = 100000;
   const MAX_PAGES = 20, MAX_OBJECTS = 1000, MAX_TEXT = 1000;
   const COLORS = ['ink', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
 
@@ -16,17 +18,17 @@
   const validId = matches(/^[a-zA-Z0-9_-]{1,64}$/);
 
   const FIELDS = {
-    x: between(0, WIDTH),
-    y: between(0, HEIGHT),
-    w: between(1, WIDTH),
-    h: between(1, HEIGHT),
+    x: between(-LIMIT, LIMIT),
+    y: between(-LIMIT, LIMIT),
+    w: between(1, LIMIT),
+    h: between(1, LIMIT),
     // Objects with a larger number lie above the others.
     z: between(-1e6, 1e6),
     text: value => typeof value === 'string' && [...value].length <= MAX_TEXT,
     color: oneOf(COLORS),
     size: oneOf(['s', 'm', 'l']),
     // The line as x0, y0, x1, y1… from the corner of the stroke.
-    points: value => Array.isArray(value) && value.length >= 2 && value.length % 2 === 0 && value.every(between(0, WIDTH)),
+    points: value => Array.isArray(value) && value.length >= 2 && value.length % 2 === 0 && value.every(between(0, LIMIT)),
     width: between(1, 100),
     marker: value => value === true,
     // An emoji or the name of a sticker from board-stickers.js.
@@ -130,7 +132,7 @@
     return changes;
   }
 
-  const BoardScene = { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, MAX_TEXT, COLORS,
+  const BoardScene = { HOME, MAX_PAGES, MAX_OBJECTS, MAX_TEXT, COLORS,
     validId, validFields, validObject, mayBeBlank, inOrder, newId, apply, advance, diff };
   if (typeof module !== 'undefined' && module.exports) module.exports = BoardScene;
   else root.BoardScene = BoardScene;

@@ -1,8 +1,8 @@
-/* Boxes on the sheet: around several objects, of a dragged corner and what lies inside. */
+/* Boxes on the field: around several objects, of a dragged corner and what lies inside. */
 (function (root) {
   'use strict';
 
-  const { WIDTH, HEIGHT } = root.BoardScene ?? require('./board-scene.js');
+  const { HOME } = root.BoardScene ?? require('./board-scene.js');
 
   function union(boxes) {
     const x = Math.min(...boxes.map(box => box.x)), y = Math.min(...boxes.map(box => box.y));
@@ -34,30 +34,39 @@
         if (!taken.some(box => overlap(room, box))) return { x: Math.round(x), y: Math.round(y) };
       }
     }
-    let x = Math.round(Math.max(area.x + (area.w - w) / 2, 0)), y = Math.round(Math.max(area.y + (area.h - h) / 2, 0));
-    while (taken.some(box => box.x === x && box.y === y) && x + w + 40 <= WIDTH && y + h + 40 <= HEIGHT) {
+    let x = Math.round(area.x + (area.w - w) / 2), y = Math.round(area.y + (area.h - h) / 2);
+    while (taken.some(box => box.x === x && box.y === y)) {
       x += 40;
       y += 40;
     }
     return { x, y };
   }
 
+  // The area that shows all of these boxes. It is never smaller than an empty sheet, so a single word is not blown up.
+  function overview(boxes) {
+    if (!boxes.length) return HOME;
+    const box = union(boxes);
+    if (inside(HOME, box)) return HOME;
+    const margin = 40;
+    const w = Math.max(box.w + 2 * margin, HOME.w), h = Math.max(box.h + 2 * margin, HOME.h);
+    return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+  }
+
   // The box after dragging one of its corners. `corner` is like 'top left', the opposite corner stays.
   function dragCorner(box, corner, point, { min, keepRatio }) {
     const left = corner.includes('left'), top = corner.includes('top');
     const anchorX = left ? box.x + box.w : box.x, anchorY = top ? box.y + box.h : box.y;
-    const roomX = left ? anchorX : WIDTH - anchorX, roomY = top ? anchorY : HEIGHT - anchorY;
-    let w = Math.min(Math.max(left ? anchorX - point.x : point.x - anchorX, min), roomX);
-    let h = Math.min(Math.max(top ? anchorY - point.y : point.y - anchorY, min), roomY);
+    let w = Math.max(left ? anchorX - point.x : point.x - anchorX, min);
+    let h = Math.max(top ? anchorY - point.y : point.y - anchorY, min);
     if (keepRatio) {
-      const scale = Math.min(Math.max(w / box.w, h / box.h), roomX / box.w, roomY / box.h);
+      const scale = Math.max(w / box.w, h / box.h);
       w = box.w * scale;
       h = box.h * scale;
     }
     return { x: left ? anchorX - w : anchorX, y: top ? anchorY - h : anchorY, w, h };
   }
 
-  const BoardGeometry = { union, between, overlap, contains, inside, freePlace, dragCorner };
+  const BoardGeometry = { union, between, overlap, contains, inside, overview, freePlace, dragCorner };
   if (typeof module !== 'undefined' && module.exports) module.exports = BoardGeometry;
   else root.BoardGeometry = BoardGeometry;
 })(typeof window !== 'undefined' ? window : globalThis);

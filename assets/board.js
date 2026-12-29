@@ -1,10 +1,13 @@
 /* The board of a lesson or a free one: its sheets and what the others are shown.
-   The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -zoom, -pointer,
+   The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -camera, -pointer,
    and for those who may change it -toolbar, -gestures, -eraser, -selection, -editor, -images, -keyboard and -history. */
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, MAX_PAGES, MAX_OBJECTS, newId } = window.BoardScene;
+  const { HOME, MAX_PAGES, MAX_OBJECTS, newId } = window.BoardScene;
+  const { freePlace, overview } = window.BoardGeometry;
+  // One press on «+» or «−».
+  const ZOOM_STEP = Math.SQRT2;
   // Room for a few words.
   const LABEL = { w: 320, h: 80 };
 
@@ -24,13 +27,14 @@
     const sheet = byId('sheet');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
     const prev = byId('prev'), next = byId('next'), add = byId('add'), remove = byId('remove-page'), lock = byId('lock');
-    const zoomButton = byId('zoom');
     const paper = board.querySelector('.board-paper');
     // The open sheet by its ID and its current place among the others.
     let openPage, index = startsOnLast ? Infinity : 0;
     // What the viewer last heard from the teacher, for a student who looks at another sheet.
     let teacherPage = null;
     let presentedView, requestedPage, shownPage, viewError;
+    // The areas of the sheets the viewer has left, by their ID.
+    const areas = new Map();
     // A page that has been connected knows its own view better than the server.
     let connectedBefore = false;
 
@@ -39,16 +43,10 @@
     const page = () => sync.visible[index];
     const imagesUrl = `${api}/board/images`;
     const view = window.BoardView.create({ sheet, imageUrl: asset => `${imagesUrl}/${asset}?role=${role}` });
-    const zoom = window.BoardZoom.create(paper, {
-      onChange(enlarged) {
-        board.classList.toggle('board-zoomed', enlarged);
-        zoomButton.title = enlarged ? 'Показать весь лист' : 'Увеличить лист';
-        zoomButton.setAttribute('aria-label', zoomButton.title);
-        tools.refresh();
-      },
-      canDrag: event => !sync.allowed() || (board.dataset.tool === 'select' && !event.shiftKey),
-    });
-    zoomButton.addEventListener('click', zoom.toggle);
+    const camera = window.BoardCamera.create(paper, { onChange: () => tools.follow() });
+    byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / ZOOM_STEP));
+    byId('zoom-in').addEventListener('click', () => camera.zoomBy(ZOOM_STEP));
+    byId('show-all').addEventListener('click', showAll);
     const pointer = window.BoardPointer.create({ spot: byId('point'), send });
     // A student only watches the teacher's pointer.
     const hidePointer = () => { if (teacher) pointer.hide(); };
@@ -60,7 +58,6 @@
 
     // Everything that changes a sheet.
     function createTools() {
-      const canvas = byId('canvas');
       const history = window.BoardHistory.create();
       const undo = byId('undo'), redo = byId('redo');
       // What the others are still drawing cannot be touched until it is finished, and what they are taking away is gone.
@@ -98,7 +95,7 @@
           desk.remember(before, saved());
           return true;
         },
-        freePlace,
+        freePlace: findPlace,
         // A finished object from outside. Its sheet may be no longer the open one.
         place(object, pageId = page().id) {
           const target = sync.pages.find(item => item.id === pageId);
@@ -118,45 +115,44 @@
         redo: () => step(() => history.redo(page().id)),
       };
 
-      const editor = window.BoardEditor.create({ field: byId('editor'), view, desk });
-      const selection = window.BoardSelection.create({ canvas, zoom, view, desk, stash, edit: object => gestures.edit(object) });
-      const toolbar = window.BoardToolbar.create({ root: board, canvas,
+      const editor = window.BoardEditor.create({ field: byId('editor'), camera, view, desk });
+      const selection = window.BoardSelection.create({ camera, view, desk, stash, edit: object => gestures.edit(object) });
+      const toolbar = window.BoardToolbar.create({ root: board, frame: paper,
         onSelect(name) {
           gestures?.cancel();
           editor.finish();
           if (name !== 'select') selection.clear();
           hidePointer();
         } });
-      if (teacher) pointer.follow(canvas, { active: () => toolbar.tool.name === 'point' && sync.editable(), toSheet: zoom.toSheet });
-      const gestures = window.BoardGestures.create({ canvas, zoom, view, desk, selection, editor, toolbar });
+      if (teacher) pointer.follow(paper, { active: () => toolbar.tool.name === 'point' && sync.editable(), toField: camera.toField });
+      const gestures = window.BoardGestures.create({ frame: paper, camera, view, desk, selection, editor, toolbar });
       const images = window.BoardImages.create({ url: `${imagesUrl}?role=${role}`, button: byId('image'), input: byId('file'), desk, allowed: canAddImages });
-      window.BoardKeyboard.create({ origin: api, board, desk, selection, toolbar, gestures, images });
+      window.BoardKeyboard.create({ origin: api, board, frame: paper, camera, desk, selection, toolbar, gestures, images });
 
       byId('tools').addEventListener('click', event => {
         const name = event.target.closest('button[data-tool]')?.dataset.tool;
         if (!name) return;
         toolbar.select(name);
         // Without a pointer there is nowhere to press on the sheet.
-        if (event.detail === 0 && ['text', 'card', 'note', 'frame'].includes(name)) gestures.use(name, freePlace());
+        if (event.detail === 0 && ['text', 'card', 'note', 'frame'].includes(name)) gestures.use(name, findPlace());
       });
       undo.addEventListener('click', desk.undo);
       redo.addEventListener('click', desk.redo);
-      canvas.addEventListener('dragover', event => {
+      paper.addEventListener('dragover', event => {
         if (event.dataTransfer.types.includes('Files') && sync.editable()) event.preventDefault();
       });
-      canvas.addEventListener('drop', event => {
+      paper.addEventListener('drop', event => {
         if (!event.dataTransfer.files.length || !sync.editable()) return;
         event.preventDefault();
-        images.add(event.dataTransfer.files, zoom.toSheet(event.clientX, event.clientY));
+        images.add(event.dataTransfer.files, camera.toField(event.clientX, event.clientY));
       });
 
       // Objects added one after another without a pointer should not cover each other.
-      function freePlace(size = LABEL, pageId = page().id) {
-        const whole = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
-        if (pageId === page().id) return window.BoardGeometry.freePlace(objects().map(view.bounds), size, zoom.enlarged ? zoom.area() : whole);
+      function findPlace(size = LABEL, pageId = page().id) {
+        if (pageId === page().id) return freePlace(objects().map(view.bounds), size, camera.area());
         // Labels of a sheet that is not open have no size yet.
         const others = sync.pages.find(item => item.id === pageId)?.objects ?? [];
-        return window.BoardGeometry.freePlace(others.map(object => ({ ...LABEL, ...object })), size, whole);
+        return freePlace(others.map(object => ({ ...LABEL, ...object })), size, HOME);
       }
 
       // Finish typing and drop an unfinished gesture before the sheet changes under them.
@@ -177,6 +173,8 @@
         selection.refresh();
       }
       return { settle, refresh: refreshTools,
+        // The panel over the selection stays in sight when the field moves.
+        follow: selection.refresh,
         leavePage() { settle(); selection.clear(); toolbar.closePopover(); hidePointer(); },
         clearPage: () => desk.commit(objects().map(({ id }) => ({ kind: 'remove', objectId: id }))),
         forget: history.clear };
@@ -225,9 +223,19 @@
     function render() {
       const { id, objects } = page();
       view.render(objects);
-      // Edits keep the zoom. Another sheet is first shown whole.
-      if (id !== shownPage) zoom.set(1);
-      shownPage = id;
+      if (id !== shownPage && !board.hidden) look();
+    }
+
+    function showAll() {
+      if (page()) camera.fit(overview(page().objects.map(view.bounds)));
+    }
+
+    // A sheet opens where it was left, for the first time it is shown whole.
+    function look() {
+      if (shownPage) areas.set(shownPage, camera.chosen);
+      shownPage = page().id;
+      if (areas.has(shownPage)) camera.fit(areas.get(shownPage));
+      else showAll();
     }
 
     // Called after every change of the board: made here, received or saved.
@@ -348,6 +356,7 @@
     function onLayout() {
       // Hidden texts have no size.
       view.fitNotes();
+      if (page() && page().id !== shownPage) look();
       tools.refresh();
     }
     place.attach({ open, close, onLayout });

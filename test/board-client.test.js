@@ -303,58 +303,90 @@ const twoSheets = { revision: 1, pages: [
   { id: 'first', objects: [word('www.example.org')] },
   { id: 'second', objects: [word('second')] },
 ] };
-test('any frame shows the whole sheet with the same layout, only the scale differs', async t => {
+// The field point shown at the given place of the screen.
+function at(f, x, y) {
+  const camera = f.camera();
+  return [camera.x + (x - 30) / camera.scale, camera.y + (y - 100) / camera.scale].map(value => Math.round(value) + 0);
+}
+const corners = (f, width, height) => [at(f, 30, 100), at(f, 30 + width, 100 + height)];
+
+test('a small sheet opens whole in any frame with the same layout, only the scale differs', async t => {
   const f = fixture(t);
   f.reply(snapshot(word('went')));
   await f.open();
   const label = f.label(), layout = label.style.cssText;
-  const scale = () => f.paper.style.getPropertyValue('--board-fit');
-  for (const [width, height, expected] of [[1600, 960, '1'], [400, 600, '0.25'], [1600, 480, '0.5']]) {
+  for (const [width, height, expected] of [[1600, 960, 1], [400, 600, 0.25], [1600, 480, 0.5]]) {
     f.frame(width, height);
-    assert.equal(scale(), expected);
+    assert.equal(f.camera().scale, expected);
+    assert.equal(f.paper.style.getPropertyValue('--board-scale'), String(expected));
+    // The usual area lies in the middle.
+    assert.deepEqual(at(f, 30 + width / 2, 100 + height / 2), [800, 480]);
   }
   assert.equal(f.label(), label);
   assert.equal(label.style.cssText, layout);
   assert.match(layout, /left: \d+px; top: \d+px/);
 });
 
-test('zoom keeps the point under the cursor or the fingers, stays through edits and resets on another sheet', async t => {
+test('a sheet opens with everything on it in sight, wherever it lies, and «show all» returns there', async t => {
+  const far = { id: 'far', kind: 'note', x: -3000, y: 5000, w: 400, h: 400, text: 'far', color: 'blue' };
+  const f = fixture(t);
+  f.reply({ revision: 1, pages: [{ id: 'first', objects: [far] }] });
+  await f.open();
+  f.frame(800, 480);
+  // One note is not blown up to the whole frame.
+  assert.equal(f.camera().scale, 0.5);
+  assert.deepEqual(at(f, 430, 340), [-2800, 5200]);
+  f.board.receive({ type: 'board-changed', revision: 2, changes: [{ kind: 'put', pageId: 'first', object: { ...far, id: 'near', x: 1000 } }] });
+  assert.equal(f.camera().scale, 0.5, 'the work of the others does not move the view');
+  f.click('show-all');
+  const [[left, top], [right, bottom]] = corners(f, 800, 480);
+  assert.ok(left <= -3000 && right >= 1400 && top <= 5000 && bottom >= 5400);
+  f.click('zoom-in');
+  f.click('zoom-in');
+  assert.equal(at(f, 430, 340)[1], 5200, 'the buttons keep the middle');
+});
+
+test('a wheel moves the field, with Ctrl and by two fingers it is scaled under the cursor, every sheet keeps its place', async t => {
   const f = fixture(t);
   f.reply(twoSheets);
   await f.open();
   f.frame(800, 480);
-  const zoom = () => Number(f.paper.style.getPropertyValue('--board-zoom'));
-  // The sheet point shown at the given place of the screen.
-  const at = (x, y) => {
-    const scale = zoom() * f.paper.style.getPropertyValue('--board-fit');
-    return [x - 30 + f.paper.scrollLeft, y - 100 + f.paper.scrollTop].map(value => Math.round(value / scale));
-  };
+  const scale = () => f.camera().scale;
   function fire(type, init) {
     const event = Object.assign(new f.window.Event(type, { bubbles: true, cancelable: true }), init);
     f.el('sheet').dispatchEvent(event);
     return event;
   }
-  const wheel = init => fire('wheel', { clientX: 430, clientY: 340, ...init });
-  assert.equal(wheel({ deltaY: -100 }).defaultPrevented, false);
-  assert.equal(zoom(), 1);
-  assert.equal(wheel({ deltaY: -100, ctrlKey: true }).defaultPrevented, true);
-  assert.ok(zoom() > 1.3 && zoom() < 1.4);
-  assert.deepEqual(at(430, 340), [800, 480]);
-  assert.equal(f.el('zoom').getAttribute('aria-label'), 'Показать весь лист');
+  const wheel = init => fire('wheel', { clientX: 430, clientY: 340, deltaX: 0, deltaY: 0, deltaMode: 0, ...init });
+  assert.equal(wheel({ deltaX: 50, deltaY: -100 }).defaultPrevented, true, 'the page stays');
+  assert.equal(scale(), 0.5);
+  assert.deepEqual(at(f, 30, 100), [100, -200]);
+  wheel({ deltaY: 100, shiftKey: true });
+  assert.deepEqual(at(f, 30, 100), [300, -200]);
+  // Firefox counts a mouse wheel in lines.
+  wheel({ deltaY: 5, deltaMode: 1 });
+  assert.deepEqual(at(f, 30, 100), [300, -40]);
+  wheel({ deltaX: -150, deltaY: 20 });
+  assert.deepEqual(at(f, 430, 340), [800, 480]);
+
+  wheel({ deltaY: -100, ctrlKey: true });
+  assert.ok(scale() > 0.65 && scale() < 0.7);
+  assert.deepEqual(at(f, 430, 340), [800, 480]);
   for (let step = 0; step < 9; step++) wheel({ deltaY: -100, metaKey: true });
-  assert.equal(zoom(), 4);
-  f.click('zoom');
-  assert.equal(zoom(), 1);
-  // A sheet that fits has nothing to scroll. jsdom does not know that.
-  f.paper.scrollLeft = f.paper.scrollTop = 0;
+  assert.equal(scale(), 4);
+  for (let step = 0; step < 20; step++) wheel({ deltaY: 100, metaKey: true });
+  assert.equal(scale(), 0.1);
+  assert.deepEqual(at(f, 430, 340), [800, 480]);
+  f.click('show-all');
+  assert.equal(scale(), 0.5);
 
   const touch = (clientX, clientY) => ({ clientX, clientY });
   fire('touchstart', { touches: [touch(330, 340)] });
   assert.equal(fire('touchmove', { touches: [touch(300, 340)] }).defaultPrevented, false);
   fire('touchstart', { touches: [touch(330, 340), touch(530, 340)] });
   assert.equal(fire('touchmove', { touches: [touch(200, 300), touch(600, 300)] }).defaultPrevented, true);
-  assert.equal(zoom(), 2);
-  assert.deepEqual(at(400, 300), [800, 480]);
+  assert.equal(scale(), 1);
+  assert.deepEqual(at(f, 400, 300), [800, 480]);
   fire('touchend', { touches: [touch(200, 300)] });
   assert.equal(fire('touchmove', { touches: [touch(100, 300)] }).defaultPrevented, false);
 
@@ -364,29 +396,54 @@ test('zoom keeps the point under the cursor or the fingers, stays through edits 
   const { x, y } = f.sent[0].changes[0].object;
   // Half a line higher, so that the words appear at the cursor.
   assert.deepEqual([x, y], [800, 454]);
-  const corner = at(30, 100);
-  f.frame(400, 240);
-  assert.equal(zoom(), 2);
-  assert.deepEqual(at(30, 100), corner);
   f.ack();
-  f.board.receive({ ...change(3, 'came'), changes: [{ kind: 'put', pageId: 'first', object: word('came') }] });
-  assert.equal(f.label().textContent, 'came');
-  assert.equal(zoom(), 2);
+  const middle = at(f, 430, 340);
   f.click('next');
-  assert.equal(zoom(), 1);
+  assert.equal(scale(), 0.5);
+  f.click('prev');
+  assert.equal(scale(), 1);
+  assert.deepEqual(at(f, 430, 340), middle);
 });
 
-test('a mouse drags an enlarged sheet by its empty space, a double click still writes', async t => {
+test('a frame of another size shows the same part of the field, any number of times', async t => {
   const f = fixture(t);
   f.reply(snapshot(word('went')));
   await f.open();
   f.frame(800, 480);
-  f.paper.scrollLeft = f.paper.scrollTop = 0;
-  const dragging = () => f.paper.classList.contains('board-dragging');
-  const scrolled = () => [f.paper.scrollLeft, f.paper.scrollTop].map(Math.round);
+  f.click('zoom-in');
+  f.click('zoom-in');
+  const before = corners(f, 800, 480);
+  for (const [width, height] of [[300, 900], [500, 200], [300, 900]]) {
+    f.frame(width, height);
+    const [[left, top], [right, bottom]] = corners(f, width, height);
+    assert.ok(left <= before[0][0] && top <= before[0][1] && right >= before[1][0] && bottom >= before[1][1]);
+  }
+  f.frame(800, 480);
+  assert.deepEqual(corners(f, 800, 480), before);
+});
+
+test('the field stops at its far edge instead of running out of coordinates', async t => {
+  const f = fixture(t);
+  await f.open();
+  f.frame(800, 480);
+  for (const [deltaX, deltaY] of [[1e7, -1e7], [1e7, -1e7]]) {
+    f.paper.dispatchEvent(Object.assign(new f.window.Event('wheel', { cancelable: true }), { deltaX, deltaY, deltaMode: 0, clientX: 30, clientY: 100 }));
+  }
+  assert.deepEqual(at(f, 430, 340), [50000, -50000]);
+  f.write('edge');
+  assert.ok(f.window.BoardScene.validObject(f.sent[0].changes[0].object));
+});
+
+test('a mouse moves the field by its empty space, by the middle button and with Space, a click still writes', async t => {
+  const f = fixture(t);
+  f.reply(snapshot(word('went')));
+  await f.open();
+  f.frame(800, 480);
+  const panning = () => f.paper.classList.contains('board-panning');
+  const place = () => at(f, 30, 100);
   function fire(type, clientX, clientY, { target = f.el('sheet'), pointerType = 'mouse', ...init } = {}) {
     const event = new f.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY, ...init });
-    target.dispatchEvent(Object.assign(event, { pointerType }));
+    target.dispatchEvent(Object.assign(event, { pointerType, pointerId: 1 }));
     return event;
   }
   function drag(options) {
@@ -395,39 +452,71 @@ test('a mouse drags an enlarged sheet by its empty space, a double click still w
     fire('pointerup', 330, 290, options);
     fire('click', 330, 290, { ...options, detail: 1 });
   }
+  const key = (type, target = f.document.body) => target.dispatchEvent(new f.window.KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true }));
   drag();
-  assert.deepEqual(scrolled(), [0, 0]);
+  assert.deepEqual(place(), [200, 100]);
+  assert.ok(f.el('editor').hidden && !panning() && !f.sent.length);
+  drag({ pointerType: 'touch' });
+  assert.deepEqual(place(), [400, 200]);
+  drag({ button: 2 });
+  assert.deepEqual(place(), [400, 200]);
 
-  f.click('zoom');
-  f.paper.scrollLeft = f.paper.scrollTop = 0;
-  f.window.getSelection().selectAllChildren(f.label());
+  f.tool('pen');
+  drag({ button: 1 });
+  assert.deepEqual(place(), [600, 300]);
+  assert.equal(key('keydown'), false);
+  drag({ target: f.label() });
+  assert.deepEqual(place(), [800, 400]);
+  key('keyup');
+  assert.equal(f.sent.length, 0);
   drag();
-  assert.deepEqual(scrolled(), [100, 50]);
-  assert.ok(f.el('editor').hidden && !dragging());
-  assert.equal(f.window.getSelection().rangeCount, 0);
-  for (const options of [{ target: f.label() }, { pointerType: 'touch' }, { button: 2 }]) {
-    fire('pointerdown', 430, 340, options);
-    assert.equal(fire('selectstart', 430, 340).defaultPrevented, false);
-    fire('pointermove', 330, 290, { ...options, buttons: 1 });
-    fire('pointerup', 330, 290, options);
-  }
-  assert.deepEqual(scrolled(), [100, 50]);
+  assert.equal(f.sent.at(-1).changes[0].object.kind, 'stroke');
+  assert.deepEqual(place(), [800, 400]);
+  f.ack();
 
+  f.tool('select');
   fire('pointerdown', 430, 340);
   assert.equal(fire('selectstart', 430, 340).defaultPrevented, true);
   fire('pointermove', 420, 340, { buttons: 1 });
-  assert.ok(dragging());
+  assert.ok(panning());
   // The release was lost.
   fire('pointermove', 300, 340);
-  assert.deepEqual([...scrolled(), dragging()], [110, 50, false]);
+  assert.deepEqual([place(), panning()], [[820, 400], false]);
 
   fire('pointerdown', 430, 340);
   fire('pointermove', 432, 341, { buttons: 1 });
   fire('pointerup', 432, 341);
   fire('dblclick', 432, 341, { detail: 2 });
-  assert.deepEqual(scrolled(), [110, 50]);
+  assert.deepEqual(place(), [820, 400]);
   assert.equal(f.el('editor').hidden, false);
   assert.equal(fire('selectstart', 432, 341, { target: f.el('editor') }).defaultPrevented, false);
+});
+
+test('moving the field keeps the selection, a click on an empty place drops it, arrows move what is chosen or the field', async t => {
+  const f = fixture(t);
+  f.reply(snapshot(word('went')));
+  await f.open();
+  f.frame(1600, 960);
+  function press(type, x, buttons = 1, target = f.el('sheet')) {
+    target.dispatchEvent(Object.assign(new f.window.MouseEvent(type, { bubbles: true, clientX: x, clientY: 340, buttons }), { pointerId: 1, pointerType: 'mouse' }));
+  }
+  const arrow = target => target.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true }));
+  f.select();
+  press('pointerdown', 800);
+  press('pointermove', 700);
+  press('pointerup', 700);
+  assert.equal(f.el('selection').hidden, false);
+  assert.deepEqual(at(f, 30, 100), [100, 0]);
+  arrow(f.paper);
+  assert.equal(f.sent.length, 1);
+  assert.deepEqual(at(f, 30, 100), [100, 0]);
+  press('pointerdown', 800);
+  press('pointerup', 800);
+  assert.equal(f.el('selection').hidden, true);
+  arrow(f.paper);
+  assert.deepEqual(at(f, 30, 100), [180, 0]);
+  assert.equal(arrow(f.document.body), true, 'next to the exercise the arrows still scroll the page');
+  assert.deepEqual(at(f, 30, 100), [180, 0]);
 });
 
 const change = (revision, text) => ({ type: 'board-changed', revision,

@@ -44,12 +44,12 @@ function fixture(t, role = 'teacher', { joined, saved = blank, options } = {}) {
   });
   for (const script of scripts) window.eval(fs.readFileSync(script.slice(1), 'utf8'));
   const paper = document.querySelector('.board-paper');
-  // jsdom has no layout. Place the canvas the way the browser does with these styles.
-  paper.firstElementChild.getBoundingClientRect = () => {
-    const scale = paper.style.getPropertyValue('--board-fit') * (paper.style.getPropertyValue('--board-zoom') || 1);
-    return { left: 30 - paper.scrollLeft, top: 100 - paper.scrollTop, width: 1600 * scale, height: 960 * scale };
-  };
-  paper.setPointerCapture = el('canvas').setPointerCapture = () => {};
+  // jsdom has no layout. The frame stands here, its size comes from `frame()` below.
+  paper.setPointerCapture = () => {};
+  // Everything on the field is placed by its style.
+  for (const [offset, side] of [['offsetLeft', 'left'], ['offsetTop', 'top']]) {
+    Object.defineProperty(window.HTMLElement.prototype, offset, { get() { return parseFloat(this.style[side]) || 0; } });
+  }
   paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
   const board = window.Board.create({ api: '/api/sessions/session', role, notify: msg => notices.push(msg),
     send(batch) { ({ 'board-view': views, 'board-draft': drafts }[batch.type] ?? sent).push(structuredClone(batch)); return true; },
@@ -75,6 +75,11 @@ function fixture(t, role = 'teacher', { joined, saved = blank, options } = {}) {
     board.receive({ type: 'board-changed', revision: ++revision, changes });
   }
   return { window, document, el, paper, board, requests, sent, views, drafts, notices, click, tool, type, write, ack, others,
+    // What the camera has done: the scale and the field point in the corner of the frame.
+    camera() {
+      const [left, top, scale] = el('sheet').parentElement.style.transform.match(/-?[\d.]+(e-?\d+)?/g).map(Number);
+      return { scale, x: -left / scale, y: -top / scale };
+    },
     frame(width, height) { resizeFrame([{ borderBoxSize: [{ inlineSize: width, blockSize: height }] }]); },
     resize(matches) { wide.matches = matches; wide.dispatchEvent(new window.Event('change')); },
     open() { click('toggle'); return tick(); },

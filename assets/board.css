@@ -47,7 +47,10 @@ body:not(.lesson-board-split) .lesson-content:has(> #board:not([hidden])) > .les
 #board-lock[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: white; }
 #board-lock[aria-pressed="false"] svg:last-child, #board-lock[aria-pressed="true"] svg:first-child { display: none; }
 #board-mode { position: relative; margin-left: 4px; color: var(--purple); }
-.board-zoomed .board-zoom-in { display: none; }
+.board-zoom { display: flex; gap: 2px; }
+.board-zoom button { border-color: transparent; background: none; }
+/* Two fingers are quicker than buttons and a phone has no room for them. */
+@media (pointer: coarse) { #board-zoom-out, #board-zoom-in { display: none; } }
 body:not(.lesson-board-split) #board-mode svg:last-child,
 .lesson-board-split #board-mode svg:first-child { display: none; }
 #board-mode:is(:hover, :focus-visible)::after {
@@ -75,59 +78,37 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   overflow: auto;
 }
 .lesson-board-split .board-paper { flex: 1; width: calc(100% - 2px); min-height: 120px; }
-/* Spare room below an enlarged sheet, so that its corner can be moved out from under the call. */
-.lesson-board-split .board-zoomed .board-canvas::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  width: 100%;
-  height: calc(40dvh / var(--board-scale));
-}
 @media (prefers-reduced-motion: no-preference) {
   .lesson-board-split #board { animation: board-resize 160ms ease-out; }
   body:not(.lesson-board-split) .board-paper { animation: board-resize 160ms ease-out; }
   @keyframes board-resize { from { opacity: .55; } }
 }
 
-/* The frame around the sheet. */
+/* The frame is a window on the endless field. It stands still, board-camera.js moves the layer with the objects under it. */
 .board-paper {
-  --board-zoom: 1;
-  --board-scale: calc(var(--board-fit) * var(--board-zoom));
-  --width: calc(100cqw - 2px);
-  /* Allow for the header, two rows of controls and their spacing. */
-  --height: max(320px, 100dvh - var(--page-header-height) - 120px - var(--image-generation-banner-height, 0px));
+  --board-scale: 1;
   position: relative;
-  /* Exactly 5:3 around the whole sheet. Around an enlarged one it takes the free space of the window. */
-  width: min(var(--width), var(--height) * 5 / 3 * var(--board-zoom));
-  height: min(var(--height), var(--width) * 3 / 5 * var(--board-zoom));
+  width: calc(100% - 2px);
+  /* All of the window without the header, two rows of controls and their spacing. */
+  height: max(180px, 100dvh - var(--page-header-height) - 120px - var(--image-generation-banner-height, 0px));
   margin: 10px auto;
   overflow: hidden;
+  /* The browser must not scroll it on its own, for example to a link reached with Tab. */
+  overflow: clip;
   border-radius: 14px;
   /* Outside the frame, so that its size is the size of the inside. */
   box-shadow: 0 0 0 1px var(--line);
-  background: #f4f4f9;
-  /* One finger scrolls as usual, two fingers zoom only the sheet. */
-  touch-action: pan-x pan-y;
+  background: white radial-gradient(#d5d6e8 1.2px, transparent 1.6px);
+  touch-action: none;
+  cursor: grab;
 }
-.board-zoomed .board-paper { overflow: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
-/* Everything on the sheet is laid out in its own 1600 × 960 units and scaled as a picture,
-   so the text wraps the same on every screen. board-zoom.js sets the fit and the zoom. */
-.board-canvas {
-  position: absolute;
-  top: 0;
-  left: max(0px, (100% - 1600px * var(--board-scale)) / 2);
-  width: 1600px;
-  height: 960px;
-  transform: scale(var(--board-scale));
-  transform-origin: 0 0;
-  background: white radial-gradient(#d5d6e8 2px, transparent 2.4px) center / 40px 40px;
-}
-#board-sheet { position: absolute; inset: 0; }
-.board-canvas:focus { outline: none; }
-.board-zoomed .board-canvas { cursor: grab; }
-.board-dragging { cursor: grabbing; }
+.board-paper:focus { outline: none; }
+.board-panning, .board-panning * { cursor: grabbing !important; }
 /* The objects under the moving cursor must not change it. */
-.board-dragging .board-canvas { pointer-events: none; }
+.board-panning .board-canvas { pointer-events: none; }
+/* Everything on the field is laid out in its own units and scaled as a picture, so the words wrap the same on every screen. */
+.board-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+#board-sheet { position: absolute; }
 
 /* Shades of the board colours: --tone for ink, --paper and --edge for notes, cards and frames, --glow for the highlighter. */
 #board [data-color] { --tone: #12152f; --paper: #fff; --edge: #c9cbdd; }
@@ -139,7 +120,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 #board [data-color="purple"] { --tone: #6545f5; --paper: #e7e1ff; --edge: #b8a9ff; }
 #board [data-color="pink"] { --tone: #db3b93; --paper: #ffdcee; --edge: #f9a0cf; --glow: #ff86c8; }
 
-/* Objects of the sheet, in its own units. */
+/* Objects of the sheet, in units of the field. */
 #board-sheet > * { position: absolute; }
 .board-text {
   font: 500 40px/1.3 Inter, sans-serif;
@@ -151,7 +132,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-editing { -webkit-text-fill-color: transparent; }
 .board-editing a { visibility: hidden; }
 
-.board-label { width: fit-content; min-width: 24px; overflow: auto; color: var(--tone); padding-right: 4px; }
+.board-label { width: max-content; min-width: 24px; max-width: 800px; color: var(--tone); padding-right: 4px; }
 .board-label[data-size="s"] { font-size: 28px; }
 .board-label[data-size="l"] { font-size: 68px; font-weight: 650; }
 .board-label[data-kind="card"] {
@@ -216,32 +197,32 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 
 /* The work of the others arrives in steps. Smooth them out, but never let an object lag behind the own hand. */
 @media (prefers-reduced-motion: no-preference) {
-  .board-canvas:not(.board-dragged) #board-sheet > :not(svg, .board-editing),
+  .board-paper:not(.board-dragged) #board-sheet > :not(svg, .board-editing),
   #board:not(.board-teacher) #board-point { transition: left 90ms linear, top 90ms linear; }
 }
 
-/* The sheet of those who may change it: what the cursor and a finger do with each tool. */
-.board-can-edit .board-canvas { user-select: none; -webkit-user-select: none; }
-.board-can-edit #board-sheet > *, .board-can-edit [data-handle] { touch-action: none; }
-.board-can-edit:not([data-tool="select"]) .board-paper { touch-action: none; }
-.board-can-edit[data-tool="select"]:not(.board-waiting) #board-sheet > * { cursor: move; }
+/* The field of those who may change it: what the cursor does with each tool. */
+.board-can-edit .board-paper { user-select: none; -webkit-user-select: none; }
+.board-can-edit[data-tool="select"]:not(.board-waiting) #board-sheet > :not([data-kind="frame"]) { cursor: move; }
 .board-can-edit[data-tool="select"] #board-sheet a { cursor: pointer; }
-.board-can-edit:is([data-tool="pen"], [data-tool="marker"], [data-tool="note"], [data-tool="frame"]) .board-canvas { cursor: crosshair; }
-.board-can-edit:is([data-tool="text"], [data-tool="card"]) .board-canvas { cursor: text; }
+.board-can-edit:is([data-tool="pen"], [data-tool="marker"], [data-tool="note"], [data-tool="frame"]) .board-paper { cursor: crosshair; }
+.board-can-edit:is([data-tool="text"], [data-tool="card"]) .board-paper { cursor: text; }
 /* The spot itself is the cursor, so the teacher sees what the class sees. */
-.board-teacher[data-tool="point"]:not(.board-waiting) :is(.board-canvas, #board-sheet a) { cursor: none; }
-.board-can-edit[data-tool="stick"] .board-canvas { cursor: var(--sticker-cursor, copy); }
-.board-can-edit[data-tool="erase"] .board-canvas { cursor: var(--eraser-cursor, crosshair); }
-.board-can-edit #board-sheet:empty::after {
-  content: "Дважды нажмите на лист, чтобы написать, или выберите инструмент внизу";
+.board-teacher[data-tool="point"]:not(.board-waiting) :is(.board-paper, #board-sheet a) { cursor: none; }
+.board-can-edit[data-tool="stick"] .board-paper { cursor: var(--sticker-cursor, copy); }
+.board-can-edit[data-tool="erase"] .board-paper { cursor: var(--eraser-cursor, crosshair); }
+#board .board-grab, #board .board-grab * { cursor: grab; }
+.board-can-edit .board-paper:has(#board-sheet:empty)::after {
+  content: "Дважды нажмите на поле, чтобы написать, или выберите инструмент внизу";
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 0 200px;
+  padding: 0 24px;
   color: #a3a7bd;
-  font: 500 34px/1.4 Inter, sans-serif;
+  font: 500 20px/1.4 Inter, sans-serif;
   text-align: center;
+  text-wrap: balance;
   pointer-events: none;
 }
 
@@ -428,7 +409,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   .board-row { gap: 5px; }
 }
 /* Next to the exercise on a small laptop all tools still fit into one row. */
-@container (max-width: 500px) {
+@container (max-width: 560px) {
   .board-tools { gap: 3px; }
   .board-group { gap: 0; }
   .board-group + .board-group { padding-left: 3px; }
@@ -442,7 +423,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   .board-tools { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
   .board-group { display: contents; }
   .board-group button { width: 100%; max-width: none; height: 40px; }
-  .board-paper { --height: max(320px, 100dvh - var(--page-header-height) - 172px - var(--image-generation-banner-height, 0px)); }
+  .board-paper { height: max(180px, 100dvh - var(--page-header-height) - 172px - var(--image-generation-banner-height, 0px)); }
 }
 @media (max-width: 520px) {
   .lesson-header:has(#board-toggle:not([hidden])) { padding-inline: min(16px, 4%); }

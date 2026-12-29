@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, inOrder } = window.BoardScene;
+  const { inOrder } = window.BoardScene;
   const { outline, bounds: inkBounds } = window.BoardInk;
   const Stickers = window.BoardStickers;
   const SVG = 'http://www.w3.org/2000/svg';
@@ -53,9 +53,9 @@
   const label = {
     build: () => element('board-label board-text'),
     update(node, object, before) {
-      node.style.maxWidth = WIDTH - object.x + 'px';
-      node.style.maxHeight = HEIGHT - object.y + 'px';
+      // Without a width of its own a label is as wide as its words, up to the limit in board.css.
       node.style.width = object.w ? object.w + 'px' : '';
+      node.style.maxWidth = object.w ? 'none' : '';
       node.dataset.size = object.size ?? 'm';
       if (object.text !== before?.text) writeText(node, object.text);
     },

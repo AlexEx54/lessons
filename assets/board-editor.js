@@ -6,7 +6,7 @@
   const { MAX_TEXT, mayBeBlank } = window.BoardScene;
   const SAVE_DELAY_MS = 500;
 
-  function create({ field, view, desk }) {
+  function create({ field, camera, view, desk }) {
     let editing = null, timer;
 
     // Lay the field over the words and hide them. Called after every redraw of the sheet.
@@ -29,6 +29,9 @@
 
     const show = () => desk.preview([{ kind: 'put', object: editing.object }]);
 
+    // Words may grow over the edge of the view.
+    const follow = () => camera.reveal({ x: field.offsetLeft, y: field.offsetTop, w: field.offsetWidth, h: field.offsetHeight });
+
     function open(object, { isNew = false } = {}) {
       finish();
       // A blank note is worth keeping, a label without words is not.
@@ -37,6 +40,7 @@
       show();
       field.hidden = false;
       place();
+      follow();
       field.focus({ preventScroll: true });
       field.setSelectionRange(field.value.length, field.value.length);
     }
@@ -71,6 +75,7 @@
       editing.object = { ...editing.object, text: field.value };
       editing.changed = true;
       show();
+      follow();
       window.clearTimeout(timer);
       // An unfinished character of an input method is not saved.
       if (!event.isComposing) timer = window.setTimeout(() => { save(); show(); }, SAVE_DELAY_MS);

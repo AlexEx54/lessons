@@ -2,14 +2,14 @@
 (() => {
   'use strict';
 
-  const { WIDTH, HEIGHT, newId } = window.BoardScene;
+  const { newId } = window.BoardScene;
   const { union, contains, inside } = window.BoardGeometry;
   const Palettes = window.BoardPalettes;
   // An underline lies a little below its words, a circle goes a little around them.
   const LINE_REACH = 32;
 
   // `stash(objects)` keeps the selected words and pictures for the future, where the class has a place for them.
-  function create({ canvas, zoom, view, desk, edit, stash }) {
+  function create({ camera, view, desk, edit, stash }) {
     const byId = id => document.getElementById('board-' + id);
     const outline = byId('outline'), panel = byId('selection');
     const colors = panel.querySelector('.board-colors'), sizes = panel.querySelector('.board-sizes');
@@ -36,6 +36,9 @@
       return desk.objects().filter(object => ids.has(object.id) || chosen.some(({ kind, area }) =>
         kind === 'frame' ? contains(area, view.bounds(object)) : object.kind === 'stroke' && marks(object, area)));
     }
+
+    // The box around everything that goes with the selection.
+    const box = () => union(withContents().map(view.bounds));
 
     // Every palette has its own shades: ink for lines and text, light ones for paper.
     function paletteOf(chosen) {
@@ -65,10 +68,9 @@
       placePanel(box);
     }
 
-    // Over the selection, or under it when there is no room, always inside the visible part of the sheet.
+    // Over the selection, or under it when there is no room, always inside the visible part of the field.
     function placePanel(box) {
-      const scale = canvas.getBoundingClientRect().width / WIDTH || 1;
-      const area = zoom.area();
+      const { scale } = camera, area = camera.area();
       const left = area.x, right = area.x + area.w, top = area.y, bottom = area.y + area.h;
       const height = panel.offsetHeight / scale, half = panel.offsetWidth / scale / 2, gap = 14 / scale;
       const above = box.y - gap - height, below = box.y + box.h + gap;
@@ -91,16 +93,13 @@
       const added = copies.map((object, index) => ({ ...object, id: newId(), z: top + index }));
       if (!desk.commit(added.map(object => ({ kind: 'put', object })))) return;
       set(added.map(object => object.id));
-      zoom.reveal(union(objects().map(view.bounds)));
+      camera.reveal(union(objects().map(view.bounds)));
     }
 
     function shifted(chosen, dx, dy) {
-      const box = union(chosen.map(view.bounds));
-      const x = Math.min(Math.max(dx, -box.x), WIDTH - box.x - box.w);
-      const y = Math.min(Math.max(dy, -box.y), HEIGHT - box.y - box.h);
       return chosen.map(object => ({ ...object,
-        x: Math.round(Math.min(Math.max(object.x + x, 0), WIDTH) * 10) / 10,
-        y: Math.round(Math.min(Math.max(object.y + y, 0), HEIGHT) * 10) / 10 }));
+        x: Math.round((object.x + dx) * 10) / 10,
+        y: Math.round((object.y + dy) * 10) / 10 }));
     }
 
     const duplicate = () => add(shifted(withContents(), 24, 24));
@@ -135,7 +134,7 @@
     });
 
     return {
-      set, refresh, objects, withContents, shifted, remove, add, duplicate, nudge, single,
+      set, refresh, objects, withContents, box, shifted, remove, add, duplicate, nudge, single,
       has: id => ids.has(id),
       clear: () => { if (ids.size) set([]); },
       toggle(id) { set(ids.has(id) ? [...ids].filter(item => item !== id) : [...ids, id]); },
