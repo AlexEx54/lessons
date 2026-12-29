@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const Rules = require('../assets/stash-rules.js');
-const sources = ['rules', 'kit', 'api', 'form', 'saving', 'review', 'overview'].map(name => `stash-${name}`).concat('stash')
+const sources = ['rules', 'kit', 'api', 'form', 'saving', 'review', 'overview', 'list'].map(name => `stash-${name}`).concat('stash')
   .map(name => fs.readFileSync(path.join(__dirname, `../assets/${name}.js`), 'utf8'));
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 5));
