@@ -1,0 +1,57 @@
+/* The review of «Копилка»: a window of its own over the class page or the lesson, the whole screen on a phone. */
+.stash-review { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 34px 38px; overflow: auto; border: 0; border-radius: 26px; color: #352b54; background: #fff; box-shadow: 0 24px 80px rgba(34, 17, 59, .28); font-size: 16px; line-height: 1.4; }
+.stash-review::backdrop { background: rgba(32, 19, 50, .5); }
+:where(.stash-review) :is(h2, h3, p, ul) { margin: 0; padding: 0; }
+.stash-review button { font: inherit; cursor: pointer; }
+.stash-review button:focus-visible { outline: 3px solid #b7a4f5; outline-offset: 2px; }
+
+.stash-review__head { display: flex; align-items: center; gap: 14px; }
+.stash-review__head button { display: grid; flex: none; place-items: center; width: 40px; height: 40px; margin: -6px 0 -6px -10px; padding: 0; border: 0; border-radius: 12px; color: #8a82a0; background: transparent; }
+.stash-review__head button:hover { color: #5b3fc0; background: #f3efff; }
+.stash-review__head svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.stash-review__bar { flex: 1; overflow: hidden; height: 10px; border-radius: 99px; background: #ece7f8; }
+.stash-review__bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: #7650dc; transition: width 300ms ease; }
+.stash-review__head span { color: #716889; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.stash-review__question { display: grid; place-content: center; justify-items: center; min-height: 200px; padding: 26px 0 22px; gap: 14px; text-align: center; }
+.stash-review__question p { font-size: clamp(24px, 5vw, 34px); font-weight: 800; line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: balance; white-space: pre-wrap; }
+.stash-review__question .stash-review__long { font-size: clamp(18px, 4vw, 22px); font-weight: 700; line-height: 1.35; letter-spacing: -.01em; }
+.stash-review__question img { max-width: 100%; height: 190px; border-radius: 18px; object-fit: contain; }
+
+.stash-review__options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stash-review__options button { min-height: 64px; padding: 10px 14px; border: 2px solid #e2dbf3; border-radius: 16px; color: #352b54; background: #fff; font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; transition: border-color 120ms ease, background 120ms ease; }
+.stash-review__options button:not(:disabled):hover { border-color: #a78ff0; background: #faf8ff; }
+.stash-review__options button:disabled { border-color: #eeeaf7; color: #9a93ac; cursor: default; }
+.stash-review__options button.stash-review__right { border-color: #8fc93a; color: #335806; background: #eefad6; }
+.stash-review__options button.stash-review__wrong { border-color: #eda9b8; color: #a02442; background: #fdeff2; }
+
+.stash-review__result { display: flex; align-items: center; justify-content: space-between; min-height: 60px; margin-top: 20px; gap: 14px; }
+.stash-review__result p { min-width: 0; color: #716889; font-size: 15px; overflow-wrap: anywhere; }
+.stash-review__result strong { display: block; color: #3d6a07; font-size: 17px; }
+.stash-review__result .stash-review__no strong { color: #a02442; }
+.stash-review__next, .stash-review__later { min-height: 54px; padding: 0 22px; border: 0; border-radius: 14px; font-weight: 800; }
+.stash-review__next { color: #fff; background: #7650dc; }
+.stash-review__next:hover { background: #6842ce; }
+.stash-review__later { color: #5b3fc0; background: #f3efff; }
+.stash-review__later:hover { background: #e9e2ff; }
+.stash-review__result .stash-review__next { flex: none; min-width: 140px; }
+
+.stash-review h2 { font-size: clamp(26px, 5vw, 34px); line-height: 1.15; letter-spacing: -.035em; }
+.stash-review__summary { margin-top: 10px; color: #716889; }
+.stash-review__problem { margin-top: 10px; color: #b32949; font-size: 14px; }
+.stash-review__problem:empty { display: none; }
+.stash-review h3 { margin: 24px 0 8px; color: #716889; font-size: 14px; }
+.stash-review li { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 0; gap: 16px; border-top: 1px solid #eee9f8; list-style: none; }
+.stash-review li strong { min-width: 0; overflow-wrap: anywhere; }
+.stash-review li span { flex: none; color: #716889; font-size: 14px; }
+.stash-review li .stash-review__learned { padding: 3px 10px; border-radius: 99px; color: #3d6a07; background: #e3f7c4; font-weight: 700; }
+.stash-review__actions { display: grid; margin-top: 24px; gap: 10px; }
+.stash-review__actions [hidden] { display: none; }
+
+@media (max-width: 560px) {
+  .stash-review { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 22px 18px; border-radius: 0; }
+  .stash-review__question { min-height: 170px; }
+  .stash-review__options button { min-height: 58px; font-size: 16px; }
+  .stash-review__result { flex-direction: column; align-items: stretch; min-height: 118px; }
+}
+@media (prefers-reduced-motion: reduce) { .stash-review * { transition: none; } }

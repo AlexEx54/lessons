@@ -8,13 +8,13 @@
   // An underline lies a little below its words, a circle goes a little around them.
   const LINE_REACH = 32;
 
-  // `stash(objects)` keeps the selected words and pictures for the future, where the class has a place for them.
+  // `stash` keeps the selected words and pictures for the future, where the class has a place for them:
+  // `save(objects)` puts them there, `canSave()` says whether this participant may do it now.
   function create({ camera, view, desk, edit, stash }) {
     const byId = id => document.getElementById('board-' + id);
     const outline = byId('outline'), panel = byId('selection');
     const colors = panel.querySelector('.board-colors'), sizes = panel.querySelector('.board-sizes');
     let ids = new Set();
-    byId('keep').hidden = !stash;
 
     const objects = () => desk.objects().filter(object => ids.has(object.id));
     const single = () => ids.size === 1 ? objects()[0] : null;
@@ -65,6 +65,7 @@
         button.setAttribute('aria-pressed', String(chosen.every(object => (object.size ?? 'm') === button.value)));
       }
       byId('edit').hidden = !one || !('text' in one);
+      byId('keep').hidden = !stash?.canSave();
       placePanel(box);
     }
 
@@ -128,7 +129,7 @@
       desk.finishTyping();
       if (!ids.size) return;
       ({
-        'board-stash': () => stash(withContents()),
+        'board-stash': () => stash.save(withContents()),
         'board-edit': () => edit(single()),
         'board-duplicate': duplicate,
         'board-front': () => reorder(true),

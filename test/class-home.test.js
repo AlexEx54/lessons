@@ -9,17 +9,19 @@ const source = fs.readFileSync(path.join(__dirname, '../assets/class-home.js'), 
 const classPath = `/join/anna-${'a'.repeat(48)}`;
 const at = minutes => new Date(Date.now() + minutes * 60000).toISOString();
 const session = (id, minutes, patch) => ({ id, title: `Lesson ${id}`, level: 'A2', duration: '30–45 мин', cover: `/api/sessions/${id}/assets/cover.png`, scheduledAt: at(minutes), path: `/sessions/${id}/student`, ...patch });
-async function open(pathname, overview, { ok = true, hash = '', respond } = {}) {
+async function open(pathname, overview, { ok = true, hash = '', respond, due = [] } = {}) {
   const document = createDocument();
   // Mirrors the elements that class-home.html renders hidden.
-  for (const id of ['class-home', 'class-home-me', 'class-students', 'class-home-current', 'class-home-empty', 'class-home-cover', 'class-home-enter', 'class-home-all', 'class-sessions', 'class-sessions-empty', 'class-stash', 'class-home-error']) document.getElementById(id).hidden = true;
+  for (const id of ['class-home', 'class-home-me', 'class-students', 'class-home-current', 'class-home-empty', 'class-home-cover', 'class-home-enter', 'class-home-review', 'class-home-all', 'class-sessions', 'class-sessions-empty', 'class-stash', 'class-home-error']) document.getElementById(id).hidden = true;
   for (const name of ['upcoming', 'past']) {
     const tab = document.getElementById(`class-sessions-tab-${name}`);
     tab.dataset.tab = name;
     tab.append(document.createElement('span'));
   }
-  const stashes = [];
-  const window = { Stash: { create: options => { stashes.push(options); return { refresh() { options.refreshed = true; } }; } }, location: { pathname, hash, assign: url => { window.location.assigned = url; } }, history: { replaceState: (_state, _title, url) => { window.location.hash = url; } } };
+  const stashes = [], reviews = [];
+  const StashApi = { connect: ({ classId, role }) => ({ load: async () => { if (!due) throw new Error(); return { cards: [classId, role] }; } }) };
+  const StashReview = { due: cards => cards.length ? due : [], open: options => reviews.push(options) };
+  const window = { StashApi, StashReview, Stash: { create: options => { stashes.push(options); return { refresh() { options.refreshed = true; } }; } }, location: { pathname, hash, assign: url => { window.location.assigned = url; } }, history: { replaceState: (_state, _title, url) => { window.location.hash = url; } } };
   const requests = [];
   const fetch = async (url, options) => {
     if (options?.method !== 'POST') { requests.push(url); return { ok, json: async () => overview }; }
@@ -33,7 +35,7 @@ async function open(pathname, overview, { ok = true, hash = '', respond } = {}) 
     const [, text] = item.children[0].children;
     return { href: item.children[0].href, title: text.children[1].textContent, live: text.children[0].children.length > 0 };
   });
-  return { document, window, requests, byId, items, stashes };
+  return { document, window, requests, byId, items, stashes, reviews };
 }
 test('class home offers the running session with a big entry button and the list', async () => {
   const running = session('running', -10), lastWeek = session('last-week', -7 * 24 * 60);
@@ -62,6 +64,18 @@ test('the class home leads to the stash of the class', async () => {
   assert.deepEqual([byId('class-stash').hidden, byId('class-home').hidden], [false, true]);
   // A group student without a name has no stash yet.
   assert.equal((await open(`${classPath}/stash`, { ...overview, isGroup: true, students: [], me: null })).stashes.length, 0);
+});
+test('the class home offers the review only while some words are due', async () => {
+  const overview = { classId: 'class', className: 'Анна', current: null, upcoming: [], past: [] };
+  for (const due of [[], null]) assert.equal((await open(classPath, overview, { due })).byId('class-home-review').hidden, true);
+  const due = ['rain', 'wind'], { byId, reviews } = await open(classPath, overview, { due });
+  assert.deepEqual([byId('class-home-review').hidden, byId('class-home-review-count').textContent], [false, 2]);
+  byId('class-home-review').onclick();
+  assert.deepEqual([...reviews[0].cards], ['class', 'student']);
+  // The button goes away once everything has been repeated.
+  due.length = 0;
+  await reviews[0].onClose();
+  assert.equal(byId('class-home-review').hidden, true);
 });
 test('class home announces the nearest session, otherwise the latest past one or that none is scheduled yet', async () => {
   const next = session('next', 24 * 60, { cover: '' });

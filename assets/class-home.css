@@ -16,7 +16,7 @@
 .class-home__meta { margin: 10px 0 0; color: #716889; }
 
 .class-home__actions { display: grid; gap: 12px; margin-top: 30px; }
-.class-home__actions a[hidden] { display: none; }
+.class-home__actions [hidden] { display: none; }
 .class-home__enter, .class-home__all {
   display: flex;
   align-items: center;
@@ -30,6 +30,21 @@
 }
 .class-home__enter { min-height: 60px; background: #7650dc; color: #fff; font-size: 18px; box-shadow: 0 12px 28px rgba(118, 80, 220, 0.28); }
 .class-home__enter:hover { background: #6842ce; }
+.class-home__review {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1px solid #d9e98f;
+  border-radius: 14px;
+  background: #f4fbd3;
+  color: #3f4d0a;
+  font-weight: 800;
+}
+.class-home__review:hover { border-color: #bcd25a; background: #ecf7ba; }
+.class-home__review span { min-width: 26px; padding: 2px 8px; border-radius: 99px; background: #cef45c; color: #2f3a08; font-size: 14px; }
 .class-home__all { border: 1px solid #d9d2e9; background: #fff; color: #5b3fc0; }
 .class-home__all:hover { border-color: #b9a8ee; background: #f7f4ff; }
 

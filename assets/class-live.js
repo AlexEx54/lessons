@@ -330,7 +330,8 @@
       isGroup = Boolean(payload.isGroup);
       panel = window.SessionPanel?.create({ sessionId, role, notify, group: isGroup });
       board = window.Board?.create({ api: `/api/sessions/${sessionId}`, role, send, notify,
-        place: window.BoardInLesson.create({ onModeChange: showBoard }), stash: objects => stash.saveObjects(objects) });
+        place: window.BoardInLesson.create({ onModeChange: showBoard }),
+        stash: { canSave: () => Boolean(stash?.canAdd()), save: objects => stash.saveObjects(objects) } });
       if (payload.classPath) showClassLinks(payload.classPath);
       view.render(payload.lesson.content);
       const sidePanel = window.LessonNotes?.mount({ mode: 'class', id: sessionId, role });

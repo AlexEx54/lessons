@@ -17,7 +17,7 @@
   //   offer(available)  — whether this participant may open the board;
   //   report(unsaved, message) — whether something waits for saving;
   //   attach({ open, close, onLayout }) — what the place calls by its own buttons and after it moved the board.
-  // `stash(objects)` is the class's «Копилка», if there is one.
+  // `stash` is the class's «Копилка», if there is one: { canSave(), save(objects) }.
   // `canAddImages` is false for guests of a free board; `startsOnLast` opens the last sheet instead of the first.
   function create({ api, role, send, notify, place, stash, canAddImages = true, startsOnLast = false }) {
     const teacher = role === 'teacher';

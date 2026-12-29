@@ -176,6 +176,10 @@
       panel.hidden = !open;
       if (open) show(panel, card.dataset.classId);
     }
+    // A wide card moves to a row of its own.
+    const stash = byId(`class-stash-${card.dataset.classId}`);
+    card.classList.toggle('class-card--wide', !stash.hidden);
+    clicked.scrollIntoView({ block: 'nearest' });
   }
 
   // «е» and «ё» are one letter for the search: «Семён» is found by «семен».

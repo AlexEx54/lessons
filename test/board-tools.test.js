@@ -682,8 +682,12 @@ test('everybody draws at once: unfinished work is seen by its author and left al
 test('the selection goes to the stash only where the class has one, a frame with everything on it', async t => {
   assert.ok((await open(t, word)).el('keep').hidden);
   const stashed = [];
-  const f = fixture(t, 'teacher', { saved: board(note, frame, star), options: { stash: objects => stashed.push(objects.map(({ id }) => id)) } });
+  let allowed = false;
+  const f = fixture(t, 'teacher', { saved: board(note, frame, star), options: { stash: { canSave: () => allowed, save: objects => stashed.push(objects.map(({ id }) => id)) } } });
   await f.open();
+  f.select(f.el('sheet').querySelector('[data-id="note"]'));
+  assert.ok(f.el('keep').hidden, 'the stash is locked');
+  allowed = true;
   f.select(f.el('sheet').querySelector('[data-id="note"]'));
   assert.ok(!f.el('keep').hidden);
   f.click('stash');

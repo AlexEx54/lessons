@@ -30,7 +30,7 @@
       ? `Идёт сейчас · началось в ${time.format(new Date(session.scheduledAt))}`
       : `Ближайшее занятие · ${formatWhen(session.scheduledAt)}`;
   }
-  function showHome({ className, current, upcoming, past, me }) {
+  function showHome({ classId, className, current, upcoming, past, me }) {
     byId('class-home-class').textContent = `Ваш класс · ${className}`;
     byId('class-home-me').hidden = !me;
     if (me) byId('class-home-me-name').textContent = `Вы вошли как ${me.name}.`;
@@ -53,6 +53,18 @@
       enter.href = shown.path;
     }
     byId('class-home').hidden = false;
+    showReview(classId);
+  }
+  // Offered only on the days when some words are due.
+  async function showReview(classId) {
+    const button = byId('class-home-review'), api = window.StashApi.connect({ classId, role: 'student' });
+    let cards;
+    // The page is of use without the review, so a failure only leaves the button out.
+    try { ({ cards } = await api.load()); } catch { cards = []; }
+    const count = window.StashReview.due(cards).length;
+    button.hidden = !count;
+    byId('class-home-review-count').textContent = count;
+    button.onclick = () => window.StashReview.open({ api, cards, onClose: () => showReview(classId) });
   }
   function sessionItem(session, current) {
     const link = element('a', 'class-sessions__item');

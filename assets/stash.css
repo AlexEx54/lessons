@@ -1,23 +1,67 @@
 /* «Копилка». The list fits a side panel of 240px and stretches on wider pages. The pages around it have different base
    styles, so it brings its own. */
-.stash { --stash-ink: #292638; --stash-muted: #797489; --stash-accent: #6545f5; --stash-soft: #f2efff; --stash-line: #ece8f5; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; color: var(--stash-ink); font-size: 14px; line-height: 1.45; text-align: left; }
+.stash, .stash-choice { --stash-ink: #292638; --stash-muted: #6f6a80; --stash-accent: #6545f5; --stash-soft: #f2efff; --stash-line: #ece8f5; color: var(--stash-ink); font-size: 14px; line-height: 1.45; text-align: left; }
+.stash { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; container: stash / inline-size; }
 .stash [hidden] { display: none; }
-:where(.stash) button { font: inherit; cursor: pointer; }
-.stash button:focus-visible, .stash a:focus-visible { outline: 2px solid var(--stash-accent); outline-offset: 2px; }
-.stash svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.stash__open { min-height: 40px; padding: 0 14px; border: 1px dashed #c8bdff; border-radius: 10px; color: var(--stash-accent); background: transparent; font-size: 13px; font-weight: 600; }
-.stash__open:hover { background: var(--stash-soft); }
+:where(.stash, .stash-choice) button { font: inherit; cursor: pointer; }
+:where(.stash, .stash-choice) :is(button, a, summary, input):focus-visible { outline: 2px solid var(--stash-accent); outline-offset: 2px; }
+:where(.stash, .stash-choice) svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.stash ul { margin: 0; padding: 0; list-style: none; }
 .stash__status { margin: 0; color: var(--stash-muted); font-size: 13px; line-height: 1.55; }
 .stash__status:empty { display: none; }
 
+/* What can be opened and closed: the lessons and the parts of the overview. */
+.stash summary { display: flex; align-items: center; min-height: 40px; padding: 6px 0; gap: 8px; font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; list-style: none; }
+.stash summary::-webkit-details-marker { display: none; }
+.stash summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px 0 2px; border: solid #8a86a8; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 150ms ease; }
+.stash details[open] > summary::before { transform: rotate(45deg); }
+.stash summary span { flex: none; margin-left: auto; color: var(--stash-muted); font-size: 12.5px; font-weight: 500; }
+
+/* The teacher's overview */
+.stash__overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.stash__lock { display: flex; align-items: center; min-height: 40px; padding: 6px 12px; gap: 9px; border: 1px solid #dcd3fc; border-radius: 10px; color: var(--stash-ink); background: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: left; }
+.stash__lock svg { color: var(--stash-accent); }
+.stash__lock:hover { background: var(--stash-soft); }
+.stash__lock--open { border-color: #efd08a; background: #fff9ea; }
+.stash__lock--open svg { color: #9a6a00; }
+.stash__lock--open:hover { background: #fff3d6; }
+.stash__learners { display: grid; gap: 6px; color: var(--stash-muted); font-size: 13px; }
+.stash__learners p { display: flex; flex-wrap: wrap; margin: 0; gap: 0 12px; }
+.stash__learners :is(b, strong) { color: var(--stash-ink); font-weight: 700; }
+.stash__part li { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0; gap: 4px 12px; border-top: 1px solid var(--stash-line); }
+.stash__part li > * { min-width: 0; overflow-wrap: anywhere; }
+.stash__part li strong { font-weight: 650; }
+.stash__part li span strong { display: block; }
+.stash__part li small { color: #5d586e; font-size: 13px; }
+.stash__part li em { flex: none; color: #a02442; font-size: 12.5px; font-style: normal; }
+.stash__part li:has(form) { flex-wrap: wrap; align-items: center; justify-content: flex-start; }
+.stash__part li img { flex: none; width: 48px; height: 48px; border-radius: 8px; background: #f6f4fb; object-fit: contain; }
+.stash__part li strong + form { flex-basis: 100%; }
+.stash__part form { display: flex; flex: 1; gap: 6px; }
+.stash__part input, .stash__search { min-width: 0; height: 38px; padding: 0 11px; border: 1px solid #dcd6ee; border-radius: 9px; color: inherit; background: #fff; font: inherit; }
+.stash__part input { flex: 1; width: 0; }
+.stash__part form button { flex: none; padding: 0 11px; border: 0; border-radius: 9px; color: var(--stash-accent); background: var(--stash-soft); font-size: 13px; font-weight: 600; }
+.stash__part .stash__more { color: var(--stash-muted); font-size: 13px; }
+
+/* The student's progress */
+.stash__progress { display: grid; gap: 10px; }
+.stash__progress p { margin: 0; color: var(--stash-muted); }
+.stash__review { display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 14px; gap: 10px; border: 1px solid #d9e98f; border-radius: 12px; color: #3f4d0a; background: #f4fbd3; font-weight: 750; }
+.stash__review:hover { border-color: #bcd25a; background: #ecf7ba; }
+.stash__review span { min-width: 24px; padding: 1px 7px; border-radius: 99px; color: #2f3a08; background: #cef45c; font-size: 13px; text-align: center; }
+
+.stash__adding { display: grid; }
+.stash__open { min-height: 40px; padding: 0 14px; border: 1px dashed #c8bdff; border-radius: 10px; color: var(--stash-accent); background: transparent; font-size: 13px; font-weight: 600; }
+.stash__open:hover { background: var(--stash-soft); }
 .stash__form { display: grid; gap: 8px; width: 100%; }
 .stash__form textarea { width: 100%; padding: 9px 11px; resize: vertical; border: 1px solid #dcd6ee; border-radius: 9px; color: inherit; background: #fff; font: inherit; }
 .stash__form textarea:first-child { font-weight: 600; }
-.stash__form textarea:focus { border-color: var(--stash-accent); outline: none; box-shadow: 0 0 0 3px rgba(101, 69, 245, .14); }
-.stash__error { margin: 0; color: #b32949; font-size: 12px; }
-.stash__error:empty { display: none; }
+.stash :is(textarea, .stash__search, .stash__part input):focus { border-color: var(--stash-accent); outline: none; box-shadow: 0 0 0 3px rgba(101, 69, 245, .14); }
+.stash__answer { margin: 0; color: #3d6a07; font-size: 13px; }
+.stash__answer--failed { color: #b32949; }
+.stash__answer:empty { display: none; }
 .stash__form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.stash__form-actions button { min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; color: var(--stash-muted); background: transparent; font-size: 13px; font-weight: 600; }
+.stash__form-actions button { min-height: 36px; padding: 0 11px; border: 0; border-radius: 8px; color: var(--stash-muted); background: transparent; font-size: 13px; font-weight: 600; }
 .stash__form-actions button:hover { color: var(--stash-accent); }
 .stash__form-actions .stash__save { color: #fff; background: var(--stash-accent); }
 .stash__form-actions .stash__save:hover { color: #fff; background: #5232e0; }
@@ -25,22 +69,81 @@
 .stash__pick span { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stash__form button:disabled { opacity: .55; cursor: default; }
 
-.stash__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.stash__group h4 { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0 0 7px; gap: 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: normal; overflow-wrap: anywhere; }
-.stash__group h4 span { color: var(--stash-muted); font-weight: 500; }
-.stash__group ul { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; gap: 6px; list-style: none; }
-.stash__card { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; padding: 10px 12px; gap: 8px 12px; border: 1px solid var(--stash-line); border-radius: 12px; background: #fff; }
-.stash__picture { flex: none; overflow: hidden; width: 72px; height: 72px; border-radius: 8px; background: #f6f4fb; }
+/* The words by lessons */
+.stash__search-line { display: flex; gap: 6px; }
+.stash__search { flex: 1; width: 0; }
+.stash__choose { flex: none; padding: 0 10px; border: 0; border-radius: 9px; color: var(--stash-accent); background: transparent; font-size: 13px; font-weight: 600; }
+.stash__choose:hover { background: var(--stash-soft); }
+.stash__list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.stash__group + .stash__group { border-top: 1px solid var(--stash-line); }
+.stash__card { position: relative; display: flex; flex-wrap: wrap; align-items: center; padding: 9px 0; gap: 2px 12px; border-top: 1px solid var(--stash-line); }
+.stash__picture { flex: none; overflow: hidden; width: 52px; height: 52px; border-radius: 9px; background: #f6f4fb; }
 .stash__picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.stash__words { flex: 1; min-width: 90px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.stash__words { flex: 1; min-width: 110px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .stash__words strong { display: block; font-weight: 650; }
-.stash__words p { margin: 1px 0 0; color: #5d586e; font-size: 13px; }
-.stash__words small { display: inline-block; margin-top: 5px; padding: 1px 8px; border-radius: 99px; color: var(--stash-accent); background: var(--stash-soft); font-size: 11px; font-weight: 600; }
-.stash__tools { display: flex; flex: none; margin: -4px -6px -4px 0; }
-.stash__icon { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; color: #a39db4; background: transparent; }
+.stash__words .stash__text { font-weight: 450; }
+.stash__words p { margin: 0; color: #5d586e; font-size: 13px; }
+.stash__words small { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 99px; color: var(--stash-accent); background: var(--stash-soft); font-size: 11px; font-weight: 600; }
+.stash__state { color: var(--stash-muted); font-size: 12.5px; }
+.stash__steps { display: flex; flex: none; gap: 4px; }
+.stash__steps i { width: 8px; height: 8px; border-radius: 50%; background: #e4def3; }
+.stash__steps .stash__step-done { background: #8fc93a; }
+.stash__tools { display: flex; flex: none; margin: 0 -6px 0 auto; }
+.stash__icon { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; color: #8f89a3; background: transparent; }
 .stash__icon:hover { color: var(--stash-accent); background: var(--stash-soft); }
-/* With a mouse the tools appear over the card they belong to. */
+.stash__icon--off { color: #c0bbcc; }
+
+.stash input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--stash-accent); }
+.stash__all { display: flex; align-items: center; min-height: 38px; gap: 12px; border-top: 1px solid var(--stash-line); color: var(--stash-muted); font-size: 13px; cursor: pointer; }
+.stash__chosen { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; padding: 10px 0; gap: 6px; border-top: 1px solid var(--stash-line); background: #fff; font-size: 13px; font-weight: 600; }
+.stash__chosen span { margin-right: auto; }
+.stash__chosen button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px; color: var(--stash-muted); background: transparent; }
+.stash__chosen .stash__remove { color: #fff; background: #c4314f; }
+.stash__chosen .stash__remove:disabled { opacity: .45; cursor: default; }
+
+/* In the side panel the state goes under the word. With a mouse the tools appear over the card they belong to. */
+@container stash (max-width: 420px) {
+  .stash__state, .stash__steps { order: 1; flex-basis: 100%; margin-bottom: 2px; }
+  .stash__card:has(> input) .stash__state { padding-left: 30px; }
+}
 @media (hover: hover) {
-  .stash__tools { position: absolute; top: 9px; right: 11px; border-radius: 8px; background: #fff; opacity: 0; transition: opacity 120ms ease; }
-  .stash__card:is(:hover, :focus-within) .stash__tools { opacity: 1; }
+  @container stash (max-width: 420px) {
+    .stash__tools { position: absolute; top: 5px; right: 6px; border-radius: 8px; background: #fff; opacity: 0; transition: opacity 120ms ease; }
+    .stash__card:is(:hover, :focus-within) .stash__tools { opacity: 1; }
+  }
+}
+/* On a wide page the overview stands beside the words. */
+@container stash (min-width: 760px) {
+  .stash__overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px 32px; }
+  .stash__lock { justify-self: start; order: -2; }
+  .stash__learners { justify-self: end; align-self: center; order: -1; }
+}
+
+/* «Как сохранить?» */
+.stash-choice { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 26px; overflow: auto; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 24px 80px rgba(34, 17, 59, .28); }
+.stash-choice::backdrop { background: rgba(32, 19, 50, .5); }
+.stash-choice__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.stash-choice__head h2 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -.025em; }
+.stash-choice__head button { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -8px; padding: 0; border: 0; border-radius: 11px; color: #8a86a8; background: transparent; }
+.stash-choice__head button:hover { background: var(--stash-soft); }
+.stash-choice__head svg { width: 20px; height: 20px; }
+.stash-choice__ways { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.stash-choice__way { display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding: 18px; border: 2px solid #e4e0f2; border-radius: 18px; color: inherit; background: #fff; text-align: left; transition: border-color 120ms ease, background 120ms ease; }
+.stash-choice__way:not(:disabled):is(:hover, :focus-visible) { border-color: var(--stash-accent); background: #faf8ff; }
+.stash-choice__way:disabled { opacity: .6; cursor: default; }
+.stash-choice__way > b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.stash-choice__way > small { color: var(--stash-muted); font-size: 14px; }
+.stash-choice__cards { display: grid; margin-top: 14px; gap: 6px; }
+.stash-choice__card { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; gap: 10px; border: 1px solid #e6e0f6; border-radius: 11px; background: #fff; line-height: 1.35; }
+.stash-choice__card > span { min-width: 0; overflow-wrap: anywhere; }
+.stash-choice__card strong { display: block; font-weight: 650; white-space: pre-wrap; }
+.stash-choice__card span span { display: block; color: #5d586e; font-size: 13px; }
+.stash-choice__card em { flex: none; color: var(--stash-muted); font-size: 12px; font-style: normal; }
+.stash-choice__card--known { border-style: dashed; background: transparent; }
+.stash-choice__card--known :is(strong, span) { color: #7f7b92; }
+.stash-choice__card--text strong { font-weight: 450; line-height: 1.55; }
+.stash-choice__more { padding: 2px 12px; color: var(--stash-muted); font-size: 13px; }
+@media (max-width: 760px) {
+  .stash-choice { padding: 20px; }
+  .stash-choice__ways { grid-template-columns: minmax(0, 1fr); }
 }
