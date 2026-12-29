@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { element, icon, iconButton, formatDay, words, comesBack } = window.StashKit;
+  const { element, iconButton, groupTitle, formatDay, words, comesBack } = window.StashKit;
   const { STEPS, splitWords, isMultiline, cardKey, stateOf } = window.StashRules;
   const Saving = window.StashSaving, Review = window.StashReview;
 
@@ -23,7 +23,7 @@
 
     const root = element('div', 'stash'), status = element('p', 'stash__status', { textContent: 'Загружаем копилку…' });
     status.setAttribute('role', 'status');
-    const overview = teacher ? window.StashOverview.create({ api, refresh, notify }) : null;
+    const overview = teacher ? window.StashOverview.create({ api, folded: Boolean(sessionId), refresh, notify }) : null;
     const progress = element('div', 'stash__progress', { hidden: true });
     const addForm = window.StashForm.create({ submitLabel: 'Добавить', submit: addTyped, cancel: () => showForm(false) });
     const opener = element('button', 'stash__open', { type: 'button', textContent: 'Добавить карточку' });
@@ -192,8 +192,7 @@
       return { key: formatDay(card.createdAt), title: formatDay(card.createdAt), date: '' };
     }
     function renderGroup({ key, title, date, cards }, isOpen) {
-      const node = element('details', 'stash__group', { open: isOpen }), summary = element('summary', '', { textContent: title });
-      summary.append(element('span', '', { textContent: [date, words(cards.length)].filter(Boolean).join(' · ') }));
+      const node = element('details', 'stash__group', { open: isOpen }), summary = groupTitle(title, [date, words(cards.length)].filter(Boolean).join(' · '));
       summary.addEventListener('click', () => { opened.set(key, !node.open); });
       const items = element('ul', '');
       if (chosen) {

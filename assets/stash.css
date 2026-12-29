@@ -11,11 +11,12 @@
 .stash__status:empty { display: none; }
 
 /* What can be opened and closed: the lessons and the parts of the overview. */
-.stash summary { display: flex; align-items: center; min-height: 40px; padding: 6px 0; gap: 8px; font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; list-style: none; }
+.stash summary { display: flex; align-items: center; min-height: 40px; padding: 6px 0; gap: 8px; font-size: 14px; line-height: 1.35; cursor: pointer; list-style: none; }
+.stash summary b { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .stash summary::-webkit-details-marker { display: none; }
 .stash summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px 0 2px; border: solid #8a86a8; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 150ms ease; }
 .stash details[open] > summary::before { transform: rotate(45deg); }
-.stash summary span { flex: none; margin-left: auto; color: var(--stash-muted); font-size: 12.5px; font-weight: 500; }
+.stash summary span { flex: none; color: var(--stash-muted); font-size: 12.5px; font-weight: 500; }
 
 /* The teacher's overview */
 .stash__overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -25,7 +26,7 @@
 .stash__lock--open { border-color: #efd08a; background: #fff9ea; }
 .stash__lock--open svg { color: #9a6a00; }
 .stash__lock--open:hover { background: #fff3d6; }
-.stash__learners { display: grid; gap: 6px; color: var(--stash-muted); font-size: 13px; }
+.stash__learners { display: grid; gap: 6px 14px; color: var(--stash-muted); font-size: 13px; }
 .stash__learners p { display: flex; flex-wrap: wrap; margin: 0; gap: 0 12px; }
 .stash__learners :is(b, strong) { color: var(--stash-ink); font-weight: 700; }
 .stash__part li { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0; gap: 4px 12px; border-top: 1px solid var(--stash-line); }
@@ -37,7 +38,7 @@
 .stash__part li:has(form) { flex-wrap: wrap; align-items: center; justify-content: flex-start; }
 .stash__part li img { flex: none; width: 48px; height: 48px; border-radius: 8px; background: #f6f4fb; object-fit: contain; }
 .stash__part li strong + form { flex-basis: 100%; }
-.stash__part form { display: flex; flex: 1; gap: 6px; }
+.stash__part form { display: flex; flex: 1 1 180px; gap: 6px; }
 .stash__part input, .stash__search { min-width: 0; height: 38px; padding: 0 11px; border: 1px solid #dcd6ee; border-radius: 9px; color: inherit; background: #fff; font: inherit; }
 .stash__part input { flex: 1; width: 0; }
 .stash__part form button { flex: none; padding: 0 11px; border: 0; border-radius: 9px; color: var(--stash-accent); background: var(--stash-soft); font-size: 13px; font-weight: 600; }
@@ -103,8 +104,12 @@
 
 /* In the side panel the state goes under the word. With a mouse the tools appear over the card they belong to. */
 @container stash (max-width: 420px) {
-  .stash__state, .stash__steps { order: 1; flex-basis: 100%; margin-bottom: 2px; }
+  .stash__state { order: 1; flex-basis: 100%; margin-bottom: 2px; }
   .stash__card:has(> input) .stash__state { padding-left: 30px; }
+}
+@container stash (max-width: 300px) {
+  .stash__group summary { flex-wrap: wrap; row-gap: 0; }
+  .stash__group summary span { flex-basis: 100%; padding-left: 20px; }
 }
 @media (hover: hover) {
   @container stash (max-width: 420px) {
@@ -117,10 +122,14 @@
   .stash__overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px 32px; }
   .stash__lock { justify-self: start; order: -2; }
   .stash__learners { justify-self: end; align-self: center; order: -1; }
+  /* The students of a group stand in even columns. */
+  .stash__learners:has(strong) { grid-template-columns: repeat(3, auto); }
+  .stash__learners p:has(strong) { display: contents; }
 }
 
 /* «Как сохранить?» */
 .stash-choice { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 26px; overflow: auto; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 24px 80px rgba(34, 17, 59, .28); }
+.stash-choice:focus { outline: none; }
 .stash-choice::backdrop { background: rgba(32, 19, 50, .5); }
 .stash-choice__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .stash-choice__head h2 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -.025em; }

@@ -59,7 +59,8 @@
       return [card, !same ? '' : !same.note && card.note ? 'добавим перевод' : 'уже есть'];
     }));
     return new Promise(resolve => {
-      const dialog = element('dialog', 'stash-choice'), head = element('div', 'stash-choice__head');
+      // The window itself takes the focus, or its close button would look chosen.
+      const dialog = element('dialog', 'stash-choice', { autofocus: true }), head = element('div', 'stash-choice__head');
       dialog.setAttribute('aria-labelledby', 'stash-choice-title');
       const close = element('button', '', { type: 'button', title: 'Закрыть', innerHTML: icon('close') });
       close.setAttribute('aria-label', 'Закрыть');

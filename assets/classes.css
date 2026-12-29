@@ -53,10 +53,8 @@
 .class-card__toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 .class-card__panel { padding-top: 12px; border-top: 1px solid var(--grid-line); }
-/* A long stash scrolls inside its card like the history. A tile with an open stash takes the whole row, or hundreds of
-   words would stand in a narrow column. */
-.class-card__panel .stash__list { max-height: min(560px, 70vh); overflow-y: auto; }
-.class-card--wide { grid-column: 1 / -1; }
+/* A tile with an open stash takes the whole row, or hundreds of words would stand in a narrow column. */
+.class-card--wide { grid-column: 1 / -1; scroll-margin-top: 16px; }
 .class-history { display: grid; gap: 2px; max-height: 340px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .class-history__link { display: grid; gap: 3px; padding: 9px 10px; border-radius: 10px; transition: background 160ms ease; }
 .class-history__link:hover { background: #f7f5ff; }

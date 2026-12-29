@@ -22,6 +22,13 @@
     return button;
   }
 
+  // The line that opens a group of cards: its title and what is said about it at the edge.
+  function groupTitle(title, aside = '') {
+    const node = element('summary', '');
+    node.append(element('b', '', { textContent: title }), element('span', '', { textContent: aside }));
+    return node;
+  }
+
   const day = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' });
   const dayOfYear = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', year: 'numeric' });
   // The year is shown only when it is not the current one.
@@ -48,5 +55,5 @@
     return ago <= 0 ? 'сегодня' : ago === 1 ? 'вчера' : `${days(ago)} назад`;
   }
 
-  window.StashKit = { icon, element, iconButton, formatDay, today, counted, words, comesBack, wasOn };
+  window.StashKit = { icon, element, iconButton, groupTitle, formatDay, today, counted, words, comesBack, wasOn };
 })();

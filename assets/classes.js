@@ -164,22 +164,23 @@
 
   function showStash(panel, classId) {
     panel.replaceChildren();
-    window.Stash.create({ classId, role: 'teacher', container: panel, notify: window.AppShell.showToast }).refresh();
+    return window.Stash.create({ classId, role: 'teacher', container: panel, notify: window.AppShell.showToast }).refresh();
   }
 
   // Only one panel of a card is open at a time.
-  function togglePanel(card, clicked, show) {
+  async function togglePanel(card, clicked, show) {
+    let shown = null;
     for (const toggle of card.querySelectorAll('.class-card__toggle')) {
       const open = toggle === clicked && toggle.getAttribute('aria-expanded') !== 'true';
       const panel = byId(toggle.getAttribute('aria-controls'));
       toggle.setAttribute('aria-expanded', String(open));
       panel.hidden = !open;
-      if (open) show(panel, card.dataset.classId);
+      if (open) shown = show(panel, card.dataset.classId);
     }
-    // A wide card moves to a row of its own.
-    const stash = byId(`class-stash-${card.dataset.classId}`);
-    card.classList.toggle('class-card--wide', !stash.hidden);
-    clicked.scrollIntoView({ block: 'nearest' });
+    // A card with an open stash moves to a row of its own, so the page follows it.
+    if (!card.classList.toggle('class-card--wide', !byId(`class-stash-${card.dataset.classId}`).hidden)) return;
+    await shown;
+    card.scrollIntoView({ block: 'start' });
   }
 
   // «е» and «ё» are one letter for the search: «Семён» is found by «семен».

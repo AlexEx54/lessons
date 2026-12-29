@@ -47,7 +47,8 @@
   function open({ api, cards, onClose }) {
     cards = cards.map(card => ({ ...card }));
     const all = vocabulary(cards);
-    const dialog = element('dialog', 'stash-review');
+    // The window itself takes the focus, or its close button would look chosen.
+    const dialog = element('dialog', 'stash-review', { autofocus: true });
     dialog.setAttribute('aria-label', 'Повторение слов');
     let batch, queue, passed, forgotten;
     // The answers that did not reach the server yet. They go again with every next one.

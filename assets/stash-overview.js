@@ -3,8 +3,8 @@
 (() => {
   'use strict';
 
-  const { element, icon, words, counted, wasOn } = window.StashKit;
-  const { stateOf } = window.StashRules;
+  const { element, icon, groupTitle, words, counted, wasOn } = window.StashKit;
+  const { MAX_TEXT, stateOf } = window.StashRules;
   const HARDEST = 5;
   const MISSING = 5;
 
@@ -13,12 +13,13 @@
     false: { icon: 'unlocked', label: isGroup => isGroup ? 'Ученики тоже добавляют слова' : 'Ученик тоже добавляет слова', title: 'Оставить добавление слов только себе' },
   };
 
-  // `refresh()` reads the stash again after a change, `notify` tells what went wrong.
-  function create({ api, refresh, notify }) {
+  // `refresh()` reads the stash again after a change, `notify` tells what went wrong. In the narrow panel of a lesson
+  // the parts start `folded`, so that the words stay in view.
+  function create({ api, folded, refresh, notify }) {
     const node = element('div', 'stash__overview');
     const lock = element('button', 'stash__lock', { type: 'button' });
     const learners = element('div', 'stash__learners');
-    const hardest = section('Чаще всего забывают'), missing = section('Пока не повторяются');
+    const hardest = section('Чаще всего забываются'), missing = section('Дополните для повторения');
     let locked = true;
     node.append(lock, learners, missing.node, hardest.node);
 
@@ -32,9 +33,8 @@
     });
 
     function section(title) {
-      const details = element('details', 'stash__part', { open: true }), summary = element('summary', '', { textContent: title });
-      const count = element('span', ''), list = element('ul', '');
-      summary.append(count);
+      const details = element('details', 'stash__part', { open: !folded }), summary = groupTitle(title);
+      const count = summary.lastChild, list = element('ul', '');
       details.append(summary, list);
       return { node: details, count, list };
     }
@@ -62,8 +62,7 @@
     // A word without a translation gets one right here, a picture without a word gets its word.
     function missingWord(card) {
       const item = element('li', ''), form = element('form', '');
-      const label = card.text ? 'Перевод или пояснение' : 'Слово или фраза';
-      const input = element('input', '', { type: 'text', maxLength: 1000, placeholder: label });
+      const input = element('input', '', { type: 'text', maxLength: MAX_TEXT, placeholder: card.text ? 'Перевод' : 'Слово' });
       input.setAttribute('aria-label', card.text ? `Перевод или пояснение к «${card.text}»` : 'Слово к картинке');
       const save = element('button', '', { type: 'submit', textContent: 'Сохранить' });
       form.append(input, save);

@@ -1,8 +1,9 @@
 /* The review of «Копилка»: a window of its own over the class page or the lesson, the whole screen on a phone. */
-.stash-review { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 34px 38px; overflow: auto; border: 0; border-radius: 26px; color: #352b54; background: #fff; box-shadow: 0 24px 80px rgba(34, 17, 59, .28); font-size: 16px; line-height: 1.4; }
+.stash-review { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; --bottom: 34px; padding: 34px 38px var(--bottom); overflow: auto; border: 0; border-radius: 26px; color: #352b54; background: #fff; box-shadow: 0 24px 80px rgba(34, 17, 59, .28); font-size: 16px; line-height: 1.4; }
+.stash-review:focus { outline: none; }
 .stash-review::backdrop { background: rgba(32, 19, 50, .5); }
 :where(.stash-review) :is(h2, h3, p, ul) { margin: 0; padding: 0; }
-.stash-review button { font: inherit; cursor: pointer; }
+:where(.stash-review) button { font: inherit; cursor: pointer; }
 .stash-review button:focus-visible { outline: 3px solid #b7a4f5; outline-offset: 2px; }
 
 .stash-review__head { display: flex; align-items: center; gap: 14px; }
@@ -45,12 +46,16 @@
 .stash-review li strong { min-width: 0; overflow-wrap: anywhere; }
 .stash-review li span { flex: none; color: #716889; font-size: 14px; }
 .stash-review li .stash-review__learned { padding: 3px 10px; border-radius: 99px; color: #3d6a07; background: #e3f7c4; font-weight: 700; }
-.stash-review__actions { display: grid; margin-top: 24px; gap: 10px; }
+/* A long list of words scrolls behind the buttons. */
+.stash-review__actions { position: sticky; bottom: calc(-1 * var(--bottom)); display: grid; margin: 12px 0 calc(-1 * var(--bottom)); padding: 12px 0 var(--bottom); gap: 10px; background: #fff; }
 .stash-review__actions [hidden] { display: none; }
 
 @media (max-width: 560px) {
-  .stash-review { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 22px 18px; border-radius: 0; }
-  .stash-review__question { min-height: 170px; }
+  .stash-review { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; --bottom: 22px; padding: 22px 18px var(--bottom); border-radius: 0; }
+  /* The answers stand at the bottom, within reach of a thumb. */
+  .stash-review[open] { display: flex; flex-direction: column; }
+  .stash-review > * { flex: none; }
+  .stash-review > .stash-review__question { flex: 1 0 auto; min-height: 170px; }
   .stash-review__options button { min-height: 58px; font-size: 16px; }
   .stash-review__result { flex-direction: column; align-items: stretch; min-height: 118px; }
 }
