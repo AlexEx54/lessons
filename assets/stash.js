@@ -21,7 +21,7 @@
     // The groups the reader opened or closed; the others keep to the rule «the latest one is open».
     const opened = new Map();
 
-    const root = element('div', 'stash'), main = element('div', 'stash__main'), status = element('p', 'stash__status', { textContent: 'Загружаем копилку…' });
+    const root = element('div', 'stash stash--loading'), main = element('div', 'stash__main'), status = element('p', 'stash__status', { textContent: 'Загружаем копилку…' });
     status.setAttribute('role', 'status');
     const overview = teacher ? window.StashOverview.create({ api, folded: Boolean(sessionId) || window.matchMedia('(max-width: 760px)').matches, refresh, notify }) : null;
     const progress = element('div', 'stash__progress', { hidden: true });
@@ -258,6 +258,7 @@
 
     function render() {
       const { cards, canAdd } = stash;
+      root.classList.remove('stash--loading');
       status.textContent = cards.length ? '' : canAdd
         ? 'Здесь будут слова, пояснения и картинки, которые хочется запомнить. Выделите их на доске и нажмите «В копилку» или добавьте сами.'
         : 'Здесь появятся слова с занятий, которые стоит запомнить. Их добавляет учитель.';
@@ -276,7 +277,9 @@
       let loaded;
       try { loaded = await api.load(); }
       catch (error) {
-        if (!stash) status.textContent = error.message;
+        if (stash) return;
+        root.classList.remove('stash--loading');
+        status.textContent = error.message;
         return;
       }
       // An answer that came late must not bring back the old list.

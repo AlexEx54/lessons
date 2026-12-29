@@ -148,10 +148,17 @@ test('classes page sits after schedule in the sidebar and shares the level and a
 });
 
 test('the stash of a class is a page of the section «Классы»', async () => {
-  const html = await renderAppPage('classStash', { user: { displayName: 'Анна', email: 'anna@example.com', role: 'teacher' } });
+  const html = await renderAppPage('classStash', {
+    user: { displayName: 'Анна', email: 'anna@example.com', role: 'teacher' },
+    documentTitle: 'Копилка: <Аня> — EasyClass',
+    values: { CLASS_ID: 'class-id', CLASS_LABEL: '<Аня> {{CLASS_ID}} · A2' },
+  });
 
   assert.deepEqual(activeNavigationItems(html), ['/classes']);
-  assert.match(html, /id="class-stash-words"/);
+  assert.match(html, /<title>Копилка: &lt;Аня&gt; — EasyClass<\/title>/);
+  // The class is on the page from the start; its name is only text.
+  assert.match(html, /data-class-id="class-id"/);
+  assert.match(html, /<p>&lt;Аня&gt; {{CLASS_ID}} · A2<\/p>/);
   assert.match(html, /src="\/assets\/stash\.js" defer><\/script>\s*<script src="\/assets\/class-stash\.js"/);
 });
 

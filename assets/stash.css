@@ -4,6 +4,12 @@
 .stash { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; container: stash / inline-size; }
 .stash__body, .stash__main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
 .stash [hidden] { display: none; }
+/* The words come in softly; that they are being loaded is told only when it takes long. */
+.stash__body { animation: stash-appear 180ms ease-out; }
+.stash--loading .stash__body { animation: stash-wait 180ms ease-out 500ms backwards; }
+@keyframes stash-appear { from { opacity: 0; } }
+@keyframes stash-wait { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stash__body { animation-duration: 1ms; } }
 :where(.stash, .stash-choice) button { font: inherit; cursor: pointer; }
 :where(.stash, .stash-choice) :is(button, a, summary, input):focus-visible { outline: 2px solid var(--stash-accent); outline-offset: 2px; }
 :where(.stash, .stash-choice) svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }

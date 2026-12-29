@@ -114,11 +114,12 @@
     select(lists[requested] ? requested : upcoming.length || !past.length ? 'upcoming' : 'past');
     byId('class-sessions').hidden = false;
   }
-  function showStash({ classId, className }) {
+  async function showStash({ classId, className }) {
     byId('class-stash-class').textContent = `Ваш класс · ${className}`;
     byId('class-stash-back').href = classPath;
     const notify = message => { byId('class-stash-error').textContent = message; };
-    window.Stash.create({ classId, role: 'student', container: byId('class-stash'), notify }).refresh();
+    // The page is shown with the words on it, not built up before the eyes.
+    await window.Stash.create({ classId, role: 'student', container: byId('class-stash'), notify }).refresh();
     byId('class-stash').hidden = false;
   }
   // A group student picks their name once per device; the roster lets a second device find the same student.
@@ -173,8 +174,8 @@
   // The roster is fetched again, so a classmate who joined after the page opened is in it.
   byId('class-home-me-change').addEventListener('click', () => load(() => showStudents(overview)));
   function show() {
-    if (overview.isGroup && !overview.me) showStudents(overview);
-    else ({ sessions: showSessions, stash: showStash }[section] ?? showHome)(overview);
+    if (overview.isGroup && !overview.me) return showStudents(overview);
+    return ({ sessions: showSessions, stash: showStash }[section] ?? showHome)(overview);
   }
   function showError(message) {
     byId('class-home-error-message').textContent = message;
@@ -188,14 +189,15 @@
     } catch {
       result = null;
     }
-    byId('class-home-loading').hidden = true;
     if (!response?.ok || !result) {
+      byId('class-home-loading').hidden = true;
       showError(result?.error || 'Проверьте подключение к интернету и обновите страницу.');
       return;
     }
     overview = result;
     document.title = `${overview.className} — EasyClass`;
-    render();
+    await render();
+    byId('class-home-loading').hidden = true;
   }
   load();
 })();

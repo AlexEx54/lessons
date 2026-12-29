@@ -20,7 +20,7 @@
     const lock = element('button', 'stash__lock', { type: 'button' });
     const progress = element('div', 'stash__learning'), learners = element('div', 'stash__learners');
     progress.append(art('sprout'), learners);
-    const hardest = section('Чаще всего забываются', 'cloud'), missing = section('Дополните для повторения', 'puzzle');
+    const hardest = section('Чаще всего забываются', 'forgotten'), missing = section('Дополните для повторения', 'puzzle');
     let locked = true;
     node.append(lock, progress, missing.node, hardest.node);
 

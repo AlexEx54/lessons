@@ -24,7 +24,7 @@ const {
 } = require('./lib/auth.js');
 const { DEFAULT_DB_PATH, getDatabase } = require('./lib/db.js');
 const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonProgram, hasLibraryAsset } = require('./lib/library-store.js');
-const { listClasses, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
+const { listClasses, findClass, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
 const { forgetUnusedBoardImages } = require('./lib/board-store.js');
@@ -451,6 +451,8 @@ function serveStatic(reqPath, res, statusCode = 200) {
       'Content-Type': getContentType(absolute),
       'Cache-Control': target.startsWith('assets/vendor/mediapipe-1.0.1/')
         ? 'public, max-age=31536000, immutable'
+        // Kept by the browser: the icons of the menu must not blink on every page. A redrawn picture comes a visit later.
+        : target.startsWith('assets/images/') ? 'public, max-age=3600, stale-while-revalidate=604800'
         : 'no-store',
     });
     res.end(data);
@@ -1605,11 +1607,17 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // The page is the same for every class; the script asks for the class and tells if the teacher has none like that.
-  if (req.method === 'GET' && /^\/classes\/[a-f0-9-]{36}\/stash\/?$/.test(pathname)) {
+  const classStashPage = pathname.match(/^\/classes\/([a-f0-9-]{36})\/stash\/?$/);
+  if (req.method === 'GET' && classStashPage) {
     const user = getAuthenticatedUser(req, database);
     if (!user) { redirect(res, loginRedirect(pathname)); return; }
-    await serveAppPage('classStash', res, { user });
+    const shown = findClass(classStashPage[1], user.id, database);
+    if (!shown) { redirect(res, '/classes'); return; }
+    await serveAppPage('classStash', res, {
+      user,
+      documentTitle: `Копилка: ${shown.name} — EasyClass`,
+      values: { CLASS_ID: shown.id, CLASS_LABEL: [shown.name, shown.level, shown.age_label].filter(Boolean).join(' · ') },
+    });
     return;
   }
 

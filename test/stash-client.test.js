@@ -352,22 +352,13 @@ test('the teacher goes from the panel of a lesson to the page of the stash', asy
   assert.equal(await link({ role: 'student' }), undefined);
 });
 
-test('the page of the stash names the class or tells that there is none', async t => {
-  const id = '6bb6aceb-8c8e-4c7f-a182-22d91937f435';
-  const open = async classes => {
-    const { window } = new JSDOM(fs.readFileSync(path.join(__dirname, '../class-stash.html'), 'utf8'), { runScripts: 'outside-only', url: `http://localhost/classes/${id}/stash` });
-    t.after(() => window.close());
-    const opened = [];
-    window.fetch = async () => ({ ok: true, json: async () => ({ classes }) });
-    window.AppShell = { showToast() {} };
-    window.Stash = { create: options => { opened.push(options); return { refresh() {} }; } };
-    window.eval(fs.readFileSync(path.join(__dirname, '../assets/class-stash.js'), 'utf8'));
-    await tick();
-    const text = name => window.document.getElementById(name).textContent;
-    return { opened, name: text('class-stash-class'), status: text('class-stash-status') };
-  };
-  const { opened: [stash], name, status } = await open([{ id: 'other', name: 'Вова' }, { id, name: 'Аня', level: 'A2', age_label: '12–14 лет' }]);
-  assert.deepEqual([stash.classId, stash.role, name, status], [id, 'teacher', 'Аня · A2 · 12–14 лет', '']);
-  const missing = await open([]);
-  assert.deepEqual([missing.opened.length, missing.status], [0, 'Такого класса нет.']);
+test('the stash waits for its words, a failure ends the wait with a message', async t => {
+  const waits = f => f.$('.stash').classList.contains('stash--loading');
+  const f = fixture(t), failed = fixture(t);
+  assert.equal(waits(f), true);
+  await f.stash.refresh();
+  assert.equal(waits(f), false);
+  failed.window.fetch = async () => ({ ok: false, json: async () => ({ error: 'Копилка недоступна.' }) });
+  await failed.stash.refresh();
+  assert.deepEqual([waits(failed), failed.$('.stash__status').textContent], [false, 'Копилка недоступна.']);
 });

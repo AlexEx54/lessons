@@ -23,7 +23,7 @@
     return button;
   }
 
-  // A small picture that only decorates the words next to it: jar, sprout, puzzle, cloud or cup.
+  // A small picture that only decorates the words next to it: sprout, puzzle, forgotten or cup.
   const art = name => element('img', 'stash__art', { src: `/assets/images/stash/${name}.webp`, alt: '', width: 28, height: 28 });
 
   // The line that opens a group of cards: its title, with a picture if there is one, and what is said about it at the edge.
