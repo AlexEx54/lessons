@@ -15,7 +15,7 @@ test('loads on first open, restores the task, keeps the selected sheet only with
   assert.equal(f.requests.length, 0);
   await f.open();
   assert.deepEqual(f.requests, ['/api/sessions/session/board?role=teacher']);
-  assert.ok(lesson.hidden && f.el('prev').disabled && f.el('next').disabled);
+  assert.ok(!lesson.hidden && f.el('prev').disabled && f.el('next').disabled, 'the board opens next to the exercise');
   f.click('add');
   const pageId = f.sent[0].changes[0].pageId;
   f.tool('text');
@@ -297,6 +297,7 @@ test('after reaching the sheet limit the teacher can navigate and edit existing 
 });
 
 const view = pageId => ({ type: 'board-view', mode: 'board', pageId });
+const split = pageId => ({ ...view(pageId), mode: 'split' });
 const task = { type: 'board-view', mode: 'task' };
 const word = text => ({ id: 'word', kind: 'text', text, x: 25, y: 80 });
 const twoSheets = { revision: 1, pages: [
@@ -315,12 +316,12 @@ test('a small sheet opens whole in any frame with the same layout, only the scal
   f.reply(snapshot(word('went')));
   await f.open();
   const label = f.label(), layout = label.style.cssText;
-  for (const [width, height, expected] of [[1600, 960, 1], [400, 600, 0.25], [1600, 480, 0.5]]) {
+  for (const [width, height, expected] of [[1000, 960, 1], [400, 600, 0.4], [1600, 480, 0.5]]) {
     f.frame(width, height);
     assert.equal(f.camera().scale, expected);
     assert.equal(f.paper.style.getPropertyValue('--board-scale'), String(expected));
     // The usual area lies in the middle.
-    assert.deepEqual(at(f, 30 + width / 2, 100 + height / 2), [800, 480]);
+    assert.deepEqual(at(f, 30 + width / 2, 100 + height / 2), [500, 480]);
   }
   assert.equal(f.label(), label);
   assert.equal(label.style.cssText, layout);
@@ -350,7 +351,7 @@ test('a wheel moves the field, with Ctrl and by two fingers it is scaled under t
   const f = fixture(t);
   f.reply(twoSheets);
   await f.open();
-  f.frame(800, 480);
+  f.frame(500, 480);
   const scale = () => f.camera().scale;
   function fire(type, init) {
     const event = Object.assign(new f.window.Event(type, { bubbles: true, cancelable: true }), init);
@@ -438,7 +439,7 @@ test('a mouse moves the field by its empty space, by the middle button and with 
   const f = fixture(t);
   f.reply(snapshot(word('went')));
   await f.open();
-  f.frame(800, 480);
+  f.frame(500, 480);
   const panning = () => f.paper.classList.contains('board-panning');
   const place = () => at(f, 30, 100);
   function fire(type, clientX, clientY, { target = f.el('sheet'), pointerType = 'mouse', ...init } = {}) {
@@ -496,7 +497,7 @@ test('moving the field keeps the selection, a click on an empty place drops it, 
   const f = fixture(t);
   f.reply(snapshot(word('went')));
   await f.open();
-  f.frame(1600, 960);
+  f.frame(1000, 960);
   function press(type, x, buttons = 1, target = f.el('sheet')) {
     target.dispatchEvent(Object.assign(new f.window.MouseEvent(type, { bubbles: true, clientX: x, clientY: 340, buttons }), { pointerId: 1, pointerType: 'mouse' }));
   }
@@ -522,8 +523,6 @@ test('moving the field keeps the selection, a click on an empty place drops it, 
 const change = (revision, text) => ({ type: 'board-changed', revision,
   changes: [{ kind: 'put', pageId: 'second', object: word(text) }] });
 
-const split = pageId => ({ ...view(pageId), mode: 'split' });
-
 test('switching layout keeps the exercise and only presents a new page in its final mode after save', async t => {
   const f = fixture(t);
   const lesson = f.document.getElementById('lesson-content');
@@ -531,7 +530,6 @@ test('switching layout keeps the exercise and only presents a new page in its fi
   lesson.append(answer);
   f.window.scrollY = 220;
   await f.open();
-  f.click('mode');
   assert.ok(!lesson.hidden && !f.el('sheet').closest('[hidden]'));
   assert.equal(f.window.scrollY, 220);
   assert.equal(f.el('mode').getAttribute('aria-label'), 'Развернуть доску');
@@ -543,41 +541,39 @@ test('switching layout keeps the exercise and only presents a new page in its fi
   const page = f.sent[0].changes[0].pageId;
   f.click('mode');
   assert.ok(lesson.hidden);
-  f.click('mode');
-  assert.deepEqual(f.views, [view('first'), split('first')]);
+  assert.deepEqual(f.views, [split('first')]);
   f.ack();
   f.click('toggle');
-  assert.deepEqual(f.views.slice(-2), [split(page), task]);
+  assert.deepEqual(f.views.slice(-2), [view(page), task]);
   assert.equal(f.document.activeElement, answer);
   assert.deepEqual([answer.value, answer.selectionStart, answer.selectionEnd, f.window.scrollY], ['went', 1, 3, 550]);
   await f.open();
-  assert.deepEqual(f.views.at(-1), view(page));
+  assert.deepEqual(f.views.at(-1), split(page));
   assert.equal(f.requests.length, 1);
 });
 
 test('resizing never navigates the class and reconnect restores only an unchanged mode silently', async t => {
   const f = fixture(t);
   await f.open();
-  f.click('mode');
   f.resize(false);
   assert.ok(f.el('mode').hidden && f.document.getElementById('lesson-content').hidden);
-  assert.deepEqual(f.views, [view('first'), split('first')]);
+  assert.deepEqual(f.views, [split('first')]);
   f.board.disconnect();
   f.board.connect({ shared: true, view: null });
   await tick();
-  assert.deepEqual(f.views[2], { ...split('first'), restore: true });
+  assert.deepEqual(f.views[1], { ...split('first'), restore: true });
   f.resize(true);
   assert.ok(!f.el('mode').hidden && !f.document.getElementById('lesson-content').hidden);
   f.board.disconnect();
   f.click('mode');
   f.board.connect({ shared: true, view: null });
   await tick();
-  assert.deepEqual(f.views.slice(3), [view('first')]);
+  assert.deepEqual(f.views.slice(2), [view('first')]);
   f.board.disconnect();
   f.click('toggle');
   f.board.connect({ shared: true, view: null });
   await tick();
-  assert.deepEqual(f.views.slice(4), [task]);
+  assert.deepEqual(f.views.slice(3), [task]);
 });
 
 test('late student fits the same sheet to the screen and controls the layout locally until the next navigation', async t => {
@@ -628,14 +624,14 @@ test('teacher presents on first click, waits for new sheets, and restores silent
   const f = fixture(t);
   assert.deepEqual(f.views, []);
   await f.open();
-  assert.deepEqual(f.views, [view('first')]);
-  f.board.receive(view('first'));
+  assert.deepEqual(f.views, [split('first')]);
+  f.board.receive(split('first'));
   assert.equal(f.el('status').textContent, '');
   f.click('add');
   const second = f.sent[0].changes[0].pageId;
   assert.equal(f.views.length, 1);
   f.ack();
-  assert.deepEqual(f.views.at(-1), view(second));
+  assert.deepEqual(f.views.at(-1), split(second));
   f.write('change');
   f.ack();
   assert.equal(f.views.length, 2);
@@ -643,7 +639,7 @@ test('teacher presents on first click, waits for new sheets, and restores silent
   f.reply({ revision: 2, pages: [...blank.pages, { id: second, objects: [f.sent[1].changes[0].object] }] });
   f.board.connect({ shared: true, view: null });
   await tick();
-  assert.deepEqual(f.views.at(-1), { ...view(second), restore: true });
+  assert.deepEqual(f.views.at(-1), { ...split(second), restore: true });
 });
 
 test('a reloaded teacher page returns to the view of the class without moving anybody, a reconnected one keeps its own', async t => {
@@ -672,7 +668,7 @@ test('closing or switching away from a new sheet before it is saved cancels its 
   f.click('add');
   f.click('toggle');
   f.ack();
-  assert.deepEqual(f.views, [view('first'), task]);
+  assert.deepEqual(f.views, [split('first'), task]);
 });
 
 test('a sheet with content is removed after a question and the class goes on to its neighbour', async t => {
@@ -687,7 +683,7 @@ test('a sheet with content is removed after a question and the class goes on to 
   answer = true;
   f.click('remove-page');
   assert.deepEqual(f.sent[0].changes, [{ kind: 'remove-page', pageId: 'second' }]);
-  assert.deepEqual(f.views.at(-1), view('first'));
+  assert.deepEqual(f.views.at(-1), split('first'));
   assert.equal(f.el('count').textContent, 'Лист 1 из 1');
   f.ack();
   // The only sheet is wiped, which can be undone.
@@ -720,7 +716,7 @@ test('a student sees the pointer only on its sheet and reads where the teacher i
   assert.deepEqual(f.sent, []);
 });
 
-const part = (x, y, w = 1600, h = 960) => ({ x, y, w, h });
+const part = (x, y, w = 1000, h = 960) => ({ x, y, w, h });
 const wheel = (f, deltaX, deltaY = 0) => f.paper.dispatchEvent(Object.assign(
   new f.window.Event('wheel', { cancelable: true }), { deltaX, deltaY, deltaMode: 0, clientX: 30, clientY: 100 }));
 const corner = f => at(f, 30, 100);
@@ -729,7 +725,7 @@ test('the teacher shows the class the part of the sheet on the screen: at once, 
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = fixture(t);
   f.reply(twoSheets);
-  f.frame(800, 480);
+  f.frame(500, 480);
   wheel(f, 100);
   t.mock.timers.runAll();
   assert.deepEqual(f.areas, [], 'nothing before the class sees the board');
@@ -745,7 +741,7 @@ test('the teacher shows the class the part of the sheet on the screen: at once, 
   t.mock.timers.runAll();
   assert.equal(f.areas.length, 1);
   f.click('gather');
-  assert.deepEqual(f.views.at(-1), view('first'));
+  assert.deepEqual(f.views.at(-1), split('first'));
   assert.deepEqual(f.areas.at(-1), { type: 'board-view', pageId: 'first', area: part(100, 0) });
   f.click('next');
   assert.deepEqual(f.areas.at(-1), { type: 'board-view', pageId: 'second', area: part(0, 0) });
@@ -763,7 +759,7 @@ test('a student goes along with the teacher until moving the field, the button a
   f.reply(twoSheets);
   f.board.receive({ ...view('first'), area: part(500, 0) });
   await tick();
-  f.frame(800, 480);
+  f.frame(500, 480);
   assert.deepEqual(corner(f), [500, 0]);
   area(3000, 1000);
   assert.deepEqual([corner(f), way()], [[3000, 1000], '']);
@@ -805,7 +801,7 @@ test('a student who writes is not carried away, a short loss of connection bring
   f.reply(twoSheets);
   f.board.receive({ ...view('first'), area: part(0, 0) });
   await tick();
-  f.frame(800, 480);
+  f.frame(500, 480);
   f.write('answer');
   f.ack();
   f.board.receive({ type: 'board-area', pageId: 'first', area: part(4000, 0) });
@@ -826,7 +822,7 @@ test('far from everything on the sheet there is a way back to it', async t => {
   const f = fixture(t);
   f.reply(snapshot(word('went')));
   await f.open();
-  f.frame(800, 480);
+  f.frame(500, 480);
   t.mock.timers.runAll();
   assert.ok(f.el('lost').hidden);
   wheel(f, 5000);
@@ -918,8 +914,8 @@ test('a failed view retries independently of the pending edit', async t => {
   f.board.receive({ type: 'board-error', error: 'Ошибка показа' });
   assert.equal(f.el('status').textContent, 'Ошибка показа');
   f.click('retry');
-  assert.deepEqual(f.views, [view('first'), view('first')]);
-  f.board.receive(view('first'));
+  assert.deepEqual(f.views, [split('first'), split('first')]);
+  f.board.receive(split('first'));
   f.ack();
   assert.equal(f.sent.length, 1);
   assert.equal(f.mayLeave(), true);

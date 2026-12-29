@@ -9,11 +9,12 @@ const frame = { id: 'frame', kind: 'frame', x: 550, y: 150, w: 400, h: 400, text
 const star = { id: 'star', kind: 'sticker', x: 1200, y: 600, w: 100, sticker: '⭐', z: 4 };
 const board = (...objects) => ({ revision: 1, pages: [{ id: 'first', objects }] });
 
-// The field is shown one to one, so the screen is the field shifted by 30 and 100.
+// The class sees this part of the field. It is shown one to one, so the screen is the field shifted by 30 and 100.
+const shownView = { type: 'board-view', mode: 'board', pageId: 'first', area: { x: 0, y: 0, w: 1600, h: 960 } };
 const open = (t, ...objects) => openAs('teacher', t, ...objects);
 async function openAs(role, t, ...objects) {
-  const f = fixture(t, role, { saved: board(...objects), joined: { shared: true, locked: false, view: null } });
-  await f.open();
+  const f = fixture(t, role, { saved: board(...objects), joined: { shared: true, locked: false, view: shownView } });
+  await tick();
   f.frame(1600, 960);
   // Nobody has a size in jsdom, so labels are points and the eraser is told what it touches.
   f.document.elementsFromPoint = (x, y) => {
@@ -478,7 +479,7 @@ test('every pasted copy is next to the earlier one, on a new sheet it keeps the 
   assert.deepEqual(pasted(), [600, 200]);
   // Away from the original a copy comes to the middle of what the author sees.
   f.paper.dispatchEvent(Object.assign(new f.window.Event('wheel', { cancelable: true }), { deltaX: 5000, deltaY: 0, deltaMode: 0 }));
-  assert.deepEqual([pasted(), pasted()], [[5680, 360], [5704, 384]]);
+  assert.deepEqual([pasted(), pasted()], [[5380, 360], [5404, 384]]);
 });
 
 test('the late mouse press after a tap does not end typing', async t => {

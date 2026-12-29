@@ -45,7 +45,8 @@
       if (mode === 'split') applyLayout();
     });
     modeButton.addEventListener('click', () => actions.open(mode === 'split' ? 'board' : 'split'));
-    toggle.addEventListener('click', () => board.hidden ? actions.open('board') : actions.close());
+    // The board opens next to the exercise and covers it only when somebody asks for that.
+    toggle.addEventListener('click', () => board.hidden ? actions.open('split') : actions.close());
 
     return {
       get mode() { return mode; },

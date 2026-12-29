@@ -6,7 +6,8 @@
   'use strict';
 
   // A sheet is an endless field. An empty one opens on this area, one unit is about a pixel of a large screen.
-  const HOME = { x: 0, y: 0, w: 1600, h: 960 };
+  // It is about as wide as high: the words stay readable in the column next to an exercise and on a phone.
+  const HOME = { x: 0, y: 0, w: 1000, h: 960 };
   // Nobody gets that far, see EDGE in board-camera.js. The limit keeps the numbers and the messages short.
   const LIMIT = 100000;
   const MAX_PAGES = 20, MAX_OBJECTS = 3000, MAX_TEXT = 1000;
