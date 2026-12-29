@@ -157,8 +157,9 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-editing a { visibility: hidden; }
 
 .board-label { width: max-content; min-width: 24px; max-width: 800px; color: var(--tone); padding-right: 4px; }
-.board-label[data-size="s"] { font-size: 28px; }
-.board-label[data-size="l"] { font-size: 68px; font-weight: 650; }
+.board-label[data-size="l"] { font-weight: 650; }
+:is(.board-label[data-size="s"], .board-box[data-size="s"] > .board-text) { font-size: 28px; }
+:is(.board-label[data-size="l"], .board-box[data-size="l"] > .board-text) { font-size: 68px; }
 .board-label[data-kind="card"] {
   min-width: 90px;
   padding: 12px 28px 14px;
@@ -187,7 +188,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   border-radius: 24px;
   background: color-mix(in srgb, var(--paper) 38%, white);
 }
-.board-box[data-kind="frame"] .board-text { width: 100%; max-height: 100%; overflow: hidden; color: var(--tone); font-size: 32px; font-weight: 700; }
+.board-box[data-kind="frame"] .board-text { width: 100%; max-height: 100%; overflow: hidden; color: var(--tone); font-weight: 700; }
 
 #board-sheet > svg { width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 #board-sheet > svg path { fill: none; stroke: var(--tone); stroke-linecap: round; stroke-linejoin: round; }
@@ -331,6 +332,8 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
   transform: translateX(-50%) scale(calc(1 / var(--board-scale)));
   transform-origin: top center;
 }
+/* What is being typed can be coloured, sized and removed. The rest is for finished words. */
+#board-editor:not([hidden]) ~ #board-selection :is(.board-keep, .board-actions button:not(#board-remove)) { display: none; }
 /* While something is dragged, the panel would hide where it goes. */
 .board-dragged .board-panel { visibility: hidden; }
 .board-panel button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: none; color: #3d4260; }
@@ -361,10 +364,7 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-colors [aria-pressed="true"]::after {
   content: "";
   position: absolute;
-  inset: 0;
-  width: 26px;
-  height: 26px;
-  margin: auto;
+  inset: 2px 0;
   border: 2px solid var(--purple);
   border-radius: 50%;
 }

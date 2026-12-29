@@ -40,13 +40,15 @@
     text: { required: ['text'], optional: ['color', 'size', 'w'] },
     card: { required: ['text', 'color'], optional: ['size', 'w'] },
     note: { required: ['text', 'color', 'w', 'h'], optional: [] },
-    frame: { required: ['text', 'color', 'w', 'h'], optional: [] },
+    frame: { required: ['text', 'color', 'w', 'h'], optional: ['size'] },
     stroke: { required: ['points', 'color', 'width'], optional: ['marker'] },
     sticker: { required: ['sticker', 'w'], optional: [] },
     image: { required: ['asset', 'w', 'h'], optional: [] },
   };
   // A note or a frame is there even without words, a label is not.
   const mayBeBlank = kind => kind === 'note' || kind === 'frame';
+  // The size of the words can be chosen. A note finds it by itself.
+  const hasTextSize = kind => KINDS[kind].optional.includes('size');
 
   function validFields(fields) {
     return Object.keys(fields).length > 0 &&
@@ -144,7 +146,7 @@
   }
 
   const BoardScene = { HOME, MAX_PAGES, MAX_OBJECTS, MAX_TEXT, COLORS,
-    validId, validFields, validObject, mayBeBlank, inOrder, newId, apply, advance, diff };
+    validId, validFields, validObject, mayBeBlank, hasTextSize, inOrder, newId, apply, advance, diff };
   if (typeof module !== 'undefined' && module.exports) module.exports = BoardScene;
   else root.BoardScene = BoardScene;
 })(typeof window !== 'undefined' ? window : globalThis);

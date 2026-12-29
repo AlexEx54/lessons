@@ -140,6 +140,8 @@
           toolbar.select('select');
           selection.set([object.id]);
         },
+        typing: () => Boolean(editor.id),
+        changeTyped: fields => editor.change(fields),
         finishTyping: () => editor.finish(),
         undo: () => step(() => history.undo(page().id)),
         redo: () => step(() => history.redo(page().id)),

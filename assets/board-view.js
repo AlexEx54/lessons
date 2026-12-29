@@ -74,7 +74,13 @@
   const KINDS = {
     text: label,
     card: label,
-    frame: boxed,
+    frame: {
+      build: boxed.build,
+      update(node, object, before) {
+        boxed.update(node, object, before);
+        node.dataset.size = object.size ?? 'm';
+      },
+    },
     note: {
       build: boxed.build,
       update(node, object, before) {

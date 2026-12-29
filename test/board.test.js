@@ -271,7 +271,7 @@ test('every kind of object keeps its own fields, a partial change is checked aga
     { id: 'text', kind: 'text', ...place, text: 'went', color: 'red', size: 'l', w: 300 },
     { id: 'card', kind: 'card', ...place, text: 'saw', color: 'purple' },
     { id: 'note', kind: 'note', ...place, w: 240, h: 240, text: '', color: 'yellow' },
-    { id: 'frame', kind: 'frame', ...place, w: 600, h: 400, text: '', color: 'blue' },
+    { id: 'frame', kind: 'frame', ...place, w: 600, h: 400, text: '', color: 'blue', size: 'l' },
     { id: 'stroke', kind: 'stroke', ...place, points: [0, 0, 10.5, 20], color: 'yellow', width: 40, marker: true },
     { id: 'sticker', kind: 'sticker', ...place, w: 110, sticker: '🗣️' },
   ];

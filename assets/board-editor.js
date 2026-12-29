@@ -72,13 +72,19 @@
         field.value = chars.slice(0, MAX_TEXT).join('');
         desk.notify(`В одной надписи помещается до ${MAX_TEXT} символов.`);
       }
-      editing.object = { ...editing.object, text: field.value };
+      change({ text: field.value });
+      // An unfinished character of an input method is not saved.
+      if (event.isComposing) window.clearTimeout(timer);
+    }
+
+    // The words, or their look while they are being typed.
+    function change(fields) {
+      editing.object = { ...editing.object, ...fields };
       editing.changed = true;
       show();
       follow();
       window.clearTimeout(timer);
-      // An unfinished character of an input method is not saved.
-      if (!event.isComposing) timer = window.setTimeout(() => { save(); show(); }, SAVE_DELAY_MS);
+      timer = window.setTimeout(() => { save(); show(); }, SAVE_DELAY_MS);
     }
 
     field.addEventListener('input', input);
@@ -93,7 +99,7 @@
       if (ready || event.key === 'Escape') finish();
     });
 
-    return { open, finish, place, get id() { return editing?.object.id; } };
+    return { open, finish, place, change, get id() { return editing?.object.id; } };
   }
 
   window.BoardEditor = { create };

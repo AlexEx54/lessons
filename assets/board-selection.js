@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { newId } = window.BoardScene;
+  const { newId, hasTextSize } = window.BoardScene;
   const { union, contains, inside } = window.BoardGeometry;
   const Palettes = window.BoardPalettes;
   // An underline lies a little below its words, a circle goes a little around them.
@@ -60,7 +60,7 @@
 
       const palette = paletteOf(chosen);
       Palettes.fill(colors, palette, chosen[0].color ?? 'ink');
-      sizes.hidden = !chosen.every(object => ['text', 'card'].includes(object.kind));
+      sizes.hidden = !chosen.every(object => hasTextSize(object.kind));
       for (const button of sizes.children) {
         button.setAttribute('aria-pressed', String(chosen.every(object => (object.size ?? 'm') === button.value)));
       }
@@ -79,7 +79,11 @@
       Object.assign(panel.style, { left: x + 'px', top: y + 'px' });
     }
 
-    const change = fields => desk.commit(objects().map(({ id }) => ({ kind: 'set', objectId: id, fields })));
+    // Typing goes on in the new colour or size.
+    function restyle(fields) {
+      if (desk.typing()) desk.changeTyped(fields);
+      else desk.commit(objects().map(({ id }) => ({ kind: 'set', objectId: id, fields })));
+    }
 
     function remove() {
       const removed = [...ids];
@@ -119,11 +123,11 @@
     panel.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.dataset.color) return restyle({ color: button.dataset.color });
+      if (button.parentElement === sizes) return restyle({ size: button.value });
       desk.finishTyping();
       if (!ids.size) return;
-      if (button.dataset.color) change({ color: button.dataset.color });
-      else if (button.parentElement === sizes) change({ size: button.value });
-      else ({
+      ({
         'board-stash': () => stash(withContents()),
         'board-edit': () => edit(single()),
         'board-duplicate': duplicate,

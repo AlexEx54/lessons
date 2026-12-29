@@ -375,6 +375,46 @@ test('new notes, frames and cards open for typing, one undo takes back the whole
   assert.equal(f.shown().length, 1);
 });
 
+test('the size and the colour of a new label can be chosen before its first word and while typing', async t => {
+  const f = await open(t);
+  const option = name => f.el('selection').querySelector(`[${name}]`);
+  f.pick('text');
+  f.tap([400, 400]);
+  option('value="l"').click();
+  option('data-color="green"').click();
+  assert.ok(!f.el('editor').hidden && !f.el('selection').hidden);
+  assert.equal(f.sent.length, 0, 'a label without words is not saved');
+  f.type('went');
+  option('value="s"').click();
+  assert.equal(option('value="s"').getAttribute('aria-pressed'), 'true');
+  f.el('editor').blur();
+  const { object } = f.changes()[0];
+  assert.deepEqual([object.text, object.size, object.color], ['went', 's', 'green']);
+  f.ack();
+  // The visit is one step to undo.
+  f.click('undo');
+  assert.deepEqual(f.changes(), [{ kind: 'remove', pageId: 'first', objectId: object.id }]);
+  f.ack();
+  f.pick('text');
+  f.tap([400, 400]);
+  f.click('remove');
+  assert.ok(f.el('editor').hidden && f.el('selection').hidden);
+  assert.equal(f.sent.length, 2);
+});
+
+test('the title of a frame has a size, a note chooses its own', async t => {
+  const f = await open(t, frame, { ...note, x: 1100 });
+  const sizes = f.el('selection').querySelector('.board-sizes');
+  f.tap([600, 500], f.node('frame'));
+  assert.equal(sizes.hidden, false);
+  sizes.querySelector('[value="l"]').click();
+  assert.deepEqual(f.changes()[0].fields, { size: 'l' });
+  assert.equal(f.node('frame').dataset.size, 'l');
+  f.ack();
+  f.tap([1150, 250], f.node('note'));
+  assert.equal(sizes.hidden, true);
+});
+
 test('stickers are stamped until another tool is chosen, picking one closes the list', async t => {
   const f = await open(t);
   f.pick('stick');
