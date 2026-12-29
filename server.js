@@ -181,7 +181,7 @@ const stashRoutes = createStashRoutes({
   database,
   mediaDirectory: MEDIA_DIR,
   sendMedia,
-  onChange: classId => classLiveSignaling.broadcastToClass(classId, { type: 'stash-changed' }),
+  onChange: (classId, role) => classLiveSignaling.broadcastToClass(classId, { type: 'stash-changed' }, role),
 });
 function sendMedia(req, res, file) {
   sendFile(req, res, file, IMMUTABLE_MEDIA);
