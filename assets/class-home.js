@@ -52,15 +52,21 @@
       byId('class-home-meta').textContent = describe(shown);
       enter.href = shown.path;
     }
+    // The words of the student who was here before are not for this one.
+    byId('class-home-review').hidden = true;
     byId('class-home').hidden = false;
     showReview(classId);
   }
+  let reviewsAsked = 0;
   // Offered only on the days when some words are due.
   async function showReview(classId) {
+    const order = ++reviewsAsked;
     const button = byId('class-home-review'), api = window.StashApi.connect({ classId, role: 'student' });
     let cards;
     // The page is of use without the review, so a failure only leaves the button out.
     try { ({ cards } = await api.load()); } catch { cards = []; }
+    // A late answer may belong to the student who was here before.
+    if (order !== reviewsAsked) return;
     const count = window.StashReview.due(cards).length;
     button.hidden = !count;
     byId('class-home-review-count').textContent = count;

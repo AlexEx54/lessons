@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, '../assets/class-home.js'), 
 const classPath = `/join/anna-${'a'.repeat(48)}`;
 const at = minutes => new Date(Date.now() + minutes * 60000).toISOString();
 const session = (id, minutes, patch) => ({ id, title: `Lesson ${id}`, level: 'A2', duration: '30–45 мин', cover: `/api/sessions/${id}/assets/cover.png`, scheduledAt: at(minutes), path: `/sessions/${id}/student`, ...patch });
-async function open(pathname, overview, { ok = true, hash = '', respond, due = [] } = {}) {
+async function open(pathname, overview, { ok = true, hash = '', respond, due = [], loadStash } = {}) {
   const document = createDocument();
   // Mirrors the elements that class-home.html renders hidden.
   for (const id of ['class-home', 'class-home-me', 'class-students', 'class-home-current', 'class-home-empty', 'class-home-cover', 'class-home-enter', 'class-home-review', 'class-home-all', 'class-sessions', 'class-sessions-empty', 'class-stash', 'class-home-error']) document.getElementById(id).hidden = true;
@@ -19,7 +19,7 @@ async function open(pathname, overview, { ok = true, hash = '', respond, due = [
     tab.append(document.createElement('span'));
   }
   const stashes = [], reviews = [];
-  const StashApi = { connect: ({ classId, role }) => ({ load: async () => { if (!due) throw new Error(); return { cards: [classId, role] }; } }) };
+  const StashApi = { connect: ({ classId, role }) => ({ load: loadStash ?? (async () => { if (!due) throw new Error(); return { cards: [classId, role] }; }) }) };
   const StashReview = { due: cards => cards.length ? due : [], open: options => reviews.push(options) };
   const window = { StashApi, StashReview, Stash: { create: options => { stashes.push(options); return { refresh() { options.refreshed = true; } }; } }, location: { pathname, hash, assign: url => { window.location.assigned = url; } }, history: { replaceState: (_state, _title, url) => { window.location.hash = url; } } };
   const requests = [];
@@ -76,6 +76,31 @@ test('the class home offers the review only while some words are due', async () 
   due.length = 0;
   await reviews[0].onClose();
   assert.equal(byId('class-home-review').hidden, true);
+});
+test('another student of the group is not offered the words of the previous one', async () => {
+  const [masha, petya] = [{ id: 'masha', name: 'Маша' }, { id: 'petya', name: 'Петя' }];
+  const overview = { classId: 'class', className: 'Группа', isGroup: true, students: [masha, petya], me: masha, current: null, upcoming: [], past: [] };
+  const loads = [], tick = () => new Promise(resolve => setImmediate(resolve));
+  const { byId, reviews } = await open(classPath, overview, { due: ['word'], loadStash: () => new Promise(resolve => loads.push(cards => resolve({ cards }))),
+    respond: () => ({ ok: true, json: async () => ({ me: petya }) }) });
+  const review = byId('class-home-review');
+  loads[0](['masha']);
+  await tick();
+  assert.equal(review.hidden, false);
+  review.onclick();
+  reviews[0].onClose();
+  byId('class-home-me-change').click();
+  await tick();
+  byId('class-students-list').children[1].click();
+  await tick();
+  assert.equal(review.hidden, true, 'nothing is offered until the new words are here');
+  loads[2](['petya']);
+  await tick();
+  // The words of the previous student come late.
+  loads[1](['masha']);
+  await tick();
+  review.onclick();
+  assert.deepEqual([...reviews.at(-1).cards], ['petya']);
 });
 test('class home announces the nearest session, otherwise the latest past one or that none is scheduled yet', async () => {
   const next = session('next', 24 * 60, { cover: '' });

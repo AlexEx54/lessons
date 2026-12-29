@@ -12,7 +12,8 @@
   // `nodes` go into the page one after another and are filled by the first render(stash).
   function create({ api, teacher, refresh, notify }) {
     // `chosen` holds the cards picked for deleting, or null outside of that mode.
-    let stash = null, editedId = null, chosen = null;
+    // `editing` is the card being changed: its id and the form, which stays the same when the list is drawn again.
+    let stash = null, editing = null, chosen = null;
     // The groups the reader opened or closed; the others keep to the rule «the latest one is open».
     const opened = new Map();
     // The control of the list that gets the focus back once the list is drawn again.
@@ -59,7 +60,7 @@
     }
     function setChosen(next) {
       chosen = next;
-      editedId = null;
+      editing = null;
       renderList();
     }
     function checkbox(key, label, ids) {
@@ -79,8 +80,16 @@
     }
     // The focus returns to the pencil of the card that was being edited.
     function stopEditing(id) {
-      if (editedId === id) focusKey = `edit:${id}`;
-      editedId = null;
+      if (editing?.id !== id) return;
+      focusKey = `edit:${id}`;
+      editing = null;
+    }
+    function startEditing(card) {
+      const form = window.StashForm.create({ submitLabel: 'Сохранить', card, submit: fields => change(card, fields),
+        cancel: () => { stopEditing(card.id); renderList(); } });
+      editing = { id: card.id, form };
+      renderList();
+      form.focus();
     }
 
     function ownerLabel(card) {
@@ -117,7 +126,7 @@
       const node = element('div', 'stash__tools');
       if (teacher && !['text', 'missing'].includes(stateOf(card))) node.append(repeatButton(card));
       node.append(
-        control(`edit:${card.id}`, iconButton('edit', 'Изменить', () => { editedId = card.id; renderList(); list.querySelector('.stash__form textarea').focus(); })),
+        control(`edit:${card.id}`, iconButton('edit', 'Изменить', () => startEditing(card))),
         control(`remove:${card.id}`, iconButton('remove', 'Удалить', () => remove([card.id], card.text ? `Удалить «${card.text}» из копилки?` : 'Удалить картинку из копилки?'))),
       );
       return node;
@@ -125,10 +134,8 @@
 
     function renderCard(card) {
       const item = element('li', 'stash__card');
-      if (card.id === editedId) {
-        const form = window.StashForm.create({ submitLabel: 'Сохранить', card, submit: fields => change(card, fields),
-          cancel: () => { stopEditing(card.id); renderList(); } });
-        item.append(form.node);
+      if (card.id === editing?.id) {
+        item.append(editing.form.node);
         return item;
       }
       if (chosen) item.append(checkbox(`choose:${card.id}`, `Выбрать «${card.text || 'картинку'}»`, [card.id]));
@@ -192,14 +199,14 @@
       chosenBar.show();
     }
 
-    // A card being edited keeps its form until it is finished.
     function render(loaded) {
       stash = loaded;
       tools.hidden = !stash.cards.length;
       const editable = new Set(stash.cards.filter(card => card.editable).map(({ id }) => id));
-      if (!editable.has(editedId)) editedId = null;
+      if (!editable.has(editing?.id)) editing = null;
       if (chosen) chosen = new Set([...chosen].filter(id => editable.has(id)));
-      if (!editedId) renderList();
+      // The form is not moved from under the hands of the one who types: the news wait until it is left.
+      if (!editing?.form.node.contains(document.activeElement)) renderList();
     }
 
     return { nodes: [tools, list, chosenBar.node], render };

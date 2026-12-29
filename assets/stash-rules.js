@@ -48,8 +48,8 @@
   }
   const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 
-  // A new word is asked from the next day on. `isNew` stays until the first answer.
-  const firstProgress = createdAt => ({ step: 0, dueOn: addDays(createdAt.slice(0, 10), STEPS[0]), isNew: true });
+  // A word added on that day is asked from the next one on. `isNew` stays until the first answer.
+  const firstProgress = day => ({ step: 0, dueOn: addDays(day, STEPS[0]), isNew: true });
   // A forgotten word starts over.
   function nextProgress({ step }, remembered, day) {
     const next = remembered ? step + 1 : 0;

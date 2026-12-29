@@ -8,6 +8,9 @@
   const { splitWords, cardKey, stateOf } = window.StashRules;
   const Saving = window.StashSaving, Review = window.StashReview;
 
+  // How long the teacher's page gathers the news of others.
+  const NEWS_DELAY = 3000;
+
   const isDrawing = ({ kind }) => kind === 'stroke' || kind === 'sticker';
 
   // `sessionId` is the lesson the page shows, if any: new cards are marked with it.
@@ -124,8 +127,15 @@
       render();
     }
 
+    let news = null;
+    // Others have changed the stash. Students answer the review every few seconds, so the teacher reads their news together.
+    function receiveNews() {
+      if (!teacher) { refresh(); return; }
+      news ??= setTimeout(() => { news = null; refresh(); }, NEWS_DELAY);
+    }
+
     return {
-      refresh,
+      refresh, receiveNews,
       // Whether this participant may add cards now.
       canAdd: () => teacher || Boolean(stash?.canAdd),
       // Puts the objects selected on the board into the stash and says how it went.

@@ -3,7 +3,12 @@
 (() => {
   'use strict';
 
+  const { dayOf } = window.StashKit;
+  const { firstProgress } = window.StashRules;
   const LOAD_FAILED = 'Не удалось открыть копилку.', SAVE_FAILED = 'Не удалось сохранить. Проверьте связь и попробуйте ещё раз.';
+
+  // The server keeps no progress for a new word: its first day depends on the calendar of this device.
+  const withFirstDay = card => card.progress === null ? { ...card, progress: firstProgress(dayOf(card.createdAt)) } : card;
 
   // `sessionId` is the lesson the page shows, if any: new cards are marked with it.
   function connect({ classId, role, sessionId }) {
@@ -23,7 +28,10 @@
     }
 
     return {
-      load: () => request(address(), { failure: LOAD_FAILED }),
+      async load() {
+        const stash = await request(address(), { failure: LOAD_FAILED });
+        return { ...stash, cards: stash.cards.map(withFirstDay) };
+      },
       setLock: locked => request(address(), { method: 'PATCH', body: { locked } }),
       add: cards => request(address(), { method: 'POST', body: { cards, sessionId } }),
       addPicture({ text, note }, file) {

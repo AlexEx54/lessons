@@ -42,8 +42,10 @@
     return (date.getFullYear() === new Date().getFullYear() ? day : dayOfYear).format(date);
   }
 
-  // The day of this device as YYYY-MM-DD, the way Swedes write it.
-  const today = () => new Intl.DateTimeFormat('sv').format(new Date());
+  // The day on the calendar of this device as YYYY-MM-DD, the way Swedes write it.
+  const isoDay = new Intl.DateTimeFormat('sv');
+  const dayOf = moment => isoDay.format(new Date(moment));
+  const today = () => dayOf(Date.now());
 
   const plural = new Intl.PluralRules('ru');
   const counted = (count, one, few, many) => `${count} ${{ one, few }[plural.select(count)] ?? many}`;
@@ -60,5 +62,5 @@
     return ago <= 0 ? 'сегодня' : ago === 1 ? 'вчера' : `${days(ago)} назад`;
   }
 
-  window.StashKit = { icon, element, iconButton, art, groupTitle, formatDay, today, counted, words, comesBack, wasOn };
+  window.StashKit = { icon, element, iconButton, art, groupTitle, formatDay, dayOf, today, counted, words, comesBack, wasOn };
 })();

@@ -242,7 +242,7 @@
       if (['celebrate', 'snow'].includes(message.type)) { effects?.receive(message); return; }
       if (message.type === 'call-presence') { panel?.presence(message); return; }
       if (message.type === 'chat-message') { panel?.receiveChat(message.message); return; }
-      if (message.type === 'stash-changed') { stash?.refresh(); return; }
+      if (message.type === 'stash-changed') { stash?.receiveNews(); return; }
       if (message.type?.startsWith('board-')) { board?.receive(message); return; }
       if (message.type === 'presence') { receivePresence(message); return; }
       if (!['snapshot', 'action', 'action-error'].includes(message.type)) return;

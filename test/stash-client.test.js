@@ -33,7 +33,8 @@ function fixture(t, { role = 'teacher', isGroup = false, cards = [], sessionId =
   window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
   window.HTMLDialogElement.prototype.close = function close() { this.open = false; this.dispatchEvent(new window.Event('close')); };
   window.matchMedia = () => ({ matches: false });
-  window.confirm = () => true;
+  const questions = [];
+  window.confirm = question => { questions.push(question); return !server.stay; };
   sources.forEach(source => window.eval(source));
   const main = window.document.querySelector('main');
   const stash = window.Stash.create({ classId: 'class', role, sessionId, container: main, notify: message => notices.push(message) });
@@ -44,7 +45,7 @@ function fixture(t, { role = 'teacher', isGroup = false, cards = [], sessionId =
     await tick();
   }
   const texts = (selector, root = main) => [...root.querySelectorAll(selector)].map(node => node.textContent);
-  return { window, main, stash, requests, notices, server, $, submit, texts, dialog: () => window.document.querySelector('dialog') };
+  return { window, main, stash, requests, notices, questions, server, $, submit, texts, dialog: () => window.document.querySelector('dialog') };
 }
 
 test('words and pictures of the board become cards, everything else stays there', t => {
@@ -164,6 +165,24 @@ test('news from others do not take away the card being edited', async t => {
   await f.submit('raining', 'идёт дождь', form);
   assert.deepEqual(f.requests.at(-1), ['PATCH', '/api/classes/class/stash/card?role=teacher', { text: 'raining', note: 'идёт дождь' }]);
   assert.deepEqual(f.texts('.stash__words strong'), ['wind', 'rain']);
+});
+
+test('a search or another card does not take away what is being typed', async t => {
+  const f = fixture(t, { cards: [card({ note: 'дождь' }), card({ id: 'two', text: 'wind', note: 'ветер' })] });
+  await f.stash.refresh();
+  f.$('.stash__icon[title="Изменить"]').click();
+  f.$('.stash__card textarea').value = 'raining';
+  const search = f.$('.stash__search');
+  const find = value => { search.focus(); search.value = value; search.dispatchEvent(new f.window.Event('input')); };
+  find('wind');
+  assert.equal(f.$('.stash__card textarea'), null);
+  find('');
+  assert.equal(f.$('.stash__card textarea').value, 'raining');
+  f.server.cards = [f.server.cards[0], { ...f.server.cards[1], repeats: false }];
+  f.$('[title="Не повторять"]').focus();
+  f.$('[title="Не повторять"]').click();
+  await tick();
+  assert.deepEqual([f.$('.stash__card textarea')?.value, f.texts('.stash__state')], ['raining', ['не повторяется']]);
 });
 
 test('objects of the board are saved at once and the answer is told', async t => {
@@ -382,8 +401,55 @@ test('a card deleted during the review does not hold the other answers', async t
   assert.equal(dialog.querySelector('.stash-review__problem').textContent, '');
 });
 
+test('answers that were not saved are not dropped without asking', async t => {
+  const f = fixture(t, { role: 'student', cards: vocabulary() });
+  await f.stash.refresh();
+  f.$('.stash__review').click();
+  const answered = f.dialog(), close = () => answered.querySelector('[title="Закончить"]').click();
+  f.server.fail = 'Нет связи.';
+  answered.querySelector('.stash-review__options button').click();
+  await tick();
+  f.server.stay = true;
+  close();
+  await tick();
+  assert.deepEqual([f.questions.length, answered.open], [1, true]);
+  assert.match(f.questions[0], /Нет связи\.\s+Закрыть без последних ответов\?/);
+  // The connection is back: the answer goes and there is nothing to ask. Esc works like the button.
+  f.server.fail = null;
+  f.requests.length = 0;
+  const esc = new f.window.KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+  answered.dispatchEvent(esc);
+  await tick();
+  assert.deepEqual([esc.defaultPrevented, f.requests.length, f.questions.length, f.dialog()], [true, 1, 1, null]);
+});
+
+test('a new word waits for the next day of the student\'s own calendar', async t => {
+  const f = fixture(t, { role: 'student', cards: [] });
+  const moment = new Date(2026, 11, 30, 0, 30);
+  f.server.cards = [card({ progress: null, createdAt: moment.toISOString() }), card({ id: 'known', progress: { step: 2, dueOn: today } })];
+  const { cards } = await f.window.StashApi.connect({ classId: 'class', role: 'student' }).load();
+  assert.deepEqual(cards.map(({ progress }) => ({ ...progress })), [{ step: 0, dueOn: '2026-12-31', isNew: true }, { step: 2, dueOn: today }]);
+});
+
+test('the news of others reach a student at once and the teacher together', async t => {
+  const read = async options => {
+    const f = fixture(t, options), waiting = [];
+    let loads = 0;
+    const { fetch } = f.window;
+    f.window.fetch = (...args) => { loads++; return fetch(...args); };
+    f.window.setTimeout = run => waiting.push(run);
+    for (let index = 0; index < 3; index++) f.stash.receiveNews();
+    const atOnce = loads;
+    waiting.forEach(run => run());
+    await tick();
+    return [atOnce, loads];
+  };
+  assert.deepEqual(await read({ role: 'teacher' }), [0, 1]);
+  assert.deepEqual(await read({ role: 'student' }), [3, 3]);
+});
+
 test('the steps grow while the word is remembered', () => {
-  let progress = Rules.firstProgress('2026-12-31T20:00:00Z');
+  let progress = Rules.firstProgress('2026-12-31');
   assert.deepEqual(progress, { step: 0, dueOn: '2027-01-01', isNew: true });
   const days = [];
   while (progress.dueOn) {

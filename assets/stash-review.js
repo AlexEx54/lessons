@@ -8,6 +8,8 @@
   // As many as a student goes through in one sitting.
   const BATCH = 15;
   const OTHERS = 3;
+  // How long the window waits for the last answers before it asks whether to close without them.
+  const PATIENCE = 3000;
 
   const shuffle = list => list.map(value => [Math.random(), value]).sort((a, b) => a[0] - b[0]).map(([, value]) => value);
   const isPhrase = text => text.trim().includes(' ');
@@ -71,6 +73,19 @@
       return saving;
     }
 
+    let leaving = false;
+    // Answers are not dropped without a word: the student may wait for the connection.
+    async function leave() {
+      if (leaving) return;
+      if (unsaved.length) {
+        leaving = true;
+        const problem = await Promise.race([save(), new Promise(resolve => { setTimeout(resolve, PATIENCE, 'Сервер не отвечает.'); })]);
+        leaving = false;
+        if (problem && !window.confirm(`${problem}\n\nЗакрыть без последних ответов?`)) return;
+      }
+      dialog.close();
+    }
+
     function start() {
       batch = due(cards).slice(0, BATCH);
       queue = [...batch];
@@ -83,7 +98,7 @@
       const node = element('div', 'stash-review__head'), bar = element('div', 'stash-review__bar'), count = element('span', '');
       const close = element('button', '', { type: 'button', title: 'Закончить', innerHTML: icon('close') });
       close.setAttribute('aria-label', 'Закончить повторение');
-      close.addEventListener('click', () => dialog.close());
+      close.addEventListener('click', leave);
       bar.append(element('i', ''));
       const show = () => {
         bar.firstChild.style.width = `${passed / batch.length * 100}%`;
@@ -173,7 +188,7 @@
       const retry = button('stash-review__next', 'Сохранить ещё раз', () => settle(save()));
       retry.hidden = true;
       const more = left ? button('stash-review__next', 'Повторить ещё', start) : null;
-      const close = button(left ? 'stash-review__later' : 'stash-review__next', left ? 'Хватит на сегодня' : 'Закрыть', () => dialog.close());
+      const close = button(left ? 'stash-review__later' : 'stash-review__next', left ? 'Хватит на сегодня' : 'Закрыть', leave);
       async function settle(attempt) {
         problem.textContent = await attempt;
         retry.hidden = !problem.textContent;
@@ -184,6 +199,9 @@
       settle(save());
     }
 
+    // Esc is caught as a key, because a browser lets a page refuse `cancel` only once; `cancel` is the back gesture of a phone.
+    dialog.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); leave(); } });
+    dialog.addEventListener('cancel', event => { event.preventDefault(); leave(); });
     dialog.addEventListener('close', async () => {
       dialog.remove();
       await saving;

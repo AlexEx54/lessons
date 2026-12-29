@@ -62,13 +62,14 @@ const open = asTeacher => asTeacher('PATCH', '', { locked: false });
 const age = (db, days) => db.prepare('UPDATE class_stash SET created_at = ?').run(new Date(Date.now() - days * 86400000).toISOString());
 
 test('the stash is locked for the students until the teacher opens it', async t => {
-  const { asTeacher, as, student } = await fixture(t);
+  const { asTeacher, as, student, dir } = await fixture(t);
   const asStudent = as(await student());
   await asTeacher('POST', '', { cards: [{ text: 'rain' }] });
   const { isGroup, locked, canAdd, cards: [rain], learners } = await asStudent('GET');
   assert.deepEqual([isGroup, locked, canAdd, rain.editable, learners, rain.mistakes], [false, true, false, false, undefined, undefined]);
   assert.equal((await asStudent('POST', '', { cards: [{ text: 'wind' }] })).status, 403);
   assert.equal((await asStudent('POST', '/pictures', form(await png('#3366cc')))).status, 403);
+  assert.equal(fs.existsSync(path.join(dir, 'media')), false, 'a refused picture leaves no file');
   assert.equal((await asStudent('PATCH', '', { locked: false })).status, 403);
   assert.equal((await asTeacher('PATCH', '', { locked: 'no' })).status, 400);
 
@@ -150,9 +151,8 @@ test('a remembered word comes back later each time, a forgotten one the next day
   await asTeacher('POST', '', { cards: [{ text: 'rain', note: 'дождь' }, { text: 'wind', note: 'ветер' }, { text: 'whole' }] });
   const read = async (ask = asStudent) => Object.fromEntries((await ask('GET')).cards.map(card => [card.text, card]));
   const answer = async (word, remembered, day = today()) => asStudent('POST', `/${(await read())[word].id}/answer`, { remembered, day });
-  // A new word waits for the next day.
-  assert.deepEqual((await answer('rain', true)).progress, { step: 0, dueOn: Rules.addDays(today(), 1), isNew: true });
-  age(db, 3);
+  // The device of the student knows when the first day of a new word comes.
+  assert.equal((await read()).rain.progress, null);
   assert.deepEqual((await answer('rain', true)).progress, { step: 1, dueOn: Rules.addDays(today(), 3) });
   // The same answer sent again changes nothing.
   assert.equal((await answer('rain', false)).progress.step, 1);
@@ -176,6 +176,19 @@ test('a remembered word comes back later each time, a forgotten one the next day
   assert.deepEqual([(await read()).wind.repeats, (await asTeacher('GET')).learners[0].learning], [false, 0]);
 });
 
+test('another word on a learned card is learned from the beginning, another translation is not', async t => {
+  const { asTeacher, as, student } = await fixture(t);
+  const asStudent = as(await student());
+  await asTeacher('POST', '', { cards: [{ text: 'rain', note: 'дождь' }] });
+  const read = async () => (await asStudent('GET')).cards[0];
+  const { id } = await read();
+  await asStudent('POST', `/${id}/answer`, { remembered: true, day: today() });
+  await asTeacher('PATCH', `/${id}`, { text: 'Rain', note: 'ливень' });
+  assert.equal((await read()).progress.step, 1);
+  await asTeacher('PATCH', `/${id}`, { text: 'shower', note: 'ливень' });
+  assert.equal((await read()).progress, null);
+});
+
 test('every student of a group repeats the words at their own pace', async t => {
   const { asTeacher, as, student, db } = await fixture(t, { isGroup: true });
   const petya = as(await student('Петя')), masha = as(await student('Маша'));
@@ -183,7 +196,7 @@ test('every student of a group repeats the words at their own pace', async t => 
   age(db, 1);
   const [rain] = (await masha('GET')).cards;
   await masha('POST', `/${rain.id}/answer`, { remembered: true, day: today() });
-  assert.deepEqual([(await masha('GET')).cards[0].progress.step, (await petya('GET')).cards[0].progress.step], [1, 0]);
+  assert.deepEqual([(await masha('GET')).cards[0].progress.step, (await petya('GET')).cards[0].progress], [1, null]);
   await petya('POST', `/${rain.id}/answer`, { remembered: false, day: today() });
   const { cards: [card], learners } = await asTeacher('GET');
   assert.deepEqual([card.progress, card.mistakes], [undefined, 1]);
