@@ -240,7 +240,7 @@
         return;
       }
       dragged = false;
-      if (event.target.closest('textarea, .board-panel')) return;
+      if (event.target.closest('textarea, button, .board-panel')) return;
       const field = takesField(event);
       if (!field && (event.button || !desk.editable())) return;
       editor.finish();

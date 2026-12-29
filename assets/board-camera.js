@@ -7,7 +7,7 @@
   const { HOME } = window.BoardScene;
   const MIN_SCALE = 0.1, MAX_SCALE = 4;
   // The middle of the view stays this near to the start, so nothing can be put beyond the limit of coordinates.
-  const EDGE = 50000;
+  const EDGE = 30000;
   // The dots lie on a grid of the field. Far away only every second, fourth… of them is left.
   const GRID = 40, MIN_GRID_PX = 18;
   // Free space around what the camera moves to, in pixels.
@@ -21,8 +21,8 @@
     return clamp(0, Math.min(toStart, toEnd), Math.max(toStart, toEnd));
   }
 
-  // `onChange` hears about every move and every new scale.
-  function create(frame, { onChange }) {
+  // `onChange` hears about every new view, `onMove` only about those made by the viewer.
+  function create(frame, { onChange, onMove }) {
     const layer = frame.querySelector('.board-canvas');
     // The field point in the top left corner of the frame and the pixels in one unit of the field.
     let x = 0, y = 0, scale = 1;
@@ -63,6 +63,7 @@
     function moveBy(dx, dy) {
       centre(x + dx + width / scale / 2, y + dy + height / scale / 2);
       chosen = area();
+      onMove();
     }
 
     // From the screen to the units of the field.

@@ -429,7 +429,7 @@ test('the field stops at its far edge instead of running out of coordinates', as
   for (const [deltaX, deltaY] of [[1e7, -1e7], [1e7, -1e7]]) {
     f.paper.dispatchEvent(Object.assign(new f.window.Event('wheel', { cancelable: true }), { deltaX, deltaY, deltaMode: 0, clientX: 30, clientY: 100 }));
   }
-  assert.deepEqual(at(f, 430, 340), [50000, -50000]);
+  assert.deepEqual(at(f, 430, 340), [30000, -30000]);
   f.write('edge');
   assert.ok(f.window.BoardScene.validObject(f.sent[0].changes[0].object));
 });
@@ -654,7 +654,7 @@ test('a reloaded teacher page returns to the view of the class without moving an
   assert.equal(f.label().textContent, 'second');
   assert.deepEqual(f.views, []);
   f.click('prev');
-  assert.equal(f.el('teacher-page').textContent, '', 'the hint is for students');
+  assert.ok(f.el('to-teacher').hidden, 'the way to the teacher is for students');
   f.click('toggle');
   assert.deepEqual(f.views, [split('first'), task]);
   f.board.disconnect();
@@ -672,7 +672,7 @@ test('closing or switching away from a new sheet before it is saved cancels its 
   f.click('add');
   f.click('toggle');
   f.ack();
-  assert.deepEqual(f.views, [view('first'), view('first'), task]);
+  assert.deepEqual(f.views, [view('first'), task]);
 });
 
 test('a sheet with content is removed after a question and the class goes on to its neighbour', async t => {
@@ -704,12 +704,13 @@ test('a student sees the pointer only on its sheet and reads where the teacher i
   f.reply(twoSheets);
   f.board.receive(view('second'));
   await tick();
-  const where = () => f.el('teacher-page').textContent;
+  const where = () => f.el('to-teacher').hidden ? '' : f.el('to-teacher').textContent;
   f.board.receive({ type: 'board-point', pageId: 'second', x: 5, y: 6 });
   assert.deepEqual([f.el('point').hidden, f.el('point').style.left, where()], [false, '5px', '']);
   f.click('prev');
-  assert.deepEqual([f.el('point').hidden, where()], [true, 'Учитель на листе 2']);
-  f.click('next');
+  assert.deepEqual([f.el('point').hidden, where()], [true, 'К учителю на лист 2']);
+  f.click('to-teacher');
+  assert.equal(where(), '');
   assert.ok(!f.el('point').hidden);
   f.board.receive({ type: 'board-point' });
   assert.ok(f.el('point').hidden);
@@ -717,6 +718,124 @@ test('a student sees the pointer only on its sheet and reads where the teacher i
   f.board.teacherLeft();
   assert.equal(where(), '');
   assert.deepEqual(f.sent, []);
+});
+
+const part = (x, y, w = 1600, h = 960) => ({ x, y, w, h });
+const wheel = (f, deltaX, deltaY = 0) => f.paper.dispatchEvent(Object.assign(
+  new f.window.Event('wheel', { cancelable: true }), { deltaX, deltaY, deltaMode: 0, clientX: 30, clientY: 100 }));
+const corner = f => at(f, 30, 100);
+
+test('the teacher shows the class the part of the sheet on the screen: at once, by moves and to everybody by the button', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture(t);
+  f.reply(twoSheets);
+  f.frame(800, 480);
+  wheel(f, 100);
+  t.mock.timers.runAll();
+  assert.deepEqual(f.areas, [], 'nothing before the class sees the board');
+  await f.open();
+  t.mock.timers.runAll();
+  f.areas.length = 0;
+  for (let step = 0; step < 5; step++) wheel(f, 10);
+  assert.deepEqual(f.areas, []);
+  t.mock.timers.runAll();
+  assert.deepEqual(f.areas, [{ type: 'board-area', pageId: 'first', area: part(100, 0) }]);
+  // Another frame of the teacher shows the same place, the class has nothing to do.
+  f.frame(400, 480);
+  t.mock.timers.runAll();
+  assert.equal(f.areas.length, 1);
+  f.click('gather');
+  assert.deepEqual(f.views.at(-1), view('first'));
+  assert.deepEqual(f.areas.at(-1), { type: 'board-view', pageId: 'first', area: part(100, 0) });
+  f.click('next');
+  assert.deepEqual(f.areas.at(-1), { type: 'board-view', pageId: 'second', area: part(0, 0) });
+  f.click('toggle');
+  f.areas.length = 0;
+  wheel(f, 10);
+  t.mock.timers.runAll();
+  assert.deepEqual(f.areas, []);
+});
+
+test('a student goes along with the teacher until moving the field, the button and a new view bring back', async t => {
+  const f = fixture(t, 'student');
+  const area = (x, y) => f.board.receive({ type: 'board-area', pageId: 'first', area: part(x, y) });
+  const way = () => f.el('to-teacher').hidden ? '' : f.el('to-teacher').textContent;
+  f.reply(twoSheets);
+  f.board.receive({ ...view('first'), area: part(500, 0) });
+  await tick();
+  f.frame(800, 480);
+  assert.deepEqual(corner(f), [500, 0]);
+  area(3000, 1000);
+  assert.deepEqual([corner(f), way()], [[3000, 1000], '']);
+
+  // A small move away from the teacher needs no way back.
+  wheel(f, 100);
+  assert.deepEqual([corner(f), way()], [[3200, 1000], '']);
+  wheel(f, 150);
+  assert.deepEqual([corner(f), way()], [[3500, 1000], 'К учителю']);
+  wheel(f, -150);
+  assert.equal(way(), '');
+  area(6000, 1000);
+  assert.deepEqual([corner(f), way()], [[3200, 1000], 'К учителю']);
+  f.click('to-teacher');
+  assert.deepEqual([corner(f), way()], [[6000, 1000], '']);
+  area(7000, 0);
+  assert.deepEqual(corner(f), [7000, 0]);
+
+  // On another sheet the student stays there.
+  f.click('next');
+  area(8000, 0);
+  assert.deepEqual([f.label().textContent, way()], ['second', 'К учителю на лист 1']);
+  f.click('to-teacher');
+  assert.deepEqual([corner(f), way()], [[8000, 0], '']);
+
+  f.click('show-all');
+  area(9000, 0);
+  assert.deepEqual([corner(f), way()], [[0, 0], 'К учителю']);
+  f.board.receive({ ...view('first'), area: part(9000, 0) });
+  assert.deepEqual([corner(f), way()], [[9000, 0], '']);
+  f.board.teacherLeft();
+  wheel(f, 5000);
+  assert.equal(way(), '');
+  assert.deepEqual([f.sent, f.views, f.areas], [[], [], []]);
+});
+
+test('a student who writes is not carried away, a short loss of connection brings back only what was missed', async t => {
+  const f = fixture(t, 'student');
+  f.reply(twoSheets);
+  f.board.receive({ ...view('first'), area: part(0, 0) });
+  await tick();
+  f.frame(800, 480);
+  f.write('answer');
+  f.ack();
+  f.board.receive({ type: 'board-area', pageId: 'first', area: part(4000, 0) });
+  assert.deepEqual(corner(f), [0, 0]);
+  const back = async info => {
+    f.board.disconnect();
+    f.board.connect({ shared: true, view: info });
+    await tick();
+  };
+  await back({ ...view('first'), area: part(5000, 0) });
+  assert.deepEqual([corner(f), f.el('to-teacher').hidden], [[0, 0], false]);
+  await back({ ...view('second'), area: part(6000, 0) });
+  assert.deepEqual([f.label().textContent, corner(f)], ['second', [6000, 0]]);
+});
+
+test('far from everything on the sheet there is a way back to it', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture(t);
+  f.reply(snapshot(word('went')));
+  await f.open();
+  f.frame(800, 480);
+  t.mock.timers.runAll();
+  assert.ok(f.el('lost').hidden);
+  wheel(f, 5000);
+  t.mock.timers.runAll();
+  assert.equal(f.el('lost').hidden, false);
+  f.click('lost');
+  t.mock.timers.runAll();
+  assert.ok(f.el('lost').hidden);
+  assert.deepEqual(corner(f), [0, 0]);
 });
 
 test('a student stays on the open sheet when another one is removed', async t => {

@@ -42,8 +42,7 @@ body:not(.lesson-board-split) .lesson-content:has(> #board:not([hidden])) > .les
 .board-row svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 #board-count { margin: 0 4px; font-variant-numeric: tabular-nums; }
 #board-status { color: #b45309; font-size: 12px; overflow-wrap: anywhere; }
-#board-teacher-page { color: var(--muted); font-size: 12px; }
-:is(#board-status, #board-teacher-page):empty { display: none; }
+#board-status:empty { display: none; }
 #board-lock[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: white; }
 #board-lock[aria-pressed="false"] svg:last-child, #board-lock[aria-pressed="true"] svg:first-child { display: none; }
 #board-mode { position: relative; margin-left: 4px; color: var(--purple); }
@@ -109,6 +108,30 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 /* Everything on the field is laid out in its own units and scaled as a picture, so the words wrap the same on every screen. */
 .board-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
 #board-sheet { position: absolute; }
+
+/* The way back to the teacher or to the objects, over the field. */
+.board-way {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 50%;
+  min-height: 36px;
+  padding: 7px 16px;
+  border-radius: 99px;
+  background: var(--purple);
+  box-shadow: 0 6px 18px rgb(24 24 60 / .22);
+  color: white;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.board-way:hover { background: #5232e0; }
+/* Going to an empty place is often meant, so this one only reminds. */
+#board-lost { background: white; box-shadow: 0 2px 10px rgb(24 24 60 / .14); color: var(--muted); font-weight: 500; }
+#board-lost:hover { color: var(--purple); }
+/* With the teacher there is nowhere else to go. */
+.board-following #board-lost, #board-to-teacher:not([hidden]) ~ #board-lost { display: none; }
 
 /* Shades of the board colours: --tone for ink, --paper and --edge for notes, cards and frames, --glow for the highlighter. */
 #board [data-color] { --tone: #12152f; --paper: #fff; --edge: #c9cbdd; }
@@ -199,6 +222,8 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 @media (prefers-reduced-motion: no-preference) {
   .board-paper:not(.board-dragged) #board-sheet > :not(svg, .board-editing),
   #board:not(.board-teacher) #board-point { transition: left 90ms linear, top 90ms linear; }
+  .board-following { transition: background-position 120ms linear, background-size 120ms linear; }
+  .board-following .board-canvas { transition: transform 120ms linear; }
 }
 
 /* The field of those who may change it: what the cursor does with each tool. */

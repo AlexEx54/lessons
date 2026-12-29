@@ -20,7 +20,8 @@ function fixture(t, role = 'teacher', { joined, saved = blank, options } = {}) {
   const { document } = window;
   document.getElementById('lesson-content').hidden = false;
   const el = id => document.getElementById('board-' + id);
-  const sent = [], views = [], drafts = [], requests = [], notices = [];
+  // `areas` are the parts of the sheets the teacher's page showed to the class, with a new view or by a move.
+  const sent = [], views = [], areas = [], drafts = [], requests = [], notices = [];
   const wide = new window.EventTarget();
   wide.matches = true;
   let server = saved, resizeFrame, collecting = false;
@@ -52,7 +53,12 @@ function fixture(t, role = 'teacher', { joined, saved = blank, options } = {}) {
   }
   paper.getBoundingClientRect = () => ({ left: 30, top: 100 });
   const board = window.Board.create({ api: '/api/sessions/session', role, notify: msg => notices.push(msg),
-    send(batch) { ({ 'board-view': views, 'board-draft': drafts }[batch.type] ?? sent).push(structuredClone(batch)); return true; },
+    send(message) {
+      const { area, ...rest } = structuredClone(message);
+      if (area) areas.push({ type: rest.type, pageId: rest.pageId, area });
+      if (rest.type !== 'board-area') ({ 'board-view': views, 'board-draft': drafts }[rest.type] ?? sent).push(rest);
+      return true;
+    },
     place: window.BoardInLesson.create({ onModeChange() {} }), ...options });
   board.connect(joined);
   const click = id => el(id).click();
@@ -74,7 +80,7 @@ function fixture(t, role = 'teacher', { joined, saved = blank, options } = {}) {
   function others(...changes) {
     board.receive({ type: 'board-changed', revision: ++revision, changes });
   }
-  return { window, document, el, paper, board, requests, sent, views, drafts, notices, click, tool, type, write, ack, others,
+  return { window, document, el, paper, board, requests, sent, views, areas, drafts, notices, click, tool, type, write, ack, others,
     // What the camera has done: the scale and the field point in the corner of the frame.
     camera() {
       const [left, top, scale] = el('sheet').parentElement.style.transform.match(/-?[\d.]+(e-?\d+)?/g).map(Number);

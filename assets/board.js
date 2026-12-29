@@ -1,13 +1,14 @@
 /* The board of a lesson or a free one: its sheets and what the others are shown.
-   The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -camera, -pointer,
+   The parts are in the files next to this one: -scene (content), -sync (saving), -view (drawing), -camera, -follow, -pointer,
    and for those who may change it -toolbar, -gestures, -eraser, -selection, -editor, -images, -keyboard and -history. */
 (() => {
   'use strict';
 
   const { HOME, MAX_PAGES, MAX_OBJECTS, newId } = window.BoardScene;
-  const { freePlace, overview } = window.BoardGeometry;
+  const { freePlace, overlap, overview } = window.BoardGeometry;
   // One press on «+» or «−».
   const ZOOM_STEP = Math.SQRT2;
+  const SIGHT_DELAY_MS = 250;
   // Room for a few words.
   const LABEL = { w: 320, h: 80 };
 
@@ -27,12 +28,12 @@
     const sheet = byId('sheet');
     const status = byId('status'), retry = byId('retry'), reload = byId('reload');
     const prev = byId('prev'), next = byId('next'), add = byId('add'), remove = byId('remove-page'), lock = byId('lock');
+    const gather = byId('gather'), lost = byId('lost');
     const paper = board.querySelector('.board-paper');
     // The open sheet by its ID and its current place among the others.
     let openPage, index = startsOnLast ? Infinity : 0;
-    // What the viewer last heard from the teacher, for a student who looks at another sheet.
-    let teacherPage = null;
-    let presentedView, requestedPage, shownPage, viewError;
+    // What the class was shown last.
+    let presentedView, requestedPage, shownPage, viewError, sightTimer;
     // The areas of the sheets the viewer has left, by their ID.
     const areas = new Map();
     // A page that has been connected knows its own view better than the server.
@@ -41,18 +42,40 @@
     const sync = window.BoardSync.create({ api, role, send,
       beforeLoad: () => tools.settle(), onChange: refresh });
     const page = () => sync.visible[index];
+    const numberOf = pageId => sync.pages.findIndex(item => item.id === pageId) + 1;
     const imagesUrl = `${api}/board/images`;
     const view = window.BoardView.create({ sheet, imageUrl: asset => `${imagesUrl}/${asset}?role=${role}` });
-    const camera = window.BoardCamera.create(paper, { onChange: () => tools.follow() });
+    const camera = window.BoardCamera.create(paper, {
+      onChange() {
+        tools.follow();
+        follower.refresh();
+        watchSight();
+      },
+      onMove() {
+        follower.leave();
+        if (teacher) guide.moved();
+      },
+    });
+    const guide = window.BoardFollow.createGuide({ camera, send, presented: () => !board.hidden && presentedView?.pageId });
+    const follower = window.BoardFollow.createFollower({ frame: paper, camera, button: byId('to-teacher'), openPage: () => openPage, numberOf });
     byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / ZOOM_STEP));
     byId('zoom-in').addEventListener('click', () => camera.zoomBy(ZOOM_STEP));
-    byId('show-all').addEventListener('click', showAll);
+    for (const id of ['show-all', 'lost']) byId(id).addEventListener('click', () => { follower.leave(); showAll(); });
+    byId('to-teacher').addEventListener('click', () => {
+      follower.join();
+      if (follower.pageId === openPage) follower.look();
+      else select(numberOf(follower.pageId) - 1);
+    });
+    gather.addEventListener('click', () => {
+      present();
+      notify('Ученики видят то же место, что и вы.');
+    });
     const pointer = window.BoardPointer.create({ spot: byId('point'), send });
     // A student only watches the teacher's pointer.
     const hidePointer = () => { if (teacher) pointer.hide(); };
     // The sheets, the lock and the pointer stay with the teacher.
     board.classList.toggle('board-teacher', teacher);
-    add.hidden = remove.hidden = lock.hidden = byId('tool-point').hidden = !teacher;
+    add.hidden = remove.hidden = lock.hidden = gather.hidden = byId('tool-point').hidden = !teacher;
     byId('image').hidden = !canAddImages;
     const tools = createTools();
 
@@ -84,8 +107,15 @@
           if (!enough) notify('На листе слишком много объектов. Добавьте новый лист.');
           return enough;
         },
-        preview: changes => sync.preview(onPage(changes)),
-        edit: changes => sync.edit(onPage(changes)),
+        // Whoever works on the board stays where the work is.
+        preview(changes) {
+          if (changes.length) follower.leave();
+          sync.preview(onPage(changes));
+        },
+        edit(changes) {
+          follower.leave();
+          sync.edit(onPage(changes));
+        },
         remember(before, after) { history.record(page().id, before, after); refreshTools(); },
         commit(changes) {
           const before = saved();
@@ -192,8 +222,7 @@
       remove.disabled = !sync.editable() || (count === 1 && !page().objects.length);
       remove.title = count === 1 ? 'Очистить лист' : 'Удалить лист';
       remove.setAttribute('aria-label', remove.title);
-      const teacherIndex = sync.pages.findIndex(item => item.id === teacherPage);
-      byId('teacher-page').textContent = teacherIndex < 0 || teacherIndex === index ? '' : `Учитель на листе ${teacherIndex + 1}`;
+      follower.refresh();
       const { connected, loading, readError, writeError } = sync;
       const error = readError || viewError || writeError;
       const unsaved = sync.unsaved();
@@ -204,7 +233,7 @@
         // A closed board has no status line in sight.
         if (message && connected && board.hidden && (unsaved || viewError)) notify(message);
       }
-      lock.disabled = !connected;
+      lock.disabled = gather.disabled = !connected;
       lock.setAttribute('aria-pressed', String(sync.locked));
       lock.title = sync.locked ? 'Разрешить ученикам рисовать' : 'Запретить ученикам рисовать';
       retry.hidden = !connected || loading || !error;
@@ -227,15 +256,27 @@
     }
 
     function showAll() {
-      if (page()) camera.fit(overview(page().objects.map(view.bounds)));
+      if (!page()) return;
+      camera.fit(overview(page().objects.map(view.bounds)));
+      if (teacher) guide.moved();
     }
 
-    // A sheet opens where it was left, for the first time it is shown whole.
+    // A sheet opens where the teacher is or where it was left, for the first time it is shown whole.
     function look() {
       if (shownPage) areas.set(shownPage, camera.chosen);
       shownPage = page().id;
-      if (areas.has(shownPage)) camera.fit(areas.get(shownPage));
+      const area = follower.areaOf(shownPage) ?? areas.get(shownPage);
+      if (area) camera.fit(area);
       else showAll();
+    }
+
+    // Far from everything on the sheet the viewer is offered the way back.
+    function watchSight() {
+      sightTimer ??= window.setTimeout(() => {
+        sightTimer = null;
+        const objects = page()?.objects ?? [], area = camera.area();
+        lost.hidden = !objects.length || objects.some(object => overlap(area, view.bounds(object)));
+      }, SIGHT_DELAY_MS);
     }
 
     // Called after every change of the board: made here, received or saved.
@@ -249,9 +290,12 @@
       if (page()) render();
       tools.refresh();
       update();
+      watchSight();
       // The class follows to a new sheet as soon as the server knows it.
       if (teacher && !board.hidden && sync.isSaved(page()?.id) && page().id !== presentedView?.pageId) present();
     }
+
+    const isPresented = ({ mode, pageId }) => pageId === presentedView?.pageId && mode === presentedView.mode;
 
     function present(reconnect = false) {
       if (!teacher || !sync.connected) return;
@@ -266,7 +310,8 @@
       if (sync.ready && !sync.isSaved(pageId)) return;
       const { mode } = place;
       const message = { type: 'board-view', mode, pageId };
-      if (reconnect && pageId === presentedView?.pageId && mode === presentedView.mode) message.restore = true;
+      if (sync.ready) message.area = guide.area();
+      if (reconnect && isPresented(message)) message.restore = true;
       if (send(message)) presentedView = { mode, pageId };
     }
 
@@ -276,13 +321,17 @@
     function receive(message) {
       if (message.type === 'board-view') {
         if (teacher) return;
-        teacherPage = message.pageId ?? null;
         pointer.clear();
-        if (message.mode === 'task') close();
+        presentedView = message.mode === 'task' ? null : message;
+        follower.join();
+        follower.move(presentedView);
+        if (!presentedView) close();
         else {
           place.offer(true);
           open(message.mode, message.pageId);
         }
+      } else if (message.type === 'board-area') {
+        follower.move(message);
       } else if (message.type === 'board-point') {
         pointer.receive(message);
       } else if (message.type === 'board-lock') {
@@ -308,11 +357,14 @@
       requestedPage = null;
       index = pageIndex;
       openPage = sync.pages[index].id;
-      present();
       refresh();
     }
-    prev.addEventListener('click', () => select(index - 1));
-    next.addEventListener('click', () => select(index + 1));
+    function turn(step) {
+      follower.leave();
+      select(index + step);
+    }
+    prev.addEventListener('click', () => turn(-1));
+    next.addEventListener('click', () => turn(1));
     add.addEventListener('click', () => {
       tools.leavePage();
       openPage = newId();
@@ -373,19 +425,25 @@
     return {
       close, receive,
       teacherLeft() {
-        teacherPage = null;
+        follower.move(null);
         pointer.clear();
-        update();
       },
       connect(info) {
         const view = info?.view;
-        if (!teacher) teacherPage = view?.pageId ?? null;
         sync.connect(Boolean(info?.locked));
         place.offer(teacher || Boolean(info?.shared));
         // A board that is not read yet shows its sheet to the others right after that.
         if (teacher && sync.ready && (!board.hidden || presentedView)) present(info?.shared);
         if (sync.ready || !board.hidden) sync.load();
-        if (view && !(teacher && connectedBefore)) {
+        // The page of a teacher that was opened again goes back to what the class is looking at.
+        if (teacher && view?.area && !connectedBefore) areas.set(view.pageId, view.area);
+        // After a short loss of connection only what was missed is shown.
+        const known = connectedBefore && (teacher || (view && isPresented(view)));
+        if (!teacher) {
+          if (!known) follower.join();
+          follower.move(view ?? null);
+        }
+        if (view && !known) {
           // The class already looks at it, there is nothing to present.
           presentedView = view;
           open(view.mode, view.pageId);

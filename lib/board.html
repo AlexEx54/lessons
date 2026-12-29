@@ -28,6 +28,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3" stroke-dasharray="3.2 3.2"/><rect x="6.5" y="8" width="5" height="5" rx="1"/><circle cx="15.5" cy="14" r="2.5"/></svg>
       </button>
     </div>
+    <button type="button" id="board-gather" aria-label="Собрать всех здесь" title="Собрать всех здесь: ученики увидят то же место">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2.5V6M12 6l-1.8-1.6M12 6l1.8-1.6M12 21.5V18M12 18l-1.8 1.6M12 18l1.8 1.6M2.5 12H6M6 12l-1.6-1.8M6 12l-1.6 1.8M21.5 12H18M18 12l1.6-1.8M18 12l1.6 1.8"/></svg>
+    </button>
     <button type="button" id="board-mode" aria-label="Показать рядом с заданием">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <rect x="2" y="4" width="20" height="16" rx="3"/>
@@ -35,12 +38,13 @@
       </svg>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
     </button>
-    <span id="board-teacher-page"></span>
     <span id="board-status" role="status"></span>
     <button id="board-retry" type="button" hidden>Повторить</button>
     <button id="board-reload" type="button" hidden>Загрузить сохранённую версию</button>
   </div>
   <div class="board-paper" id="board-paper" tabindex="-1">
+    <button type="button" class="board-way" id="board-to-teacher" hidden></button>
+    <button type="button" class="board-way" id="board-lost" hidden>Здесь пусто. Показать всё</button>
     <div class="board-canvas">
       <div id="board-sheet" role="group" aria-label="Лист доски"></div>
       <textarea id="board-editor" aria-label="Текст на доске" spellcheck="false" hidden></textarea>

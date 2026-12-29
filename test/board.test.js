@@ -461,6 +461,32 @@ test('students change an open board until the teacher locks it, the lock stays f
   assert.equal((await back.next()).type, 'board-saved');
 });
 
+test('the class hears which part of the sheet the teacher shows, a latecomer joins there', async t => {
+  const { lesson, base, connect } = await fixture(t);
+  const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
+  const guest = invite.headers.get('set-cookie').split(';')[0];
+  const owner = await connect();
+  const viewer = await connect('student', guest);
+  const area = (x, pageId = 'first') => ({ type: 'board-area', pageId, area: { x, y: -20, w: 1600, h: 960 } });
+  const shown = { ...show('first'), area: area(0).area };
+  owner.send(area(5));
+  owner.send(shown);
+  assert.deepEqual(await owner.next(), shown);
+  assert.deepEqual(await viewer.next(), shown, 'nothing before the board is open');
+  owner.send(area(300));
+  owner.send(area(400, 'second'));
+  assert.deepEqual(await viewer.next(), area(300));
+  for (const invalid of [{ ...area(1), extra: 1 }, { ...area(1), area: { x: 1, y: 1, w: 5 } }, { ...area(1), area: { ...area(1).area, z: 1 } },
+    { ...area(1), area: { ...area(1).area, w: 0 } }, { type: 'board-area', pageId: 'first' }, { ...shown, area: null }]) {
+    owner.send(invalid);
+    assert.equal((await owner.next()).type, 'board-error', JSON.stringify(invalid));
+  }
+  viewer.send(area(1));
+  assert.equal((await viewer.next()).type, 'board-error');
+  const { snapshot } = await connect('student', guest);
+  assert.deepEqual(snapshot.board.view, { mode: 'board', pageId: 'first', area: area(300).area });
+});
+
 test('the pointer reaches the class of an open board and only the teacher moves it', async t => {
   const { lesson, base, board, connect } = await fixture(t);
   const invite = await fetch(base + lesson.sessionInvitePath, { redirect: 'manual' });
