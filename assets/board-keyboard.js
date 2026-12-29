@@ -6,9 +6,9 @@
   const { overlap } = window.BoardGeometry;
   const TOOL_KEYS = { KeyV: 'select', KeyL: 'point', KeyP: 'pen', KeyH: 'marker', KeyE: 'erase', KeyT: 'text', KeyC: 'card', KeyN: 'note', KeyF: 'frame', KeyS: 'stick' };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  // Copied objects keep their form between sheets, tabs and boards.
   // How far an arrow moves the field, in pixels.
   const PAN_PX = 80;
+  // Copied objects keep their form between sheets, tabs and boards.
   const CLIPBOARD_TYPE = 'application/x-easyclass-board';
 
   // `origin` tells one board from another.
