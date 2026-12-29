@@ -96,10 +96,9 @@
 
     function render(stash) {
       locked = stash.locked;
-      const isGroup = stash.learners[0]?.name !== null;
       const { icon: name, label, title } = LOCK[locked];
       lock.innerHTML = icon(name);
-      lock.append(label(isGroup));
+      lock.append(label(stash.isGroup));
       lock.title = title;
       lock.classList.toggle('stash__lock--open', !locked);
       progress.hidden = !stash.cards.length;

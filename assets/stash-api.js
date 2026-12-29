@@ -1,4 +1,5 @@
-/* The requests of «Копилка» of one class. Every failure ends as an Error with words for the reader. */
+/* The requests of «Копилка» of one class. Every failure ends as an Error with words for the reader and,
+   if the server answered, its `status`. */
 (() => {
   'use strict';
 
@@ -17,7 +18,7 @@
             : body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
       } catch { throw new Error(failure); }
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || failure);
+      if (!response.ok) throw Object.assign(new Error(payload.error || failure), { status: response.status });
       return payload;
     }
 

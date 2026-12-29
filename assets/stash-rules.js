@@ -33,7 +33,7 @@
   //   missing  — nothing until it has both a word and something to ask it by;
   //   learning — asks it when its day comes;
   //   learned  — nothing more.
-  // `progress` is one student's: { step, dueOn }.
+  // `progress` is one student's: { step, dueOn, isNew }.
   function stateOf({ text, note, picture, repeats, progress }) {
     if (!isWord(text)) return 'text';
     if (!repeats) return 'off';
@@ -48,8 +48,8 @@
   }
   const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 
-  // A new word is asked from the next day on.
-  const firstProgress = createdAt => ({ step: 0, dueOn: addDays(createdAt.slice(0, 10), STEPS[0]) });
+  // A new word is asked from the next day on. `isNew` stays until the first answer.
+  const firstProgress = createdAt => ({ step: 0, dueOn: addDays(createdAt.slice(0, 10), STEPS[0]), isNew: true });
   // A forgotten word starts over.
   function nextProgress({ step }, remembered, day) {
     const next = remembered ? step + 1 : 0;

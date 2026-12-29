@@ -65,8 +65,8 @@ test('the stash is locked for the students until the teacher opens it', async t 
   const { asTeacher, as, student } = await fixture(t);
   const asStudent = as(await student());
   await asTeacher('POST', '', { cards: [{ text: 'rain' }] });
-  const { locked, canAdd, cards: [rain], learners } = await asStudent('GET');
-  assert.deepEqual([locked, canAdd, rain.editable, learners, rain.mistakes], [true, false, false, undefined, undefined]);
+  const { isGroup, locked, canAdd, cards: [rain], learners } = await asStudent('GET');
+  assert.deepEqual([isGroup, locked, canAdd, rain.editable, learners, rain.mistakes], [false, true, false, false, undefined, undefined]);
   assert.equal((await asStudent('POST', '', { cards: [{ text: 'wind' }] })).status, 403);
   assert.equal((await asStudent('POST', '/pictures', form(await png('#3366cc')))).status, 403);
   assert.equal((await asStudent('PATCH', '', { locked: false })).status, 403);
@@ -132,8 +132,8 @@ test('in a group the cards of the teacher are for everybody, the cards of a stud
   await masha('POST', '', { cards: [{ text: 'own' }] });
   assert.deepEqual(texts(await masha('GET')), ['own', 'common']);
   assert.deepEqual(texts(await petya('GET')), ['common']);
-  const { cards: [own, common] } = await asTeacher('GET');
-  assert.deepEqual([own.studentName, common.studentName], ['Маша', null]);
+  const { isGroup, cards: [own, common] } = await asTeacher('GET');
+  assert.deepEqual([isGroup, own.studentName, common.studentName], [true, 'Маша', null]);
   assert.deepEqual((await masha('GET')).cards.map(card => card.editable), [true, false]);
   assert.equal((await masha('PATCH', `/${common.id}`, { text: 'changed' })).status, 403);
   assert.equal((await masha('DELETE', '', { ids: [common.id] })).status, 403);
@@ -151,7 +151,7 @@ test('a remembered word comes back later each time, a forgotten one the next day
   const read = async (ask = asStudent) => Object.fromEntries((await ask('GET')).cards.map(card => [card.text, card]));
   const answer = async (word, remembered, day = today()) => asStudent('POST', `/${(await read())[word].id}/answer`, { remembered, day });
   // A new word waits for the next day.
-  assert.deepEqual((await answer('rain', true)).progress, { step: 0, dueOn: Rules.addDays(today(), 1) });
+  assert.deepEqual((await answer('rain', true)).progress, { step: 0, dueOn: Rules.addDays(today(), 1), isNew: true });
   age(db, 3);
   assert.deepEqual((await answer('rain', true)).progress, { step: 1, dueOn: Rules.addDays(today(), 3) });
   // The same answer sent again changes nothing.

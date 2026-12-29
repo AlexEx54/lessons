@@ -15,16 +15,17 @@ const card = fields => ({ id: 'card', text: 'rain', note: '', picture: null, cre
   repeats: true, progress: { step: 0, dueOn: today }, mistakes: 0, ...fields });
 const learner = { name: null, learning: 1, learned: 0, lastReview: null };
 
-function fixture(t, { role = 'teacher', cards = [], sessionId = 'lesson', locked = true, learners = [learner] } = {}) {
+function fixture(t, { role = 'teacher', isGroup = false, cards = [], sessionId = 'lesson', locked = true, learners = [learner] } = {}) {
   const { window } = new JSDOM('<main></main>', { runScripts: 'outside-only' });
   t.after(() => window.close());
   const requests = [], notices = [];
-  const server = { cards, locked, fail: null, result: { added: 1, completed: 0, known: 0 } };
+  const server = { cards, locked, fail: null, deleted: [], result: { added: 1, completed: 0, known: 0 } };
   window.fetch = async (url, { method, body } = {}) => {
     if (method !== 'GET') requests.push([method, url, body instanceof window.FormData ? Object.fromEntries(body) : body && JSON.parse(body)]);
+    if (server.deleted.some(id => url.includes(`/${id}/`))) return { ok: false, status: 404, json: async () => ({ error: 'Карточка не найдена.' }) };
     if (server.fail && method !== 'GET') return { ok: false, json: async () => ({ error: server.fail }) };
     return { ok: true, json: async () => method === 'GET'
-      ? structuredClone({ locked: server.locked, canAdd: role === 'teacher' || !server.locked, cards: server.cards, ...(role === 'teacher' ? { learners } : {}) })
+      ? structuredClone({ isGroup, locked: server.locked, canAdd: role === 'teacher' || !server.locked, cards: server.cards, ...(role === 'teacher' ? { learners } : {}) })
       : server.result };
   };
   window.HTMLFormElement.prototype.requestSubmit ??= function submit() { this.dispatchEvent(new window.Event('submit', { cancelable: true })); };
@@ -62,7 +63,7 @@ test('words and pictures of the board become cards, everything else stays there'
 });
 
 test('the list goes by lessons, words are shown as text and only own cards can be changed', async t => {
-  const f = fixture(t, { role: 'student', locked: false, cards: [
+  const f = fixture(t, { role: 'student', isGroup: true, locked: false, cards: [
     card({ id: 'own', text: '<img src=x>', studentName: 'Маша' }),
     card({ id: 'common', text: 'wind', note: 'ветер', editable: false, studentName: null, lesson, progress: { step: 2, dueOn: today } }),
     card({ id: 'picture', text: '', picture: 'a.webp', lesson, studentName: 'Маша' }),
@@ -83,9 +84,13 @@ test('the list goes by lessons, words are shown as text and only own cards can b
   f.$('.stash__search').value = 'снег';
   f.$('.stash__search').dispatchEvent(new f.window.Event('input'));
   assert.match(f.$('.stash__list').textContent, /Такого слова в копилке нет/);
-  const teacher = fixture(t, { cards: [card({ studentName: 'Маша' }), card({ id: 'two', studentName: null })], learners: [{ ...learner, name: 'Маша' }] });
+  const teacher = fixture(t, { isGroup: true, cards: [card({ studentName: 'Маша' }), card({ id: 'two', studentName: null })], learners: [{ ...learner, name: 'Маша' }] });
   await teacher.stash.refresh();
   assert.deepEqual(teacher.texts('.stash__card small'), ['Маша']);
+  // A group is known to be one before it has any students.
+  const empty = fixture(t, { isGroup: true, locked: false, learners: [] });
+  await empty.stash.refresh();
+  assert.equal(empty.$('.stash__lock').textContent, 'Ученики тоже добавляют слова');
 });
 
 test('a locked stash is only read by a student, the teacher opens it with the lock', async t => {
@@ -271,6 +276,29 @@ test('many cards are deleted at once', async t => {
   assert.equal(f.$('.stash__chosen').hidden, true);
 });
 
+test('the focus stays on its control when the list is drawn again', async t => {
+  const f = fixture(t, { cards: [card({ id: 'a', note: 'дождь' }), card({ id: 'b', text: 'wind', note: 'ветер', lesson })] });
+  await f.stash.refresh();
+  const focused = () => f.window.document.activeElement;
+  const press = async node => { node.focus(); node.click(); await tick(); };
+  await press(f.$('[title="Не повторять"]'));
+  assert.equal(focused().title, 'Не повторять');
+  await press(f.$('[title="Изменить"]'));
+  await press(f.$('.stash__card .stash__cancel'));
+  assert.equal(focused().title, 'Изменить');
+  await press(focused());
+  await f.submit('raining', '', f.$('.stash__card .stash__form'));
+  assert.equal(focused().title, 'Изменить');
+  f.$('.stash__choose').click();
+  await press(f.$('.stash__card input'));
+  assert.deepEqual([focused().getAttribute('aria-label'), focused().checked], ['Выбрать «rain»', true]);
+  await press(f.$('.stash__all input'));
+  assert.deepEqual([focused().getAttribute('aria-label'), focused().checked], ['Выбрать все: 2 декабря', false]);
+  f.$('.stash__search').focus();
+  await f.stash.refresh();
+  assert.equal(focused(), f.$('.stash__search'));
+});
+
 const vocabulary = () => ['rain дождь', 'wind ветер', 'sun солнце', 'snow снег'].map((pair, index) => {
   const [text, note] = pair.split(' ');
   return card({ id: text, text, note, progress: { step: index ? 5 : 0, dueOn: index < 2 ? today : '2099-01-01' } });
@@ -328,9 +356,35 @@ test('a review asks the due words, repeats the mistakes and keeps the answers', 
   assert.equal(f.dialog(), null);
 });
 
+test('a forgotten word comes back the next day however many new ones wait', t => {
+  const { window } = fixture(t);
+  const day = count => Rules.addDays(today, count);
+  const cards = Array.from({ length: 40 }, (_, index) => card({ id: `new${index}`, text: `new${index}`, note: `новое ${index}`,
+    progress: { step: 0, dueOn: day(-30), isNew: true } }));
+  cards.push(card({ id: 'forgotten', text: 'rain', note: 'дождь', progress: Rules.nextProgress({ step: 3 }, false, day(-1)) }),
+    card({ id: 'late', text: 'wind', note: 'ветер', progress: { step: 2, dueOn: day(-3) } }));
+  assert.deepEqual([...window.StashReview.due(cards)].slice(0, 3).map(({ id }) => id), ['late', 'forgotten', 'new0']);
+});
+
+test('a card deleted during the review does not hold the other answers', async t => {
+  const cards = vocabulary().map(item => ({ ...item, progress: { step: 1, dueOn: today } }));
+  const f = fixture(t, { role: 'student', cards });
+  await f.stash.refresh();
+  f.$('.stash__review').click();
+  f.server.deleted = ['rain'];
+  const dialog = f.dialog();
+  for (const { text } of cards) {
+    [...dialog.querySelectorAll('.stash-review__options button')].find(button => button.textContent === text).click();
+    dialog.querySelector('.stash-review__result button').click();
+  }
+  await tick();
+  assert.deepEqual(f.requests.map(([, url]) => url.match(/stash\/(\w+)\/answer/)[1]), ['rain', 'wind', 'sun', 'snow']);
+  assert.equal(dialog.querySelector('.stash-review__problem').textContent, '');
+});
+
 test('the steps grow while the word is remembered', () => {
   let progress = Rules.firstProgress('2026-12-31T20:00:00Z');
-  assert.deepEqual(progress, { step: 0, dueOn: '2027-01-01' });
+  assert.deepEqual(progress, { step: 0, dueOn: '2027-01-01', isNew: true });
   const days = [];
   while (progress.dueOn) {
     const next = Rules.nextProgress(progress, true, progress.dueOn);

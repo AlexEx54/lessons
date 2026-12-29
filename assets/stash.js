@@ -20,6 +20,8 @@
     let stash = null, editedId = null, chosen = null, requested = 0;
     // The groups the reader opened or closed; the others keep to the rule «the latest one is open».
     const opened = new Map();
+    // The control of the list that gets the focus back once the list is drawn again.
+    let focusKey = null;
 
     const root = element('div', 'stash stash--loading'), main = element('div', 'stash__main'), status = element('p', 'stash__status', { textContent: 'Загружаем копилку…' });
     status.setAttribute('role', 'status');
@@ -82,7 +84,7 @@
     }
     async function change(card, fields) {
       await api.change(card.id, fields);
-      editedId = null;
+      stopEditing(card.id);
       await refresh();
     }
     async function remove(ids, question) {
@@ -115,8 +117,8 @@
       editedId = null;
       renderList();
     }
-    function checkbox(label, ids) {
-      const input = element('input', '', { type: 'checkbox', checked: ids.every(id => chosen.has(id)) });
+    function checkbox(key, label, ids) {
+      const input = control(key, element('input', '', { type: 'checkbox', checked: ids.every(id => chosen.has(id)) }));
       input.setAttribute('aria-label', label);
       input.addEventListener('change', () => {
         ids.forEach(id => input.checked ? chosen.add(id) : chosen.delete(id));
@@ -125,8 +127,19 @@
       return input;
     }
 
+    // Marks a control that can be found again after the list is drawn anew.
+    function control(key, node) {
+      node.dataset.key = key;
+      return node;
+    }
+    // The focus returns to the pencil of the card that was being edited.
+    function stopEditing(id) {
+      if (editedId === id) focusKey = `edit:${id}`;
+      editedId = null;
+    }
+
     function ownerLabel(card) {
-      if (card.studentName === undefined) return '';
+      if (!stash.isGroup) return '';
       if (teacher) return card.studentName ?? '';
       return card.studentName ? '' : 'От учителя';
     }
@@ -149,11 +162,9 @@
     }
 
     function repeatButton(card) {
-      const button = iconButton('repeat', card.repeats ? 'Не повторять' : 'Повторять', async () => {
-        button.disabled = true;
+      const button = control(`repeat:${card.id}`, iconButton('repeat', card.repeats ? 'Не повторять' : 'Повторять', async () => {
         try { await change(card, { repeats: !card.repeats }); } catch (error) { notify(error.message); }
-        button.disabled = false;
-      });
+      }));
       button.classList.toggle('stash__icon--off', !card.repeats);
       return button;
     }
@@ -161,8 +172,8 @@
       const node = element('div', 'stash__tools');
       if (teacher && !['text', 'missing'].includes(stateOf(card))) node.append(repeatButton(card));
       node.append(
-        iconButton('edit', 'Изменить', () => { editedId = card.id; renderList(); list.querySelector('.stash__form textarea').focus(); }),
-        iconButton('remove', 'Удалить', () => remove([card.id], card.text ? `Удалить «${card.text}» из копилки?` : 'Удалить картинку из копилки?')),
+        control(`edit:${card.id}`, iconButton('edit', 'Изменить', () => { editedId = card.id; renderList(); list.querySelector('.stash__form textarea').focus(); })),
+        control(`remove:${card.id}`, iconButton('remove', 'Удалить', () => remove([card.id], card.text ? `Удалить «${card.text}» из копилки?` : 'Удалить картинку из копилки?'))),
       );
       return node;
     }
@@ -171,11 +182,11 @@
       const item = element('li', 'stash__card');
       if (card.id === editedId) {
         const form = window.StashForm.create({ submitLabel: 'Сохранить', card, submit: fields => change(card, fields),
-          cancel: () => { editedId = null; renderList(); } });
+          cancel: () => { stopEditing(card.id); renderList(); } });
         item.append(form.node);
         return item;
       }
-      if (chosen) item.append(checkbox(`Выбрать «${card.text || 'картинку'}»`, [card.id]));
+      if (chosen) item.append(checkbox(`choose:${card.id}`, `Выбрать «${card.text || 'картинку'}»`, [card.id]));
       if (card.picture) {
         const source = api.pictureUrl(card.picture);
         const link = element('a', 'stash__picture', { href: source, target: '_blank', rel: 'noopener' });
@@ -202,12 +213,12 @@
     }
     function renderGroup({ key, title, date, picture, cards }, isOpen) {
       const node = element('details', 'stash__group', { open: isOpen });
-      const summary = groupTitle(title, { aside: [date, words(cards.length)].filter(Boolean).join(' · '), picture });
+      const summary = control(`group:${key}`, groupTitle(title, { aside: [date, words(cards.length)].filter(Boolean).join(' · '), picture }));
       summary.addEventListener('click', () => { opened.set(key, !node.open); });
       const items = element('ul', '');
       if (chosen) {
         const label = element('label', 'stash__all');
-        label.append(checkbox(`Выбрать все: ${title}`, cards.map(({ id }) => id)), 'Выбрать все');
+        label.append(checkbox(`all:${key}`, `Выбрать все: ${title}`, cards.map(({ id }) => id)), 'Выбрать все');
         node.append(summary, label, items);
       } else node.append(summary, items);
       items.append(...cards.map(renderCard));
@@ -215,6 +226,8 @@
     }
 
     function renderList() {
+      const key = focusKey ?? (list.contains(document.activeElement) ? document.activeElement.dataset.key : null);
+      focusKey = null;
       const query = searchKey(search.value.trim());
       const found = stash.cards.filter(({ text, note }) => searchKey(`${text} ${note}`).includes(query));
       const groups = new Map();
@@ -229,6 +242,7 @@
       list.replaceChildren(...ordered.map((group, index) =>
         renderGroup(group, Boolean(query) || (opened.get(group.key) ?? (index === 0 && group !== learned)))));
       if (query && !found.length) list.append(element('p', 'stash__status', { textContent: 'Такого слова в копилке нет.' }));
+      if (key) [...list.querySelectorAll('[data-key]')].find(node => node.dataset.key === key)?.focus({ preventScroll: true });
       choose.hidden = Boolean(chosen);
       chosenBar.show();
     }

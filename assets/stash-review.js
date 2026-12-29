@@ -27,13 +27,14 @@
     return all.filter(word => word.key !== key && !(meaning && word.meaning === meaning));
   };
 
-  // The cards to ask today, those that waited longest first. A word without three others to choose from is not asked.
+  // The cards to ask today, those that waited longest first. New words wait for the ones already being learned, or in a
+  // large stash a forgotten word would come back only after all of them. A word without three others to choose from is not asked.
   function due(cards) {
     const day = today(), waiting = cards.filter(card => Rules.isDue(card, day));
     if (!waiting.length) return [];
     const all = vocabulary(cards);
     return waiting.filter(card => othersFor(card, all).length >= OTHERS)
-      .sort((a, b) => a.progress.dueOn.localeCompare(b.progress.dueOn));
+      .sort((a, b) => Boolean(a.progress.isNew) - Boolean(b.progress.isNew) || a.progress.dueOn.localeCompare(b.progress.dueOn));
   }
 
   // Phrases go with phrases and single words with single ones, or the length would tell the answer.
@@ -59,7 +60,10 @@
       saving = saving.then(async () => {
         while (unsaved.length) {
           const [{ id, remembered, day }] = unsaved;
-          try { await api.answer(id, remembered, day); } catch (error) { return error.message; }
+          try { await api.answer(id, remembered, day); } catch (error) {
+            // A card deleted meanwhile needs no answer and must not hold the others.
+            if (error.status !== 404) return error.message;
+          }
           unsaved.shift();
         }
         return '';
