@@ -27,8 +27,9 @@
     return { x, y, points: kept.flatMap(point => [round(Math.max(point.x - x, 0)), round(Math.max(point.y - y, 0))]) };
   }
 
-  // A smooth curve through the middles between neighbouring points.
-  function outline(points) {
+  // A smooth curve through the middles between neighbouring points, in the units of the field.
+  function outline({ x: left, y: top, points: local }) {
+    const points = local.map((value, i) => round(value + (i % 2 ? top : left)));
     let path = `M${points[0]} ${points[1]}`;
     // A dot is a line of no length with round ends.
     if (points.length === 2) return path + 'h0.01';

@@ -107,7 +107,8 @@ body:not(.lesson-board-split) #board-mode svg:last-child,
 .board-panning .board-canvas { pointer-events: none; }
 /* Everything on the field is laid out in its own units and scaled as a picture, so the words wrap the same on every screen. */
 .board-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
-#board-sheet { position: absolute; }
+/* The objects do not need the scale. A value of their own spares counting all their styles anew on every step of a zoom. */
+#board-sheet { --board-scale: 1; position: absolute; }
 
 /* The way back to the teacher or to the objects, over the field. */
 .board-way {

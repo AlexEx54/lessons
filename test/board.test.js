@@ -321,7 +321,8 @@ test('the server writes changes by the same rules as the pages show them', t => 
   // The same long sequence in every run.
   let seed = 7;
   const pick = list => list[(seed = seed * 48271 % 2147483647) % list.length];
-  let pages = readBoard(lesson.id, db).pages;
+  const start = readBoard(lesson.id, db).pages, all = [];
+  let pages = start;
   for (let step = 0; step < 400; step++) {
     const pageId = pick(['first', 'second', 'third']), objectId = pick(['a', 'b', 'c', 'd']);
     const known = pages.some(page => page.id === pageId);
@@ -333,8 +334,10 @@ test('the server writes changes by the same rules as the pages show them', t => 
     }[pick(['put', 'put', 'put', 'set', 'set', 'remove', pick(['page', 'set'])])]();
     applyBoardEdit(access, edit(change), db);
     pages = Scene.apply(pages, [change]);
+    all.push(change);
     assert.deepEqual(readBoard(lesson.id, db), { revision: step + 1, pages }, JSON.stringify(change));
   }
+  assert.deepEqual(Scene.apply(start, all), pages, 'one batch leads to the same state');
 });
 
 test('boards saved as a whole keep their sheets and the order of objects when they are moved into rows', () => {
@@ -365,6 +368,11 @@ test('the changes between two states always lead from one to the other', () => {
   assert.deepEqual(changes[2].fields, { x: 5 });
   assert.deepEqual(Scene.apply(from, changes), to);
   assert.deepEqual(Scene.diff(to, structuredClone(to)), []);
+  // What is not touched stays the same object.
+  const [first, second] = Scene.apply(to, [{ kind: 'set', pageId: 'second', objectId: 'a', fields: { x: 9 } }]);
+  assert.ok(first === to[0] && second !== to[1]);
+  const gone = [{ kind: 'remove', pageId: 'first', objectId: 'gone' }, { kind: 'set', pageId: 'lost', objectId: 'a', fields: { x: 1 } }];
+  assert.equal(Scene.apply(to, gone), to);
   const other = [{ id: 'third', objects: [object('z')] }];
   assert.deepEqual(Scene.diff(to, other).map(change => change.kind), ['remove-page', 'remove-page', 'add-page', 'put']);
   assert.deepEqual(Scene.apply(to, Scene.diff(to, other)), other);

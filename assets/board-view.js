@@ -92,8 +92,10 @@
       update(node, object, before) {
         node.classList.toggle('board-marker', Boolean(object.marker));
         const [ink, touch] = node.children;
-        if (object.points !== before?.points) {
-          const path = outline(object.points);
+        // The place is a part of the line. With a place of its own every line would be one more layer for the browser,
+        // which compares them all in every frame as soon as there is a highlighter on the sheet.
+        if (object.points !== before?.points || object.x !== before.x || object.y !== before.y) {
+          const path = outline(object);
           for (const line of [ink, touch]) line.setAttribute('d', path);
         }
         ink.setAttribute('stroke-width', object.width);
@@ -140,7 +142,7 @@
         else sheet.append(node);
       }
       node.dataset.color = object.color ?? 'ink';
-      place(node, object);
+      if (object.kind !== 'stroke') place(node, object);
       kind.update(node, object, before, imageUrl);
       return { node, object };
     }

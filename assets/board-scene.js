@@ -9,7 +9,7 @@
   const HOME = { x: 0, y: 0, w: 1600, h: 960 };
   // Nobody gets that far, see EDGE in board-camera.js. The limit keeps the numbers and the messages short.
   const LIMIT = 100000;
-  const MAX_PAGES = 20, MAX_OBJECTS = 1000, MAX_TEXT = 1000;
+  const MAX_PAGES = 20, MAX_OBJECTS = 3000, MAX_TEXT = 1000;
   const COLORS = ['ink', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
 
   const between = (min, max) => value => Number.isFinite(value) && value >= min && value <= max;
@@ -70,27 +70,37 @@
     return Array.from(values, value => (value % 36).toString(36)).join('');
   }
 
+  // Changes the objects of a sheet, a Map by their ID. A replaced object keeps its place among the others.
   function applyToObjects(objects, change) {
-    const id = change.objectId ?? change.object.id;
-    const index = objects.findIndex(item => item.id === id);
-    if (change.kind === 'remove') return index < 0 ? objects : objects.toSpliced(index, 1);
-    if (change.kind === 'set') {
-      return index < 0 ? objects : objects.with(index, { ...objects[index], ...change.fields });
-    }
-    return index < 0 ? [...objects, change.object] : objects.with(index, change.object);
+    if (change.kind === 'put') objects.set(change.object.id, change.object);
+    else if (change.kind === 'remove') objects.delete(change.objectId);
+    else objects.set(change.objectId, { ...objects.get(change.objectId), ...change.fields });
   }
 
-  function applyChange(pages, change) {
-    const index = pages.findIndex(page => page.id === change.pageId);
-    if (change.kind === 'add-page') return index < 0 ? [...pages, { id: change.pageId, objects: [] }] : pages;
-    if (index < 0) return pages;
-    if (change.kind === 'remove-page') return pages.toSpliced(index, 1);
-    const objects = applyToObjects(pages[index].objects, change);
-    return objects === pages[index].objects ? pages : pages.with(index, { ...pages[index], objects });
-  }
-
+  // The state after the changes. What they do not touch stays the same object, so it is not drawn or compared again.
   // A change of something that is already gone does nothing: its sheet or object was removed by another author.
-  const apply = (pages, changes) => changes.reduce(applyChange, pages);
+  function apply(pages, changes) {
+    let result = pages;
+    // The changed sheets are put together once at the end: one drag may move every object of a large sheet.
+    const changed = new Map();
+    for (const change of changes) {
+      const { kind, pageId } = change;
+      const page = result.find(item => item.id === pageId);
+      if (kind === 'add-page') {
+        if (!page) result = [...result, { id: pageId, objects: [] }];
+      } else if (kind === 'remove-page') {
+        if (page) result = result.filter(item => item !== page);
+        changed.delete(pageId);
+      } else if (page) {
+        const objects = changed.get(pageId) ?? new Map(page.objects.map(object => [object.id, object]));
+        if (kind !== 'put' && !objects.has(change.objectId)) continue;
+        applyToObjects(objects, change);
+        changed.set(pageId, objects);
+      }
+    }
+    if (!changed.size) return result;
+    return result.map(page => changed.has(page.id) ? { ...page, objects: [...changed.get(page.id).values()] } : page);
+  }
 
   // The next saved state, the same one for an already known revision, or null after a missed one.
   function advance(snapshot, { revision, changes }) {
