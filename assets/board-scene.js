@@ -145,7 +145,7 @@
     return changes;
   }
 
-  const BoardScene = { HOME, MAX_PAGES, MAX_OBJECTS, MAX_TEXT, COLORS,
+  const BoardScene = { HOME, LIMIT, MAX_PAGES, MAX_OBJECTS, MAX_TEXT, COLORS,
     validId, validFields, validObject, mayBeBlank, hasTextSize, inOrder, newId, apply, advance, diff };
   if (typeof module !== 'undefined' && module.exports) module.exports = BoardScene;
   else root.BoardScene = BoardScene;

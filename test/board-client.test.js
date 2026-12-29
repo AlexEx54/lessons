@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const { validFields } = require('../assets/board-scene.js');
 const { fixture, blank, tick, words, snapshot } = require('./helpers/board.js');
 
 test('loads on first open, restores the task, keeps the selected sheet only within the tab', async t => {
@@ -345,6 +346,29 @@ test('a sheet opens with everything on it in sight, wherever it lies, and «show
   f.click('zoom-in');
   f.click('zoom-in');
   assert.equal(at(f, 430, 340)[1], 5200, 'the buttons keep the middle');
+});
+
+test('a very wide sheet is shown whole on a narrow screen, from there the scale only grows, without a jump', async t => {
+  const note = (id, x) => ({ id, kind: 'note', x, y: 0, w: 400, h: 400, text: id, color: 'blue' });
+  const f = fixture(t, 'teacher', { saved: { revision: 1, pages: [{ id: 'first', objects: [note('left', -9600), note('right', 10000)] }] } });
+  await f.open();
+  f.frame(400, 800);
+  f.click('show-all');
+  const [[left], [right]] = corners(f, 400, 800);
+  assert.ok(left <= -9600 && right >= 10400);
+  const { scale } = f.camera();
+  assert.ok(scale < 0.02);
+  f.click('zoom-out');
+  assert.equal(f.camera().scale, scale);
+  f.click('zoom-in');
+  assert.ok(Math.abs(f.camera().scale / scale - Math.SQRT2) < 1e-6);
+
+  // Even the largest sheet makes a view that the server accepts.
+  f.others({ kind: 'put', pageId: 'first', object: note('end', 100000) }, { kind: 'put', pageId: 'first', object: note('start', -100000) });
+  f.click('show-all');
+  f.paper.dispatchEvent(new f.window.WheelEvent('wheel', { deltaX: 5, bubbles: true, cancelable: true }));
+  f.click('gather');
+  assert.ok(validFields(f.areas.at(-1).area));
 });
 
 test('a wheel moves the field, with Ctrl and by two fingers it is scaled under the cursor, every sheet keeps its place', async t => {

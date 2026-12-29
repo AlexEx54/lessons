@@ -4,7 +4,8 @@
 (() => {
   'use strict';
 
-  const { HOME } = window.BoardScene;
+  const { HOME, LIMIT } = window.BoardScene;
+  // By hand. A sheet that is too large for it is shown whole all the same, see `fit`.
   const MIN_SCALE = 0.1, MAX_SCALE = 4;
   // The middle of the view stays this near to the start, so nothing can be put beyond the limit of coordinates.
   const EDGE = 30000;
@@ -56,7 +57,8 @@
     function fit(box) {
       chosen = box;
       if (!width) return;
-      scale = clamp(Math.min(width / box.w, height / box.h), MIN_SCALE, MAX_SCALE);
+      // The view itself is an area of the field too, so it has to stay within the limit.
+      scale = clamp(Math.min(width / box.w, height / box.h), Math.max(width, height) / LIMIT, MAX_SCALE);
       centre(box.x + box.w / 2, box.y + box.h / 2);
     }
 
@@ -79,7 +81,8 @@
     }
 
     function zoomAt(value, point, clientX, clientY) {
-      scale = clamp(value, MIN_SCALE, MAX_SCALE);
+      // From a smaller scale there is only the way back, without a jump.
+      scale = clamp(value, Math.min(scale, MIN_SCALE), MAX_SCALE);
       hold(point, clientX, clientY);
     }
 
