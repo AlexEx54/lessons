@@ -95,7 +95,7 @@ test('search engines see only the public pages', async t => {
   const addresses = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => new URL(address));
   assert.deepEqual(addresses.map(address => address.pathname), ['/', '/terms', '/privacy', '/consent', '/games/numbers/', '/trenazhery', '/trenazhery/nepravilnye-glagoly', '/trenazhery/past-simple', '/trenazhery/to-be']);
 
-  for (const pathname of [...addresses.map(address => address.pathname), '/robots.txt', '/sitemap.xml', '/assets/images/landing/link-preview.jpg']) {
+  for (const pathname of [...addresses.map(address => address.pathname), '/robots.txt', '/sitemap.xml', '/favicon.ico', '/assets/images/landing/link-preview.jpg']) {
     const [page, head] = await Promise.all([open(pathname), open(pathname, 'HEAD')]);
     assert.equal(page.status, 200, pathname);
     assert.equal(page.headers.get('x-robots-tag'), null, pathname);

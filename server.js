@@ -819,6 +819,12 @@ async function handleRequest(req, res) {
     return;
   }
 
+  // Browsers and search engines ask for this address on their own, even when a page names its icon.
+  if (isRead && pathname === '/favicon.ico') {
+    serveStatic('/assets/images/favicon.png', res);
+    return;
+  }
+
   if (isRead && pathname === `/${GOOGLE_VERIFICATION_FILE}`) {
     sendText(res, 'text/html', `google-site-verification: ${GOOGLE_VERIFICATION_FILE}`);
     return;

@@ -42,6 +42,10 @@ test('search engines and messengers get one address, a description and a preview
   assert.ok(meta('og:image').startsWith(siteUrl));
   const picture = fs.readFileSync(path.join(__dirname, '..', new URL(meta('og:image')).pathname));
   assert.equal(picture.subarray(0, 3).toString('hex'), 'ffd8ff');
+
+  // Google shows only a square icon next to the site; a PNG keeps its width and height in bytes 16–23.
+  const icon = fs.readFileSync(path.join(__dirname, '..', document.querySelector('link[rel="icon"]').getAttribute('href')));
+  assert.equal(icon.readUInt32BE(16), icon.readUInt32BE(20));
 });
 
 function signInPage(t, html) {
