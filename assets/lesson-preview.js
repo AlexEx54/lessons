@@ -36,8 +36,9 @@
       },
     },
   }[match[1]];
-  // After signing up or in the teacher comes back to this lesson.
-  const REGISTRATION = `/?${new URLSearchParams({ auth: 'register', next: window.location.pathname })}`;
+  // After signing up or in the teacher comes back to this lesson; `from` tells which lesson brought them.
+  const lessonPath = `/${match[1]}/${match[2]}`;
+  const REGISTRATION = `/?${new URLSearchParams({ auth: 'register', next: lessonPath, from: lessonPath })}`;
   const register = () => window.location.assign(REGISTRATION);
   const rules = window.ClassRules, adapters = window.ClassComponentAdapters;
   const viewState = { lesson: null, activeIndex: 0 };
@@ -168,7 +169,7 @@
   exit.querySelector('span').textContent = source.exit.label;
   if (isGuest) {
     exit.hidden = true;
-    document.querySelector('.lesson-brand').href = '/';
+    document.querySelector('.lesson-brand').href = `/?${new URLSearchParams({ from: lessonPath })}`;
     byId('start-free').href = REGISTRATION;
     byId('start-free').hidden = false;
   }

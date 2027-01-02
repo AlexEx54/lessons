@@ -24,6 +24,7 @@ const {
 } = require('./lib/auth.js');
 const { DEFAULT_DB_PATH, getDatabase } = require('./lib/db.js');
 const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonSharing, isLibraryLessonShared, setLibraryLessonProgram, hasLibraryAsset } = require('./lib/library-store.js');
+const { sharedLessonCover, sharedLessonPage } = require('./lib/shared-lesson-page.js');
 const { listClasses, findClass, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
@@ -508,9 +509,8 @@ function serveLessonPage(res, user) {
   );
 }
 
-// A guest with the link of a shared lesson has no classes to plan it for; lesson-preview.js reads the mark.
-function serveGuestLessonPage(res) {
-  return serveRenderedPage(res, 'the shared lesson page', async () => (await renderLessonPlayer()).replace('<body>', '<body data-guest>'));
+function serveSharedLessonPage(res, lesson) {
+  return serveRenderedPage(res, 'the shared lesson page', async () => sharedLessonPage(await renderLessonPlayer(), lesson));
 }
 
 function requireTeacherAuth(req, res) {
@@ -620,6 +620,12 @@ function loginRedirect(pathname) {
 // The library is the landing's main showcase, so guests get its registration window instead of the bare login page.
 function registrationRedirect(pathname) {
   return `/?auth=register&next=${encodeURIComponent(pathname)}`;
+}
+
+// The page a teacher came to registration from: a public one or a lesson opened by its link.
+function registrationSource(value) {
+  const lessonId = String(value).match(/^\/library\/([a-z0-9-]+)$/)?.[1];
+  return lessonId && isLibraryLessonShared(lessonId, database) ? value : signupPage(value);
 }
 
 // Answers with the thread from the client's cursor, or rejects a malformed one.
@@ -957,7 +963,7 @@ async function handleRequest(req, res) {
     const passwordHash = await hashPassword(password);
     if (!(await sendCodeLimited(req, res, email, code, 'registration'))) return;
     const token = savePendingRegistration({
-      email, displayName, passwordHash, code, signupPage: signupPage(body.from),
+      email, displayName, passwordHash, code, signupPage: registrationSource(body.from),
     }, database);
     json(res, 202, { email, token, resendAfter: RESEND_SECONDS });
     return;
@@ -1006,7 +1012,7 @@ async function handleRequest(req, res) {
     }
     const state = crypto.randomBytes(24).toString('base64url');
     const next = safeNextPath(requestUrl.searchParams.get('next'));
-    const from = signupPage(requestUrl.searchParams.get('from'));
+    const from = registrationSource(requestUrl.searchParams.get('from'));
     redirect(res, yandexAuthorizeUrl(config, state), {
       'Set-Cookie': yandexStateCookie(state, next, from),
     });
@@ -1034,7 +1040,7 @@ async function handleRequest(req, res) {
       id: profile.id,
       email,
       displayName: profile.displayName.slice(0, MAX_DISPLAY_NAME_LENGTH) || email.split('@')[0],
-      signupPage: signupPage(from),
+      signupPage: registrationSource(from),
     }, database);
     if (!storedUser) return fail('yandex_conflict');
     if (storedUser.status !== 'active') return fail('account_blocked');
@@ -1526,7 +1532,7 @@ async function handleRequest(req, res) {
 
   const libraryPage = pathname.match(/^\/library\/([a-z0-9-]+)\/?$/i);
   const libraryDetail = pathname.match(/^\/api\/library\/([a-z0-9-]+)$/i);
-  if (req.method === 'GET' && (libraryPage || libraryDetail)) {
+  if (isRead && (libraryPage || libraryDetail)) {
     const lessonId = (libraryPage || libraryDetail)[1];
     const user = getAuthenticatedUser(req, database);
     if (!user && !isLibraryLessonShared(lessonId, database)) {
@@ -1536,8 +1542,24 @@ async function handleRequest(req, res) {
     }
     const lesson = findLibraryLesson(lessonId, database);
     if (!lesson) { json(res, 404, { error: 'Урок недоступен.' }); return; }
-    if (libraryPage) await (user ? serveLessonPage(res, user) : serveGuestLessonPage(res));
+    if (libraryPage) await (user ? serveLessonPage(res, user) : serveSharedLessonPage(res, lesson));
     else json(res, 200, { lesson });
+    return;
+  }
+
+  // The picture in the preview of a shared link. Messengers come without an account.
+  const sharedCover = pathname.match(/^\/library\/([a-z0-9-]+)\/cover\.jpg$/i);
+  if (isRead && sharedCover) {
+    const lesson = isLibraryLessonShared(sharedCover[1], database) && findLibraryLesson(sharedCover[1], database);
+    if (!lesson) { json(res, 404, { error: 'Урок недоступен.' }); return; }
+    try {
+      const picture = await sharedLessonCover(lesson, MEDIA_DIR);
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': picture.length, 'Cache-Control': 'public, max-age=86400' });
+      res.end(picture);
+    } catch (error) {
+      console.error('Cannot make the cover of a shared lesson:', lesson.id, error.code ?? error.message);
+      json(res, 404, { error: 'Файл недоступен.' });
+    }
     return;
   }
 

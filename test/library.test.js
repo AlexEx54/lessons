@@ -7,6 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
+const sharp = require('sharp');
 const { openDatabase, applyMigrations } = require('../lib/db.js');
 const { createUser } = require('../lib/user-store.js');
 const { insertOldUser } = require('./helpers/migrations.js');
@@ -16,6 +17,7 @@ const { createLessonDraft, completeLessonDraft, findLessonDraft, deleteLessonDra
 const { createLessonImageGeneration, setLessonImageGenerationStatus } = require('../lib/lesson-image-generation-store.js');
 const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonSharing, isLibraryLessonShared, setLibraryLessonProgram, hasLibraryAsset } = require('../lib/library-store.js');
 const { mediaPath } = require('../lib/media-store.js');
+const { sharedLessonPage } = require('../lib/shared-lesson-page.js');
 const readMedia = (media, name) => fs.readFileSync(mediaPath(media, name));
 
 function fixture(t, dbPath = ':memory:') {
@@ -246,6 +248,14 @@ test('a shared lesson stays shared through a new version and is closed while unp
   assert.equal(isLibraryLessonShared(id, db), false);
 });
 
+test('the preview of a shared link keeps the words of a lesson as text', () => {
+  const player = fs.readFileSync(path.join(__dirname, '../lesson-editor.html'), 'utf8');
+  const page = sharedLessonPage(player, { id: 'one', revision: 2, title: '<b>"$&"</b>', level: 'A2', age_label: '9–11 лет', grammar_title: null, duration: '45 мин', description: 'Tom & Ann' });
+  assert.ok(page.includes('content="&lt;b&gt;&quot;$&amp;&quot;&lt;/b&gt; — урок английского, A2"'));
+  assert.ok(page.includes('content="9–11 лет · 45 мин. Tom &amp; Ann"'));
+  assert.throws(() => sharedLessonPage('<body></body>', {}), /title/);
+});
+
 test('publication rejects unauthorized users, stale content, missing files and invalid metadata atomically', async t => {
   const { db, dir, media, admin, other, teacher, draft, input, name } = fixture(t);
   await assert.rejects(() => publishLesson(draft.id, teacher.id, input, db, dir, media), { statusCode: 403 });
@@ -281,7 +291,8 @@ test('library HTTP routes protect publication, missing and hidden lessons and me
   const adminCookie = cookie(admin), teacherCookie = cookie(teacher), otherCookie = cookie(other);
   const port = 32000 + Math.floor(Math.random() * 5000);
   const url = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, APP_DB_PATH: path.join(temp, 'app.sqlite'), DRAFT_ASSETS_DIR: dir, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'test' }, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, APP_DB_PATH: path.join(temp, 'app.sqlite'), DRAFT_ASSETS_DIR: dir, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'test',
+    YANDEX_CLIENT_ID: 'client-id', YANDEX_CLIENT_SECRET: 'client-secret', YANDEX_REDIRECT_URI: 'https://easyclass.test/api/auth/yandex/callback' }, stdio: 'ignore' });
   t.after(async () => { child.kill(); await new Promise(resolve => child.exitCode !== null ? resolve() : child.once('exit', resolve)); fs.rmSync(temp, { recursive: true, force: true }); });
   let ready = false;
   for (let i = 0; i < 80; i++) {
@@ -336,7 +347,28 @@ test('library HTTP routes protect publication, missing and hidden lessons and me
   assert.equal((await request(assetUrl)).status, 200);
   assert.equal((await request(assetUrl.replace(/[a-f0-9]{64}/, 'a'.repeat(64)))).status, 404);
   assert.equal((await request('/api/library')).status, 401);
+  // A messenger shows the link with the title, the facts and the cover; registration remembers the lesson.
+  const metaOf = html => name => html.match(new RegExp(`<meta property="og:${name}" content="([^"]*)"`))?.[1];
+  const meta = metaOf(sharedPageHtml);
+  assert.match(sharedPageHtml, /<title>Travel lesson — EasyClass<\/title>/);
+  assert.equal(meta('title'), `Travel lesson — урок английского, ${publication.level}`);
+  assert.match(meta('description'), /· 45 мин\. Travel and transport$/);
+  assert.equal(metaOf(lessonPageHtml)('title'), undefined);
+  assert.equal((await request(`/library/${publication.id}`, null, 'HEAD')).status, 200);
+  const coverAddress = new URL(meta('image'));
+  assert.equal(coverAddress.origin, 'https://www.easyclass-edu.ru');
+  const cover = await request(coverAddress.pathname + coverAddress.search);
+  assert.equal(cover.headers.get('content-type'), 'image/jpeg');
+  const { format, width, height } = await sharp(Buffer.from(await cover.arrayBuffer())).metadata();
+  assert.deepEqual([format, width, height].map(String), ['jpeg', meta('image:width'), meta('image:height')]);
+  const registrationFrom = async () => {
+    const response = await request(`/api/auth/yandex?${new URLSearchParams({ from: `/library/${publication.id}` })}`);
+    return decodeURIComponent(response.headers.get('set-cookie').split(';')[0]).split(' ')[2];
+  };
+  assert.equal(await registrationFrom(), `/library/${publication.id}`);
   assert.equal((await request(sharingRoute, otherCookie, 'PUT', { shared: false })).status, 200);
+  assert.equal((await request(coverAddress.pathname)).status, 404);
+  assert.equal(await registrationFrom(), undefined);
   assert.equal((await request(`/library/${publication.id}`)).status, 302);
   assert.equal((await request(assetUrl)).status, 401);
   const range = await fetch(url + assetUrl, { headers: { Cookie: teacherCookie, Range: 'bytes=0-4' } });
