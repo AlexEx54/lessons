@@ -10,8 +10,10 @@ const sources = ['rules', 'kit', 'api', 'form', 'saving', 'review', 'overview', 
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 5));
 const today = new Intl.DateTimeFormat('sv').format(new Date());
-const lesson = { id: 'lesson', title: 'Weather', scheduledAt: '2026-12-01T10:00:00Z' };
-const card = fields => ({ id: 'card', text: 'rain', note: '', picture: null, createdAt: '2026-12-02T10:00:00Z', editable: true, lesson: null,
+// Days of this year: the list names the year of any other.
+const year = new Date().getFullYear();
+const lesson = { id: 'lesson', title: 'Weather', scheduledAt: `${year}-12-01T10:00:00Z` };
+const card = fields => ({ id: 'card', text: 'rain', note: '', picture: null, createdAt: `${year}-12-02T10:00:00Z`, editable: true, lesson: null,
   repeats: true, progress: { step: 0, dueOn: today }, mistakes: 0, ...fields });
 const learner = { name: null, learning: 1, learned: 0, lastReview: null };
 
