@@ -103,6 +103,7 @@ const {
   createGenerationSkeleton,
   resolveTemplateInputs,
 } = require('./lib/lesson-generation-plan.js');
+const { normalizeWishes } = require('./lib/lesson-wishes.js');
 const {
   copyLessonTemplate,
   deleteLessonTemplate,
@@ -280,6 +281,7 @@ async function runAiLessonGeneration({
   draftId,
   ownerAdminId,
   inputs,
+  wishes,
   ageGroup,
   level,
   templateDefinition,
@@ -362,7 +364,7 @@ async function runAiLessonGeneration({
     if (typeof model !== 'string' || !model.trim()) {
       throw new Error('Модель генерации не задана.');
     }
-    const plan = createGenerationPlan(templateDefinition, { inputs, ageGroup, level });
+    const plan = createGenerationPlan(templateDefinition, { inputs, wishes, ageGroup, level });
     let state = plan.start(skeleton);
     for (const step of plan.steps) {
       state = plan.apply(step.key, state, await answerFor(plan, step, state));
@@ -2069,8 +2071,10 @@ async function handleRequest(req, res) {
       return;
     }
     let inputs;
+    let wishes;
     try {
       inputs = resolveTemplateInputs(templateEntry.definition, body.inputs);
+      wishes = normalizeWishes(body.wishes);
     } catch (error) {
       json(res, error.statusCode === 400 ? 400 : 500, { error: error.message || 'Не удалось разобрать поля урока.' });
       return;
@@ -2104,6 +2108,7 @@ async function handleRequest(req, res) {
           ownerAdminId: user.id,
           topic,
           inputs,
+          wishes,
           ageGroup,
           level,
           template,
@@ -2140,6 +2145,7 @@ async function handleRequest(req, res) {
             draftId: draft.id,
             ownerAdminId: user.id,
             inputs,
+            wishes,
             ageGroup,
             level,
             templateDefinition: templateEntry.definition,
@@ -2194,6 +2200,7 @@ async function handleRequest(req, res) {
       });
       const recovery = recoverLessonGeneration(generation.output, skeleton, createGenerationPlan(templateDefinition, {
         inputs: draft.inputs,
+        wishes: draft.wishes,
         ageGroup: draft.ageGroup,
         level: draft.level,
       }));
@@ -2219,6 +2226,7 @@ async function handleRequest(req, res) {
           draftId,
           ownerAdminId: user.id,
           inputs: draft.inputs,
+          wishes: draft.wishes,
           ageGroup: draft.ageGroup,
           level: draft.level,
           templateDefinition,

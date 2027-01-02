@@ -623,6 +623,8 @@ test('Template 2 generates Warm-Up, Lead-In, Target Vocabulary, Grammar Presenta
     { schema: 'easyclass_wrap_up', generated: GENERATED_TEMPLATE_TWO_WRAP_UP,
       user: `Lesson topic: Travel choices\nGrammar topic: Past Simple\nTarget Vocabulary: ${JSON.stringify(terms)}` },
   ];
+  // The teacher's wishes reach the cover, every stage and the retry of a failed one.
+  const wishes = 'Используй слова: ticket, platform.\nКартинки в стиле аниме.';
   let openRouterRequestCount = 0;
   const openRouter = http.createServer((req, res) => {
     let body = '';
@@ -633,7 +635,8 @@ test('Template 2 generates Warm-Up, Lead-In, Target Vocabulary, Grammar Presenta
       const expected = responses[openRouterRequestCount];
       openRouterRequestCount += 1;
       assert.equal(payload.response_format.json_schema.name, expected.schema);
-      assert.equal(payload.messages[1].content, expected.user);
+      assert.equal(payload.messages[1].content, `${expected.user}\n\nTeacher’s wishes for the whole lesson:\n${wishes}`);
+      assert.match(payload.messages[0].content, /wishes for the whole lesson are supplied/);
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ id: 'gen-template-two', choices: [{ delta: { content: JSON.stringify(expected.generated) } }] })}\n\n`);
       res.write(`data: ${JSON.stringify({ id: 'gen-template-two', choices: [{ delta: {} }], usage: { cost: 0.01 } })}\n\n`);
@@ -683,17 +686,21 @@ test('Template 2 generates Warm-Up, Lead-In, Target Vocabulary, Grammar Presenta
     throw new Error('Generation did not finish.');
   };
 
-  const createdResponse = await fetch(`${baseUrl}/api/lesson-drafts`, {
+  const createDraft = fields => fetch(`${baseUrl}/api/lesson-drafts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie },
     body: JSON.stringify({
       inputs: { topic: 'Travel choices', warmUpTopic: 'City transport', grammarTopic: 'Past Simple' },
       ageGroup: '12-14', level: 'A2', template: 'template-2', model: 'google/gemini-3.7-flash', synthetic: false,
+      ...fields,
     }),
   });
+  for (const wrong of ['а'.repeat(1501), 7]) assert.equal((await createDraft({ wishes: wrong })).status, 400);
+  const createdResponse = await createDraft({ wishes: `  ${wishes}\n` });
   assert.equal(createdResponse.status, 201);
   const created = (await createdResponse.json()).draft;
   assert.equal(created.template, 'template-2');
+  assert.equal(created.wishes, wishes);
   assert.equal(created.generation.mode, 'ai');
   assert.equal(created.content.stages.length, 8);
   const generatedStageIds = ['warm-up', 'lead-in', 'target-vocabulary', 'grammar-presentation', 'grammar-focus', 'guided-speaking', 'wrap-up'];
