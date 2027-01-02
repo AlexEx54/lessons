@@ -103,6 +103,31 @@ test('a missing lesson shows the reason instead of the editor', async t => {
   const page = await openEditor(t, `/my-lessons/${LESSON_ID}/edit`, () => ({ status: 404, error: 'Урок не найден в ваших материалах.' }));
   assert.equal(page.byId('lesson-error').hidden, false);
   assert.equal(page.byId('lesson-error-message').textContent, 'Урок не найден в ваших материалах.');
+  assert.equal(page.byId('lesson-error').querySelector('a').getAttribute('href'), '/my-lessons');
+});
+
+test('a preview that did not open leads back to where the person came from, not to the drafts of admins', async t => {
+  const errorLink = async (address, guest) => {
+    const markup = read('lesson-editor.html').replace(/<script[^>]*><\/script>|<link[^>]*>/g, '').replace('<body>', guest ? '<body data-guest>' : '<body>');
+    const { window } = new JSDOM(markup, { url: `http://localhost${address}`, runScripts: 'outside-only' });
+    t.after(() => window.close());
+    Object.assign(window, {
+      ClassPointer: { create: () => ({}) },
+      LessonView: { create: () => ({}) },
+      LessonTimer: { create: () => ({ stop() {} }) },
+      matchMedia: () => ({ matches: false }),
+      fetch: async () => ({ ok: false, json: async () => ({ error: 'Урок недоступен.' }) }),
+    });
+    window.eval(read('assets/lesson-preview.js'));
+    await settle();
+    const error = window.document.getElementById('lesson-error');
+    assert.equal(error.hidden, false);
+    const link = error.querySelector('a');
+    return [link.textContent, link.getAttribute('href')];
+  };
+  assert.deepEqual(await errorLink('/library/lesson-1', true), ['На главную', '/?from=%2Flibrary%2Flesson-1']);
+  assert.deepEqual(await errorLink('/library/lesson-1', false), ['В библиотеку', '/library.html']);
+  assert.deepEqual(await errorLink(`/my-lessons/${LESSON_ID}`, false), ['В мои материалы', '/my-lessons']);
 });
 
 test('a draft keeps its publication and video upload, and is edited only while it is reviewed', async t => {

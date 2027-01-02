@@ -32,4 +32,7 @@
   const exit = document.querySelector('.end-lesson');
   exit.href = '/my-lessons';
   exit.querySelector('span').textContent = 'В мои материалы';
+  const errorLink = document.querySelector('#lesson-error a');
+  errorLink.href = '/my-lessons';
+  errorLink.textContent = 'В мои материалы';
 })();

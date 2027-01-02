@@ -165,11 +165,16 @@
   });
   mountCallMockup();
   const exit = document.querySelector('.end-lesson');
-  exit.href = source.exit.href;
-  exit.querySelector('span').textContent = source.exit.label;
+  const wayOut = isGuest ? { href: `/?${new URLSearchParams({ from: lessonPath })}`, label: 'На главную' } : source.exit;
+  exit.href = wayOut.href;
+  exit.querySelector('span').textContent = wayOut.label;
+  // A lesson that did not open leads to the same place.
+  const errorLink = byId('lesson-error').querySelector('a');
+  errorLink.href = wayOut.href;
+  errorLink.textContent = wayOut.label;
   if (isGuest) {
     exit.hidden = true;
-    document.querySelector('.lesson-brand').href = `/?${new URLSearchParams({ from: lessonPath })}`;
+    document.querySelector('.lesson-brand').href = wayOut.href;
     byId('start-free').href = REGISTRATION;
     byId('start-free').hidden = false;
   }
