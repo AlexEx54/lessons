@@ -32,6 +32,15 @@
 .empty-state span { font-size:38px; }
 .empty-state h3 { margin:12px 0 6px; color:var(--ink); }
 .empty-state p { font-size:12px; }
+.empty-state--order { padding:48px 12px 32px; }
+.empty-state--order svg { box-sizing:content-box; padding:14px; border-radius:50%; color:var(--purple); background:var(--soft); }
+.empty-state--order h3 { font-size:18px; }
+.empty-state--order p { color:#4b5073; font-size:14px; text-wrap:balance; }
+.empty-state--order .page-action { min-height:44px; margin:18px 0 14px; padding:0 20px; }
+.empty-state--order .empty-state__tip { color:var(--muted); font-size:13px; }
+.order-hint { margin-top:20px; color:var(--muted); font-size:14px; text-align:center; }
+.order-hint button { padding:6px 2px; color:var(--purple); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.order-hint button:hover { color:var(--purple-dark); }
 @media (max-width:720px) { .library { padding:17px 13px; } .library-heading { align-items:flex-start; flex-direction:column; } .library-heading h2 { font-size:25px; } .search { width:100%; } }
 
 #library-loading,#library-error { padding:24px; color:var(--muted); text-align:center; }

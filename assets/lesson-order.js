@@ -135,6 +135,29 @@
 
   // One id for the order until it is accepted, so sending it again after a lost answer makes no second one.
   let clientId = crypto.randomUUID();
+  const draft = () => JSON.stringify([Chips.value(levelChoice), Chips.value(ageChoice), wishes.value]);
+  // The form as the page left it: a teacher who has begun an order has made it differ.
+  let untouched = draft();
+
+  // Puts { level, age, wishes } into the form, each may be missing. Another order than before gets an id of its own.
+  function fill({ level = null, age = null, wishes: text = '' } = {}) {
+    Chips.pick(levelChoice, level);
+    Chips.pick(ageChoice, age);
+    wishes.value = text;
+    if (draft() !== untouched) clientId = crypto.randomUUID();
+    untouched = draft();
+    fail('');
+  }
+
+  // Opens the window with what the page already knows about the lesson. An order the teacher has begun stays as it is.
+  function openWith(known) {
+    if (draft() === untouched) fill(known);
+    open();
+    if (form.hidden || !wishes.value) return;
+    wishes.focus();
+    wishes.setSelectionRange(wishes.value.length, wishes.value.length);
+  }
+
   let sending = false;
 
   function fail(text) {
@@ -157,11 +180,6 @@
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Не удалось отправить заказ. Попробуйте ещё раз.');
     return payload;
-  }
-
-  function reset() {
-    wishes.value = '';
-    [levelChoice, ageChoice].forEach(group => Chips.pick(group, null));
   }
 
   form.addEventListener('submit', async event => {
@@ -188,7 +206,7 @@
         });
         return;
       }
-      reset();
+      fill();
       showMessage({
         title: 'Заказ принят!',
         text: `Добавим урок в «Мои материалы»${order.notifyByEmail ? ' и напишем вам на почту' : ''}. Обычно на это уходит до 24 часов. `
@@ -211,5 +229,6 @@
   dialog.addEventListener('close', updateExamples);
   dialog.querySelectorAll('[data-lesson-order-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
   document.addEventListener('click', event => { if (event.target.closest('[data-lesson-order-open]')) open(); });
+  window.LessonOrder = Object.freeze({ openWith });
   loadQuota();
 })();

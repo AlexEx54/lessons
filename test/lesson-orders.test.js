@@ -128,14 +128,14 @@ test('an order over HTTP is answered at once and writes to active admins only', 
   assert.equal(smtp.messages.length, 1);
   assert.equal(count(db), 2);
 
-  for (const address of ['/app', '/my-lessons']) {
+  for (const [address, button] of [['/app', /data-lesson-order-open/], ['/my-lessons', /data-lesson-order-open/], ['/library.html', /id="order-missing"/]]) {
     const html = await (await fetch(base + address, { headers })).text();
     assert.equal(html.match(/id="lesson-order"/g)?.length, 1, address);
-    assert.match(html, /data-lesson-order-open/);
+    assert.match(html, button);
     assert.match(html, /<small>anna@example\.com<\/small>/);
     assert.ok(html.indexOf('/assets/choice-chips.js') < html.indexOf('/assets/lesson-order.js'));
   }
-  assert.doesNotMatch(await (await fetch(`${base}/library.html`, { headers })).text(), /lesson-order/);
+  assert.doesNotMatch(await (await fetch(`${base}/classes`, { headers })).text(), /lesson-order/);
 });
 
 const FREE = { status: 'trial', limit: 3, left: 3, blocked: null };
@@ -227,6 +227,52 @@ test('an order edited after a lost answer is not shown as accepted with the edit
   assert.equal(page.byId('lesson-order-wishes').value, 'Новый текст');
   await page.submit();
   assert.notEqual(page.requests[1].clientId, page.requests[0].clientId);
+});
+
+test('a search fills the form, and the next one replaces it unless the teacher has added words', async () => {
+  const page = await openWindow(() => ({ quota: FREE }));
+  const wishes = page.byId('lesson-order-wishes');
+  const search = draft => { page.window.LessonOrder.openWith(draft); return settle(); };
+  const filled = () => ['lesson-order-level', 'lesson-order-age'].map(id => page.window.ChoiceChips.value(page.byId(id))).concat(wishes.value);
+  await search({ level: 'A2', age: '12-14', wishes: 'Ищу урок: космос. ' });
+  assert.deepEqual(filled(), ['A2', '12-14', 'Ищу урок: космос. ']);
+  assert.equal(page.document.activeElement, wishes);
+  assert.equal(wishes.selectionStart, wishes.value.length);
+
+  page.byId('lesson-order').close();
+  await search({ level: 'B1', age: null, wishes: '' });
+  assert.deepEqual(filled(), ['B1', null, '']);
+
+  await search({ level: null, age: null, wishes: 'Ищу урок: еда. ' });
+  page.choose('lesson-order-level', 'C1');
+  page.write('Ищу урок: еда. Побольше игр');
+  page.byId('lesson-order').close();
+  await search({ level: 'A1', age: '9-11', wishes: 'Ищу урок: спорт. ' });
+  assert.deepEqual(filled(), ['C1', null, 'Ищу урок: еда. Побольше игр']);
+});
+
+test('the level and age chosen in a filled form stay when it is opened from the search again', async () => {
+  const page = await openWindow(() => ({ quota: FREE }));
+  const search = () => { page.window.LessonOrder.openWith({ wishes: 'Ищу урок: космос. ' }); return settle(); };
+  await search();
+  page.choose('lesson-order-level', 'B1');
+  page.choose('lesson-order-age', 'adults');
+  page.byId('lesson-order').close();
+  await search();
+  assert.deepEqual(['lesson-order-level', 'lesson-order-age'].map(id => page.window.ChoiceChips.value(page.byId(id))), ['B1', 'adults']);
+});
+
+test('after a lost answer the same search repeats the order, another one makes its own', async () => {
+  const page = await openWindow(method => (method === 'POST' ? { status: 500, error: 'Не вышло.' } : { quota: FREE }));
+  for (const topic of ['космос', 'космос', 'еда']) {
+    page.window.LessonOrder.openWith({ level: 'B1', age: 'adults', wishes: `Ищу урок: ${topic}. ` });
+    await settle();
+    await page.submit();
+    page.byId('lesson-order').close();
+  }
+  const [first, again, other] = page.requests.map(request => request.clientId);
+  assert.equal(again, first);
+  assert.notEqual(other, first);
 });
 
 test('a teacher who cannot order sees why and a way to the subscription', async () => {

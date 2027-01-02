@@ -19,6 +19,8 @@
   const grid = document.getElementById('lesson-grid');
   const empty = document.getElementById('empty-state');
   const showMore = document.getElementById('show-more');
+  const orderHint = document.getElementById('order-hint');
+  const programEmpty = document.getElementById('program-empty');
   const classPicker = document.getElementById('library-class');
   const classSelect = document.getElementById('library-class-select');
   const classHint = document.getElementById('library-class-hint');
@@ -135,10 +137,27 @@
       && (!query || `${lesson.title} ${lesson.description} ${lesson.grammar_title ?? ''} ${lesson.topic ?? ''} ${lesson.season_label ?? ''} ${lesson.skills.join(' ')}`.toLocaleLowerCase('ru-RU').includes(query));
   }
 
+  const isNarrowed = () => Boolean(state.query) || [state.age, state.level, state.category].some(value => value !== 'all');
+
   function updateListState() {
     empty.hidden = filtered.length > 0;
     grid.hidden = filtered.length === 0;
     showMore.hidden = shown >= filtered.length;
+    orderHint.hidden = filtered.length === 0 || !isNarrowed();
+  }
+
+  function hideList() {
+    [grid, empty, showMore, orderHint].forEach(node => { node.hidden = true; });
+  }
+
+  // The order starts from what the teacher was looking for; the chosen class knows its level and age better than the filters.
+  function orderFromSearch() {
+    const filter = name => (state[name] === 'all' ? null : state[name]);
+    window.LessonOrder.openWith({
+      level: chosenClass?.item.level ?? filter('level'),
+      age: chosenClass?.item.age ?? filter('age'),
+      wishes: state.query && `Ищу урок: ${state.query}. `,
+    });
   }
 
   // Count all available columns, even when a search returns fewer cards.
@@ -179,15 +198,8 @@
       .filter(row => row.lessons.length || (isAdmin && row.number));
     programList.replaceChildren(...rows.map(row => ProgramView.renderRow(row, { plan, matches: matchesFilters, createPill: previewLink })));
     programList.hidden = rows.length === 0;
-    setEmptyText(`На уровне ${state.tab} пока нет уроков`);
-    empty.hidden = rows.length > 0;
-  }
-
-  // An empty level is not a search miss, so it gets its own text instead of the hint about filters.
-  const emptyTexts = [empty.querySelector('h3').textContent, empty.querySelector('p').textContent];
-  function setEmptyText(title) {
-    empty.querySelector('h3').textContent = title ?? emptyTexts[0];
-    empty.querySelector('p').textContent = title ? 'Откройте другой уровень или «Все уроки».' : emptyTexts[1];
+    document.getElementById('program-empty-title').textContent = `На уровне ${state.tab} пока нет уроков`;
+    programEmpty.hidden = rows.length > 0;
   }
 
   // The view and the program tab survive a reload; the filters do not.
@@ -243,9 +255,9 @@
     renderClassHint();
     markControls();
     programList.hidden = !isProgram;
-    if (!isProgram) { setEmptyText(null); resetList(); return; }
-    grid.hidden = true;
-    showMore.hidden = true;
+    programEmpty.hidden = true;
+    if (!isProgram) { resetList(); return; }
+    hideList();
     renderProgram();
   }
 
@@ -285,6 +297,7 @@
     render();
   });
   showMore.addEventListener('click', appendPage);
+  ['order-missing', 'order-other'].forEach(id => document.getElementById(id).addEventListener('click', orderFromSearch));
 
   async function fetchJson(url) {
     const response = await fetch(url, { cache: 'no-store' });
@@ -357,10 +370,9 @@
   async function loadLibrary() {
     document.getElementById('library-loading').hidden = false;
     document.getElementById('library-error').hidden = true;
-    empty.hidden = true;
-    grid.hidden = true;
+    hideList();
     programList.hidden = true;
-    showMore.hidden = true;
+    programEmpty.hidden = true;
     try {
       const [payload, programData] = await Promise.all([fetchJson('/api/library'), window.LessonPublication.loadProgram(), loadClasses(), window.TakeLesson.load()]);
       if (!Array.isArray(payload.lessons)) throw new Error('Не удалось загрузить библиотеку.');

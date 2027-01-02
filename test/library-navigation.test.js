@@ -14,7 +14,6 @@ async function openLibrary(search = '', saved = null) {
   const levels = ['A1', 'B1'].map(value => Object.assign(create('button'), { dataset: { value } }));
   const views = ['all', 'program'].map(view => Object.assign(create('button'), { dataset: { view } }));
   document.querySelectorAll = selector => selector.includes('data-view') ? views : levels;
-  byId('empty-state').append(create('h3'), create('p'));
   document.createDocumentFragment = () => create('div');
   let scrolled;
   // The DOM helper doesn't parse the HTML of program rows or lesson cards.
@@ -35,7 +34,9 @@ async function openLibrary(search = '', saved = null) {
     '/api/classes': { classes: [{ id: 'club', name: 'Club', level: 'B1', age: 'adults' }] },
     '/api/classes/club/sessions': { sessions: [{ library_lesson_id: 'First', grammar_point: 'First', held: false, scheduled_at: '2099-01-01' }] },
   };
+  let order;
   const window = {
+    LessonOrder: { openWith: draft => { order = { ...draft }; } },
     ClassPlan, LessonPublication: { loadProgram: async () => ({ grammar }) },
     location: new URL('/library.html' + search, 'http://localhost'),
     history: { replaceState: (_, title, url) => { window.location = url; } },
@@ -50,7 +51,8 @@ async function openLibrary(search = '', saved = null) {
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(byId('library-error').hidden, true);
   return {
-    byId, scrolled, saved: () => saved, search: () => window.location.search,
+    byId, scrolled, order: () => order,
+    find: value => byId('lesson-search').listeners.input[0]({ target: { value } }), saved: () => saved, search: () => window.location.search,
     view: () => views.find(button => button.getAttribute('aria-pressed') === 'true').dataset.view,
     level: () => levels.find(button => button.classList.contains('chip--active'))?.dataset.value,
     switchTo: view => byId('library-views').listeners.click[0]({ target: { closest: () => views.find(button => button.dataset.view === view) } }),
@@ -100,4 +102,29 @@ test('welcome links open the requested view without overwriting the saved one', 
     assert.equal(page.search(), '');
     assert.equal((await openLibrary(page.search(), page.saved())).view(), other);
   }
+});
+
+test('a search offers to order the lesson: loudly without results, quietly under them', async () => {
+  const page = await openLibrary();
+  const shown = () => ['empty-state', 'order-hint', 'program-empty'].filter(id => !page.byId(id).hidden);
+  assert.deepEqual(shown(), []);
+  page.find('first');
+  assert.deepEqual(shown(), ['order-hint']);
+  page.find(' космос ');
+  assert.deepEqual(shown(), ['empty-state']);
+  page.byId('order-missing').click();
+  assert.deepEqual(page.order(), { level: null, age: null, wishes: 'Ищу урок: космос. ' });
+  page.switchTo('program');
+  assert.equal(page.byId('empty-state').hidden, true);
+  assert.equal(page.byId('order-hint').hidden, true);
+  page.switchTo('all');
+  page.find('');
+  assert.deepEqual(shown(), []);
+});
+
+test('an order from the search takes the level and age of the chosen class', async () => {
+  const page = await openLibrary('?class=club&view=all');
+  page.find('second');
+  page.byId('order-other').click();
+  assert.deepEqual(page.order(), { level: 'B1', age: 'adults', wishes: 'Ищу урок: second. ' });
 });
