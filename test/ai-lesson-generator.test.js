@@ -127,6 +127,13 @@ test('a structured section request sends the selected model, high reasoning, and
   assert.equal(result.providerGenerationId, 'gen-2');
 });
 
+test('a structured section request accepts Gemini 4 Hydrogen and Gemini Helium', async () => {
+  for (const model of ['google/gemini-4-hydrogen', 'google/gemini-helium']) {
+    const { request } = await generateMetadata({ coverImagePrompt: COVER_PROMPT }, { model });
+    assert.equal(request.model, model);
+  }
+});
+
 test('a structured section request rejects a missing model instead of falling back', async () => {
   await assert.rejects(generateMetadata({ coverImagePrompt: COVER_PROMPT }, {
     model: undefined,

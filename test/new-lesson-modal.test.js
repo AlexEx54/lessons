@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const { renderAppPage } = require('../lib/app-shell.js');
+const { LESSON_MODEL_OPTIONS } = require('../lib/ai-lesson-generator.js');
 
 const source = fs.readFileSync('assets/app-shell.js', 'utf8');
 const TEMPLATES = [
@@ -73,4 +74,19 @@ test('a synthetic lesson takes no wishes but keeps what was typed', async t => {
   synthetic.click();
   assert.equal(page.wishes.disabled, false);
   assert.equal((await page.create()).wishes, 'Аниме');
+});
+
+test('the model picker lists every supported model and sends the chosen one', async t => {
+  const page = await openModal(t);
+  const options = [...page.document.querySelectorAll('#new-lesson-model-list [role="option"]')]
+    .map(option => [option.dataset.value, option.textContent.trim()]);
+  assert.deepEqual(options, Object.entries(LESSON_MODEL_OPTIONS));
+
+  page.write('new-lesson-input-topic', 'Travel');
+  page.choose('template-5');
+  page.document.querySelector('#new-lesson-model-list [data-value="google/gemini-4-hydrogen"]').click();
+  assert.equal((await page.create()).model, 'google/gemini-4-hydrogen');
+
+  page.document.querySelector('#new-lesson-model-list [data-value="google/gemini-helium"]').click();
+  assert.equal((await page.create()).model, 'google/gemini-helium');
 });
