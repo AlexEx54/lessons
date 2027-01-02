@@ -18,7 +18,7 @@ test('wishes are optional text of a limited length', () => {
   assert.equal(normalizeWishes(undefined), '');
   assert.equal(normalizeWishes('  Слова: kettle\r\nАниме \n'), 'Слова: kettle\nАниме');
   assert.equal(normalizeWishes('а'.repeat(MAX_WISHES_LENGTH)).length, MAX_WISHES_LENGTH);
-  for (const wrong of ['а'.repeat(MAX_WISHES_LENGTH + 1), 7, null, ['слова']]) {
+  for (const wrong of ['а'.repeat(MAX_WISHES_LENGTH + 1), 7, null, ['слова'], 'Слова: kettle\0Аниме']) {
     assert.throws(() => normalizeWishes(wrong), error => error.statusCode === 400);
   }
 });
@@ -43,6 +43,20 @@ test('the first stage of every template gets the wishes, its own name and the na
     assert.equal(after.at(-1), before.at(-1));
     assert.deepEqual(request.schema, plain.schema);
   }
+});
+
+// Template 5 spells every word of its story in an anagram game, which takes 3 to 12 letters.
+test('the limits of the exercises outrank the words the teacher asks for', () => {
+  const plan = compile('template-5');
+  const { content } = plan.request('reading', {
+    inputs: plan.resolveInputs(TOPIC),
+    variables: { pictureScene: 'A kitchen', leadInQuestions: '1. Who is it?', tongueTwister: 'Busy Olly bakes' },
+    wishes: 'Слова: microwave oven',
+  }).messages[0];
+  const limit = content.indexOf('has 3 to 12 letters');
+  const priority = content.indexOf('The limits stated above always outrank the wishes');
+  assert.ok(limit > 0 && priority > limit);
+  assert.match(content, /does not fit a limit, use a shorter natural form of it that fits, or leave it out/);
 });
 
 test('without wishes the requests stay as they were', () => {
