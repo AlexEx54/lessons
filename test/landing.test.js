@@ -48,6 +48,48 @@ test('search engines and messengers get one address, a description and a preview
   assert.equal(icon.readUInt32BE(16), icon.readUInt32BE(20));
 });
 
+async function showcasePage(t, lessons) {
+  const dom = new JSDOM(landing, { url: 'https://easyclass.test/', runScripts: 'outside-only' });
+  const { window } = dom;
+  t.after(() => window.close());
+  const queries = {};
+  // Reduced motion keeps the hero video off: jsdom cannot play it.
+  window.matchMedia = query => (queries[query] ??= { matches: query.includes('reduced-motion'), addEventListener(_type, listener) { this.change = listener; } });
+  window.fetch = async () => Response.json({ lessons });
+  for (const script of window.document.scripts) {
+    runInContext(fs.readFileSync(path.join(__dirname, '..', script.getAttribute('src')), 'utf8'), dom.getInternalVMContext());
+  }
+  await new Promise(setImmediate);
+  return { document: window.document, phoneQuery: queries['(max-width: 700px)'] };
+}
+
+const showcaseLesson = number => ({
+  id: `lesson-${number}`, title: `<b>Lesson ${number}</b>`, level: 'A2', age_label: '12–14 лет', duration: '50 мин', description: 'About', revision: 3, skills: ['Speaking', 'Watching'],
+});
+
+test('the showcase opens the lessons chosen by an admin without registration', async t => {
+  const { document, phoneQuery } = await showcasePage(t, [1, 2, 3, 4].map(showcaseLesson));
+  const pages = () => [...document.querySelectorAll('.lesson-showcase__page')].map(page => page.querySelectorAll('.showcase-card').length);
+  assert.deepEqual(pages(), [3, 1]);
+  const card = document.querySelector('.showcase-card');
+  assert.equal(new URL(card.href).pathname, '/library/lesson-1');
+  assert.equal(card.dataset.authOpen, undefined);
+  assert.equal(card.querySelector('h3').textContent, '<b>Lesson 1</b>');
+  assert.equal(new URL(card.querySelector('img').src).pathname, '/library/lesson-1/card.jpg');
+  assert.equal(document.querySelectorAll('.lesson-showcase__dots button').length, 2);
+
+  // A phone shows one lesson per page, so none of them is lost.
+  phoneQuery.matches = true;
+  phoneQuery.change();
+  assert.deepEqual(pages(), [1, 1, 1, 1]);
+});
+
+test('without chosen lessons the landing has neither the showcase nor links to it', async t => {
+  const { document } = await showcasePage(t, []);
+  assert.equal(document.getElementById('lesson-showcase'), null);
+  assert.equal(document.querySelectorAll('a[href="#lesson-showcase"]').length, 0);
+});
+
 function signInPage(t, html) {
   const dom = new JSDOM(html, { url: 'https://easyclass.test/?next=%2Fschedule', runScripts: 'outside-only' });
   const { window } = dom;

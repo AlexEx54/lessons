@@ -963,14 +963,17 @@ img { display: block; max-width: 100%; }
 }
 
 .lesson-showcase__page {
-  display: grid;
+  --gap: 18px;
+  display: flex;
   flex: 0 0 100%;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+  justify-content: center;
   padding: 0 7.5%;
-  gap: 18px;
+  gap: var(--gap);
 }
 
 .showcase-card {
+  flex: 0 0 calc((100% - 2 * var(--gap)) / 3);
   min-width: 0;
   overflow: hidden;
   border: 1px solid rgba(131, 99, 229, 0.16);
@@ -1041,6 +1044,7 @@ img { display: block; max-width: 100%; }
   bottom: 10px;
   left: 12px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 5px;
   opacity: 0;
@@ -1083,16 +1087,11 @@ img { display: block; max-width: 100%; }
 }
 
 .showcase-card__facts {
-  display: flex;
-  align-items: center;
   margin: 7px 0 0;
-  gap: 7px;
   color: #81799e;
   font-size: 12px;
   font-weight: 600;
 }
-
-.showcase-card__facts i { color: #51476f; font-size: 7px; font-style: normal; }
 
 .showcase-card__description {
   display: -webkit-box;
@@ -1124,6 +1123,8 @@ img { display: block; max-width: 100%; }
 
 .lesson-showcase__arrow:hover { color: #fff; background: #724cff; transform: translateY(-50%) scale(1.06); }
 .lesson-showcase__arrow:focus-visible { outline-color: var(--lime); }
+.lesson-showcase__arrow[hidden],
+.lesson-showcase__dots[hidden] { display: none; }
 .lesson-showcase__arrow--previous { left: 0; }
 .lesson-showcase__arrow--next { right: 0; }
 
@@ -1147,7 +1148,7 @@ img { display: block; max-width: 100%; }
 
 @media (max-width: 980px) {
   .lesson-showcase__inner { width: min(100% - 48px, 820px); }
-  .lesson-showcase__page { padding: 0 6%; gap: 13px; }
+  .lesson-showcase__page { --gap: 13px; padding: 0 6%; }
   .showcase-card__body { padding-inline: 14px; }
   .showcase-card h3 { font-size: 18px; }
   .showcase-card__skills span { padding-inline: 5px; font-size: 8px; }
@@ -1159,8 +1160,8 @@ img { display: block; max-width: 100%; }
   .lesson-showcase__lead br { display: none; }
   .lesson-showcase__carousel { margin-top: 34px; }
   .lesson-showcase__viewport { padding: 17px 0 22px; }
-  .lesson-showcase__page { grid-template-columns: 1fr; padding: 0 44px; gap: 16px; }
-  .showcase-card:nth-child(n + 2) { display: none; }
+  .lesson-showcase__page { padding: 0 44px; }
+  .showcase-card { flex-basis: 100%; }
   .showcase-card__body { min-height: 146px; }
   .showcase-card h3 { font-size: 20px; }
   .lesson-showcase__arrow { width: 40px; height: 40px; font-size: 21px; }

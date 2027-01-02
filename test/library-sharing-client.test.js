@@ -10,11 +10,11 @@ const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-async function openLibrary(t, { role = 'admin', shared = false, status = 200 } = {}) {
+async function openLibrary(t, { role = 'admin', shared = false, showcased = false, status = 200 } = {}) {
   const dom = new JSDOM(`<body data-user-role="${role}">${read('library.html')}</body>`, { url: 'https://easyclass.test/library.html', runScripts: 'outside-only' });
   const { window } = dom;
   t.after(() => window.close());
-  const lesson = { id: 'lesson-1', title: 'Travel', level: 'A2', age: '12-14', age_label: '12–14 лет', cover: '/c.webp', description: '', duration: '45 мин', skills: [], badge: null, is_shared: shared };
+  const lesson = { id: 'lesson-1', title: 'Travel', level: 'A2', age: '12-14', age_label: '12–14 лет', cover: '/c.webp', description: '', duration: '45 мин', skills: [], badge: null, is_shared: shared, is_showcased: showcased };
   const requests = [], copied = [], toasts = [];
   // jsdom has no popovers.
   window.HTMLElement.prototype.showPopover = window.HTMLElement.prototype.hidePopover = () => {};
@@ -65,6 +65,28 @@ test('an admin opens a lesson by link, copies the link again and closes the acce
   await page.choose('Закрыть доступ по ссылке');
   assert.deepEqual(page.requests[1], ['PUT', '/api/library/lesson-1/sharing', { shared: false }]);
   assert.equal(page.note(), '');
+});
+
+test('an admin puts a lesson on the landing page and takes it off', async t => {
+  const page = await openLibrary(t);
+  page.menu();
+  await page.choose('Показать на главной');
+  assert.deepEqual(page.requests, [['PUT', '/api/library/lesson-1/showcase', { showcased: true }]]);
+  assert.equal(page.note(), 'На главной');
+  // The lesson is open by its link now as well.
+  assert.ok(page.menu().includes('Скопировать ссылку'));
+  await page.choose('Убрать с главной');
+  assert.deepEqual(page.requests[1], ['PUT', '/api/library/lesson-1/showcase', { showcased: false }]);
+  assert.equal(page.note(), 'Открыт по ссылке');
+});
+
+test('closing the access takes the lesson off the landing page', async t => {
+  const page = await openLibrary(t, { shared: true, showcased: true });
+  page.menu();
+  await page.choose('Закрыть доступ по ссылке');
+  assert.equal(page.note(), '');
+  assert.deepEqual(page.toasts, ['Доступ по ссылке закрыт, урок убран с главной.']);
+  assert.ok(page.menu().includes('Показать на главной'));
 });
 
 test('a failed request leaves the lesson closed and says why', async t => {

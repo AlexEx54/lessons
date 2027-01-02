@@ -371,6 +371,26 @@ test('library HTTP routes protect publication, missing and hidden lessons and me
   assert.equal(await registrationFrom(), undefined);
   assert.equal((await request(`/library/${publication.id}`)).status, 302);
   assert.equal((await request(assetUrl)).status, 401);
+  // A lesson on the landing page is open to everyone; taken off the page, it stays open by its link.
+  const showcaseRoute = `/api/library/${publication.id}/showcase`;
+  const showcase = async () => (await (await request('/api/showcase')).json()).lessons.map(item => item.id);
+  assert.equal((await request(showcaseRoute, null, 'PUT', { showcased: true })).status, 401);
+  assert.equal((await request(showcaseRoute, teacherCookie, 'PUT', { showcased: true })).status, 403);
+  assert.equal((await request(showcaseRoute, otherCookie, 'PUT', { showcased: 1 })).status, 400);
+  assert.equal((await request('/api/library/missing/showcase', otherCookie, 'PUT', { showcased: true })).status, 404);
+  assert.deepEqual(await showcase(), []);
+  assert.equal((await request(showcaseRoute, otherCookie, 'PUT', { showcased: true })).status, 200);
+  assert.deepEqual(await showcase(), [publication.id]);
+  assert.equal((await request(`/library/${publication.id}`)).status, 200);
+  assert.equal((await request(`/library/${publication.id}/card.jpg`)).headers.get('content-type'), 'image/jpeg');
+  assert.equal((await request(showcaseRoute, otherCookie, 'PUT', { showcased: false })).status, 200);
+  assert.deepEqual(await showcase(), []);
+  assert.equal((await request(`/library/${publication.id}`)).status, 200);
+  // Closing the access takes the lesson off the landing page too.
+  assert.equal((await request(showcaseRoute, otherCookie, 'PUT', { showcased: true })).status, 200);
+  assert.equal((await request(sharingRoute, otherCookie, 'PUT', { shared: false })).status, 200);
+  assert.deepEqual(await showcase(), []);
+  assert.equal((await request(`/library/${publication.id}`)).status, 302);
   const range = await fetch(url + assetUrl, { headers: { Cookie: teacherCookie, Range: 'bytes=0-4' } });
   assert.equal(range.status, 206); assert.equal(await range.text(), 'audio');
   assert.equal((await request(assetUrl, teacherCookie, 'HEAD')).status, 200);

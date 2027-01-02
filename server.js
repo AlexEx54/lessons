@@ -23,8 +23,8 @@ const {
   yandexStateCookie,
 } = require('./lib/auth.js');
 const { DEFAULT_DB_PATH, getDatabase } = require('./lib/db.js');
-const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonSharing, isLibraryLessonShared, setLibraryLessonProgram, hasLibraryAsset } = require('./lib/library-store.js');
-const { sharedLessonCover, sharedLessonPage } = require('./lib/shared-lesson-page.js');
+const { listLibraryLessons, listNewLibraryLessons, listShowcaseLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonSharing, setLibraryLessonShowcase, isLibraryLessonShared, setLibraryLessonProgram, hasLibraryAsset } = require('./lib/library-store.js');
+const { sharedLessonPicture, sharedLessonPage } = require('./lib/shared-lesson-page.js');
 const { listClasses, findClass, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
@@ -1530,6 +1530,12 @@ async function handleRequest(req, res) {
     return;
   }
 
+  // The lessons on the landing page, for everyone.
+  if (req.method === 'GET' && pathname === '/api/showcase') {
+    json(res, 200, { lessons: listShowcaseLessons(database) });
+    return;
+  }
+
   const libraryPage = pathname.match(/^\/library\/([a-z0-9-]+)\/?$/i);
   const libraryDetail = pathname.match(/^\/api\/library\/([a-z0-9-]+)$/i);
   if (isRead && (libraryPage || libraryDetail)) {
@@ -1547,13 +1553,13 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // The picture in the preview of a shared link. Messengers come without an account.
-  const sharedCover = pathname.match(/^\/library\/([a-z0-9-]+)\/cover\.jpg$/i);
-  if (isRead && sharedCover) {
-    const lesson = isLibraryLessonShared(sharedCover[1], database) && findLibraryLesson(sharedCover[1], database);
+  // The cover of a shared lesson for messengers and the landing page, which come without an account.
+  const sharedPicture = pathname.match(/^\/library\/([a-z0-9-]+)\/(cover|card)\.jpg$/);
+  if (isRead && sharedPicture) {
+    const lesson = isLibraryLessonShared(sharedPicture[1], database) && findLibraryLesson(sharedPicture[1], database);
     if (!lesson) { json(res, 404, { error: 'Урок недоступен.' }); return; }
     try {
-      const picture = await sharedLessonCover(lesson, MEDIA_DIR);
+      const picture = await sharedLessonPicture(lesson, sharedPicture[2], MEDIA_DIR);
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': picture.length, 'Cache-Control': 'public, max-age=86400' });
       res.end(picture);
     } catch (error) {
@@ -1610,6 +1616,20 @@ async function handleRequest(req, res) {
       json(res, 200, { ok: true });
     } catch (error) {
       json(res, error.statusCode || 400, { error: error.statusCode ? error.message : 'Не удалось изменить доступ к уроку.' });
+    }
+    return;
+  }
+
+  const libraryShowcase = pathname.match(/^\/api\/library\/([a-z0-9-]+)\/showcase$/i);
+  if (libraryShowcase && req.method === 'PUT') {
+    const user = requireAdminAuth(req, res);
+    if (!user) return;
+    try {
+      const body = await readJsonBody(req);
+      setLibraryLessonShowcase(libraryShowcase[1], user.id, body?.showcased, database);
+      json(res, 200, { ok: true });
+    } catch (error) {
+      json(res, error.statusCode || 400, { error: error.statusCode ? error.message : 'Не удалось изменить витрину на главной.' });
     }
     return;
   }

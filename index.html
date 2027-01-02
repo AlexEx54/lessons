@@ -234,7 +234,7 @@
         </p>
 
         <h2 id="lesson-showcase-title">Загляните <span>в библиотеку.</span></h2>
-        <p class="lesson-showcase__lead">Готовые интерактивные уроки для детей и подростков<br />на любые темы и уровни.</p>
+        <p class="lesson-showcase__lead">Готовые интерактивные уроки для детей и подростков <br />на любые темы и уровни.</p>
 
         <div class="lesson-showcase__carousel" aria-roledescription="карусель" aria-label="Примеры уроков">
           <button class="lesson-showcase__arrow lesson-showcase__arrow--previous" type="button" aria-label="Предыдущая страница уроков">
@@ -252,6 +252,20 @@
 
         <div class="lesson-showcase__dots" role="group" aria-label="Выбор страницы карусели"></div>
 
+        <template id="showcase-card">
+          <a class="showcase-card">
+            <div class="showcase-card__cover">
+              <img alt="" width="720" height="450" loading="lazy" decoding="async" />
+              <span class="showcase-card__level"></span>
+              <span class="showcase-card__skills" aria-hidden="true"></span>
+            </div>
+            <div class="showcase-card__body">
+              <h3 class="showcase-card__title"></h3>
+              <p class="showcase-card__facts"></p>
+              <p class="showcase-card__description"></p>
+            </div>
+          </a>
+        </template>
       </div>
     </section>
 

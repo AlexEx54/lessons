@@ -107,9 +107,11 @@
     try {
       await sendLessonRequest(`/api/library/${encodeURIComponent(lesson.id)}/sharing`, 'PUT', { shared }, 'Не удалось изменить доступ к уроку.');
     } catch (error) { showToast(error.message); return; }
+    const leftLanding = !shared && lesson.is_showcased;
     lesson.is_shared = shared;
+    if (!shared) lesson.is_showcased = false;
     redrawCard(lesson, article);
-    if (!shared) showToast('Доступ по ссылке закрыт.');
+    if (!shared) showToast(leftLanding ? 'Доступ по ссылке закрыт, урок убран с главной.' : 'Доступ по ссылке закрыт.');
     else showToast(await copying ? 'Урок открыт по ссылке, ссылка скопирована.' : 'Урок открыт по ссылке. Скопируйте её в меню урока.');
   }
 
@@ -121,11 +123,33 @@
     ];
   }
 
+  async function showcaseLesson(lesson, article, showcased) {
+    try {
+      await sendLessonRequest(`/api/library/${encodeURIComponent(lesson.id)}/showcase`, 'PUT', { showcased }, 'Не удалось изменить витрину на главной.');
+    } catch (error) { showToast(error.message); return; }
+    lesson.is_showcased = showcased;
+    if (showcased) lesson.is_shared = true;
+    redrawCard(lesson, article);
+    showToast(showcased ? 'Урок показан на главной и открыт без регистрации.' : 'Урок убран с главной. По ссылке он по-прежнему открыт.');
+  }
+
+  function showcaseItem(lesson, article) {
+    return lesson.is_showcased
+      ? { label: 'Убрать с главной', onSelect: () => showcaseLesson(lesson, article, false) }
+      : { label: 'Показать на главной', onSelect: () => showcaseLesson(lesson, article, true) };
+  }
+
+  // Where the lesson is open without an account; only admins see it.
+  function accessNote(lesson) {
+    if (lesson.is_showcased) return 'На главной';
+    return lesson.is_shared ? 'Открыт по ссылке' : '';
+  }
+
   function lessonMenuItems(lesson, article) {
     const items = BADGE_OPTIONS.map(([badge, label]) => ({
       label, checked: lesson.badge === badge, onSelect: () => { if (lesson.badge !== badge) changeBadge(lesson, article, badge); },
     }));
-    items.push('separator', ...sharingItems(lesson, article));
+    items.push('separator', ...sharingItems(lesson, article), showcaseItem(lesson, article));
     items.push('separator', { label: 'Грамматика и тема…', onSelect: () => editProgram(lesson, article) });
     if (lesson.can_unpublish) items.push('separator', { label: 'Снять с публикации', danger: true, onSelect: () => unpublishLesson(lesson, article) });
     return items;
@@ -140,7 +164,7 @@
   function lessonCard(lesson) {
     const article = window.LessonCard.create(lesson, {
       mark: classMark(lesson),
-      note: isAdmin && lesson.is_shared ? 'Открыт по ссылке' : '',
+      note: isAdmin ? accessNote(lesson) : '',
       actions: [
         { label: 'Предпросмотр', onSelect: () => { window.location.href = `/library/${encodeURIComponent(lesson.id)}`; } },
         { label: 'Запланировать', look: 'primary', onSelect: () => window.ClassModal.open({

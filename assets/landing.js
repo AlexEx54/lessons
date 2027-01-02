@@ -24,77 +24,82 @@
   let registrationToken = '';
   let resendTimer = null;
 
-  const showcasePages = [
-    [
-      { title: 'Future Careers', age: '15–18 лет', level: 'B1', duration: '50–60 мин', description: 'Обсуждаем профессии будущего и навыки, которые важны завтра.', image: '/assets/images/landing/lessons/lesson-careers.webp', skills: ['Vocabulary', 'Speaking'] },
-      { title: 'My Superhero', age: '9–11 лет', level: 'A1', duration: '50–60 мин', description: 'Говорим о героях и развиваем словарный запас.', image: '/assets/images/landing/lessons/lesson-superhero.webp', skills: ['Vocabulary', 'Grammar', 'Speaking'] },
-      { title: 'Travel & Transport', age: '12–14 лет', level: 'A2', duration: '50–60 мин', description: 'Транспорт, путешествия и полезные фразы.', image: '/assets/images/landing/lessons/lesson-travel.webp', skills: ['Vocabulary', 'Speaking'] },
-    ],
-    [
-      { title: 'Animals and Their Superpowers', age: '9–11 лет', level: 'A1', duration: '50–60 мин', description: 'Изучаем животных и их удивительные способности.', image: '/assets/images/landing/lessons/lesson-animals.webp', skills: ['Vocabulary', 'Listening'] },
-      { title: 'My Perfect Weekend', age: '12–14 лет', level: 'A2', duration: '50–60 мин', description: 'Рассказываем о выходных и любимых занятиях.', image: '/assets/images/landing/lessons/lesson-weekend.webp', skills: ['Speaking', 'Writing'] },
-      { title: 'Music and Mood', age: '12–14 лет', level: 'A2', duration: '50–60 мин', description: 'Музыка, эмоции и выражение своего мнения.', image: '/assets/images/landing/lessons/lesson-music.webp', skills: ['Listening', 'Speaking'] },
-    ],
-    [
-      { title: 'Working in Tech', age: '15–18 лет', level: 'B1', duration: '50–60 мин', description: 'Работа в IT: навыки, команды и современные проекты.', image: '/assets/images/landing/lessons/lesson-work-tech.webp', skills: ['Listening', 'Speaking'] },
-      { title: 'Global Issues', age: '15–18 лет', level: 'B2', duration: '50–60 мин', description: 'Обсуждаем важные мировые проблемы на английском.', image: '/assets/images/landing/lessons/lesson-global.webp', skills: ['Listening', 'Speaking'] },
-      { title: 'Everyday Communication', age: '12–14 лет', level: 'B1', duration: '50–60 мин', description: 'Учимся уверенно общаться каждый день.', image: '/assets/images/landing/lessons/lesson-communication.webp', skills: ['Speaking', 'Grammar'] },
-    ],
-  ];
-
   const showcaseTrack = document.getElementById('lesson-showcase-track');
   const showcaseDots = document.querySelector('.lesson-showcase__dots');
   const showcasePrevious = document.querySelector('.lesson-showcase__arrow--previous');
   const showcaseNext = document.querySelector('.lesson-showcase__arrow--next');
   const showcaseCarousel = document.querySelector('.lesson-showcase__carousel');
+  const showcaseCard = document.getElementById('showcase-card');
+  // The same width turns the page of three cards into one card in landing.css.
+  const phoneShowcase = window.matchMedia('(max-width: 700px)');
+  let showcaseLessons = [];
+  let showcasePageCount = 0;
   let showcasePage = 0;
   let showcaseTouchStart = null;
 
-  function skillIcon(skill) {
-    if (skill === 'Speaking') return '◯';
-    if (skill === 'Grammar') return '≡';
-    if (skill === 'Listening') return '♫';
-    if (skill === 'Writing') return '✎';
-    return '▣';
+  const SKILL_ICONS = { Speaking: '◯', Grammar: '≡', Listening: '♫', Writing: '✎', Watching: '▷' };
+
+  function createShowcaseCard(lesson) {
+    const card = showcaseCard.content.firstElementChild.cloneNode(true);
+    const set = (part, text) => { card.querySelector(`.showcase-card__${part}`).textContent = text; };
+    card.href = `/library/${encodeURIComponent(lesson.id)}`;
+    card.setAttribute('aria-label', `Открыть урок ${lesson.title}`);
+    card.querySelector('img').src = `${card.href}/card.jpg?v=${lesson.revision}`;
+    set('level', lesson.level);
+    set('title', lesson.title);
+    set('facts', [lesson.age_label, lesson.level, lesson.duration].filter(Boolean).join(' • '));
+    set('description', lesson.description);
+    card.querySelector('.showcase-card__skills').append(...lesson.skills.map(skill => {
+      const label = document.createElement('span');
+      const icon = document.createElement('b');
+      icon.textContent = SKILL_ICONS[skill] ?? '▣';
+      label.append(icon, skill);
+      return label;
+    }));
+    return card;
   }
 
   function renderShowcase() {
-    if (!showcaseTrack) return;
-
-    showcaseTrack.innerHTML = showcasePages.map((page, pageIndex) => `
-      <div class="lesson-showcase__page" role="group" aria-roledescription="страница" aria-label="${pageIndex + 1} из ${showcasePages.length}">
-        ${page.map(lesson => `
-          <a class="showcase-card" href="/library.html" data-auth-open="register" aria-label="Открыть урок ${lesson.title}">
-            <div class="showcase-card__cover">
-              <img src="${lesson.image}" alt="" width="720" height="405" loading="lazy" decoding="async" />
-              <span class="showcase-card__level">${lesson.level}</span>
-              <span class="showcase-card__skills" aria-hidden="true">
-                ${lesson.skills.map(skill => `<span><b>${skillIcon(skill)}</b>${skill}</span>`).join('')}
-              </span>
-            </div>
-            <div class="showcase-card__body">
-              <h3>${lesson.title}</h3>
-              <p class="showcase-card__facts">${lesson.age}<i>•</i>${lesson.level}<i>•</i>${lesson.duration}</p>
-              <p class="showcase-card__description">${lesson.description}</p>
-            </div>
-          </a>
-        `).join('')}
-      </div>
-    `).join('');
-
-    showcaseDots.innerHTML = showcasePages.map((_, index) => `
-      <button type="button" aria-label="Перейти на страницу ${index + 1}" aria-current="${index === 0 ? 'true' : 'false'}"></button>
-    `).join('');
-
-    showcaseDots.querySelectorAll('button').forEach((dot, index) => {
+    const size = phoneShowcase.matches ? 1 : 3;
+    showcasePageCount = Math.ceil(showcaseLessons.length / size);
+    showcasePage = 0;
+    showcaseTrack.replaceChildren(...Array.from({ length: showcasePageCount }, (_, index) => {
+      const page = document.createElement('div');
+      page.className = 'lesson-showcase__page';
+      page.setAttribute('role', 'group');
+      page.setAttribute('aria-roledescription', 'страница');
+      page.setAttribute('aria-label', `${index + 1} из ${showcasePageCount}`);
+      page.append(...showcaseLessons.slice(index * size, (index + 1) * size).map(createShowcaseCard));
+      return page;
+    }));
+    showcaseDots.replaceChildren(...Array.from({ length: showcasePageCount }, (_, index) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.setAttribute('aria-label', `Перейти на страницу ${index + 1}`);
       dot.addEventListener('click', () => setShowcasePage(index));
-    });
-
+      return dot;
+    }));
+    [showcasePrevious, showcaseNext, showcaseDots].forEach(control => { control.hidden = showcasePageCount < 2; });
     updateShowcase();
   }
 
+  // Admins choose the lessons in the library. Without them the page has no showcase and no links to it.
+  async function loadShowcase() {
+    try {
+      const response = await fetch('/api/showcase');
+      if (response.ok) showcaseLessons = (await response.json()).lessons;
+    } catch (_error) {
+      // Offline: the rest of the page works without the showcase.
+    }
+    if (!showcaseLessons.length) {
+      document.querySelectorAll('#lesson-showcase, a[href="#lesson-showcase"]').forEach(element => element.remove());
+      return;
+    }
+    renderShowcase();
+    phoneShowcase.addEventListener('change', renderShowcase);
+  }
+
   function updateShowcase() {
-    if (!showcaseTrack) return;
     showcaseTrack.style.transform = `translateX(-${showcasePage * 100}%)`;
     showcaseTrack.querySelectorAll('.lesson-showcase__page').forEach((page, index) => {
       page.setAttribute('aria-hidden', String(index !== showcasePage));
@@ -106,7 +111,7 @@
   }
 
   function setShowcasePage(page) {
-    showcasePage = (page + showcasePages.length) % showcasePages.length;
+    showcasePage = (page + showcasePageCount) % showcasePageCount;
     updateShowcase();
   }
 
@@ -332,7 +337,7 @@
     link.addEventListener('click', () => setMenu(false));
   });
 
-  // Delegated, because showcase cards are rendered later. A link keeps its href as the destination after sign-in.
+  // A link keeps its href as the destination after sign-in.
   document.addEventListener('click', event => {
     const trigger = event.target.closest('[data-auth-open]');
     if (!trigger) return;
@@ -387,7 +392,7 @@
     if (event.matches) setMenu(false);
   });
 
-  renderShowcase();
+  loadShowcase();
 
   // The hero video matches desktop (16:10) and mobile (4:5) viewports and loads only when motion is welcome.
   const heroVideo = document.querySelector('.hero__video');
