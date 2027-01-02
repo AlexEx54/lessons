@@ -5,6 +5,8 @@
   const match = window.location.pathname.match(/^\/(library|my-lessons)\/([^/]+)\/?$/);
   if (!match) return;
   const byId = id => document.getElementById(id);
+  // A guest came by the link of a shared lesson: the lesson works in full, the rest starts with registration.
+  const isGuest = 'guest' in document.body.dataset;
   const source = {
     library: {
       api: '/api/library',
@@ -12,6 +14,12 @@
       exit: { href: '/library.html', label: 'В библиотеку' },
       async setUp({ id }) {
         const take = byId('take-lesson');
+        if (isGuest) {
+          take.querySelector('span').textContent = take.title;
+          take.addEventListener('click', register);
+          take.hidden = false;
+          return;
+        }
         await window.TakeLesson.load();
         window.TakeLesson.bind(take, id, { label: take.querySelector('span'), notify });
         take.hidden = false;
@@ -28,6 +36,9 @@
       },
     },
   }[match[1]];
+  // After signing up or in the teacher comes back to this lesson.
+  const REGISTRATION = `/?${new URLSearchParams({ auth: 'register', next: window.location.pathname })}`;
+  const register = () => window.location.assign(REGISTRATION);
   const rules = window.ClassRules, adapters = window.ClassComponentAdapters;
   const viewState = { lesson: null, activeIndex: 0 };
   const CALL_PICTURES = { teacher: '/assets/images/call-mockup-teacher.webp', student: '/assets/images/call-mockup-student.webp' };
@@ -100,7 +111,8 @@
   function applyRole() {
     const teacher = role === 'teacher', peer = teacher ? 'student' : 'teacher';
     byId('reset-stage-progress').hidden = !teacher;
-    byId('lesson-timer-card').hidden = !teacher;
+    // A guest looks through the lesson rather than times it, and the header needs the room for «Начать бесплатно».
+    byId('lesson-timer-card').hidden = !teacher || isGuest;
     document.querySelector('.teacher-version').textContent = teacher ? 'Teacher version' : 'Student version';
     for (const button of byId('preview-role').children) button.setAttribute('aria-pressed', String(button.dataset.role === role));
     byId('call-local-video').poster = CALL_PICTURES[role];
@@ -138,7 +150,8 @@
     const note = byId('call-note');
     note.textContent = 'Это макет звонка. На занятии здесь будут камеры учителя и ученика.';
     note.hidden = false;
-    setOpen(true);
+    // On a phone the panel lies over the lesson, and a guest came to see the lesson first.
+    setOpen(!(isGuest && window.matchMedia('(max-width: 700px)').matches));
   }
   const resetButton = byId('reset-stage-progress');
   resetButton.disabled = false;
@@ -153,6 +166,12 @@
   const exit = document.querySelector('.end-lesson');
   exit.href = source.exit.href;
   exit.querySelector('span').textContent = source.exit.label;
+  if (isGuest) {
+    exit.hidden = true;
+    document.querySelector('.lesson-brand').href = '/';
+    byId('start-free').href = REGISTRATION;
+    byId('start-free').hidden = false;
+  }
   window.ClassReactions?.create();
   const lessonTimer = window.LessonTimer.create({ formatTime: view.formatTime });
   window.addEventListener('pagehide', () => {
@@ -171,7 +190,7 @@
       source.setUp(payload.lesson);
       const schedule = byId('schedule-lesson');
       schedule.hidden = false;
-      schedule.addEventListener('click', () => window.ClassModal.open({ [source.planned]: payload.lesson.id }));
+      schedule.addEventListener('click', isGuest ? register : () => window.ClassModal.open({ [source.planned]: payload.lesson.id }));
       applyRole();
       view.render(project());
       window.LessonNotes.mount({ mode: 'library', content: lesson.notes });

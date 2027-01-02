@@ -35,8 +35,8 @@ test('one-off classes are dropped for permanent classes while the library and dr
   db.prepare("INSERT INTO class_live_state VALUES ('old', '{}')").run();
   db.prepare("INSERT INTO class_notes VALUES ('old', ?, 1, '2026-09-01')").run(Buffer.from('notes'));
   // Migration 017 converts badges to codes; that is covered by the library tests.
-  // Migration 031 drops the availability flag; migration 033 adds empty program fields.
-  const library = (assets = 'library_assets') => [db.prepare("SELECT * FROM library_lessons WHERE id = 'published'").all().map(({ badge, is_available, grammar_point, topic, season, ...lesson }) => lesson), db.prepare(`SELECT * FROM ${assets} ORDER BY lesson_id, file_name`).all()];
+  // Migration 031 drops the availability flag; migration 033 adds empty program fields, migration 054 an empty sharing date.
+  const library = (assets = 'library_assets') => [db.prepare("SELECT * FROM library_lessons WHERE id = 'published'").all().map(({ badge, is_available, grammar_point, topic, season, shared_at, ...lesson }) => lesson), db.prepare(`SELECT * FROM ${assets} ORDER BY lesson_id, file_name`).all()];
   const libraryBefore = library();
   applyMigrations(db);
   applyMigrations(db);

@@ -14,7 +14,7 @@ const { createSession } = require('../lib/session-store.js');
 const { addLibraryLesson } = require('./helpers/library.js');
 const { createLessonDraft, completeLessonDraft, findLessonDraft, deleteLessonDraft } = require('../lib/lesson-draft-store.js');
 const { createLessonImageGeneration, setLessonImageGenerationStatus } = require('../lib/lesson-image-generation-store.js');
-const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonProgram, hasLibraryAsset } = require('../lib/library-store.js');
+const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonSharing, isLibraryLessonShared, setLibraryLessonProgram, hasLibraryAsset } = require('../lib/library-store.js');
 const { mediaPath } = require('../lib/media-store.js');
 const readMedia = (media, name) => fs.readFileSync(mediaPath(media, name));
 
@@ -234,6 +234,18 @@ test('library cards name the lesson format after its signature stage', t => {
   assert.equal(findLibraryLesson('video', db).format, 'video');
 });
 
+test('a shared lesson stays shared through a new version and is closed while unpublished', async t => {
+  const { db, dir, media, admin, draft, input } = fixture(t);
+  const { id, is_shared: sharedAtFirst } = await publishLesson(draft.id, admin.id, input, db, dir, media);
+  assert.equal(sharedAtFirst, false);
+  setLibraryLessonSharing(id, admin.id, true, db);
+  assert.equal(listLibraryLessons(db)[0].is_shared, true);
+  await publishLesson(draft.id, admin.id, { ...input, expectedRevision: 1 }, db, dir, media);
+  assert.equal(isLibraryLessonShared(id, db), true);
+  unpublishLesson(draft.id, admin.id, 2, db);
+  assert.equal(isLibraryLessonShared(id, db), false);
+});
+
 test('publication rejects unauthorized users, stale content, missing files and invalid metadata atomically', async t => {
   const { db, dir, media, admin, other, teacher, draft, input, name } = fixture(t);
   await assert.rejects(() => publishLesson(draft.id, teacher.id, input, db, dir, media), { statusCode: 403 });
@@ -306,6 +318,26 @@ test('library HTTP routes protect publication, missing and hidden lessons and me
   assert.match(lessonPageHtml, /id="class-modal"/);
   assert.match(lessonPageHtml, /src="\/assets\/class-modal\.js"/);
   const assetUrl = lesson.content.stages[0].content[0].audioSrc;
+  assert.equal((await request(assetUrl)).status, 401);
+  const sharingRoute = `/api/library/${publication.id}/sharing`;
+  assert.equal((await request(sharingRoute, null, 'PUT', { shared: true })).status, 401);
+  assert.equal((await request(sharingRoute, teacherCookie, 'PUT', { shared: true })).status, 403);
+  assert.equal((await request(sharingRoute, otherCookie, 'PUT', { shared: 'yes' })).status, 400);
+  assert.equal((await request('/api/library/missing/sharing', otherCookie, 'PUT', { shared: true })).status, 404);
+  assert.equal((await request(sharingRoute, otherCookie, 'PUT', { shared: true })).status, 200);
+  const sharedPage = await request(`/library/${publication.id}`);
+  assert.equal(sharedPage.status, 200);
+  assert.equal(sharedPage.headers.get('x-robots-tag'), 'noindex');
+  const sharedPageHtml = await sharedPage.text();
+  assert.match(sharedPageHtml, /<body data-guest>/);
+  assert.doesNotMatch(sharedPageHtml, /id="class-modal"/);
+  assert.doesNotMatch(lessonPageHtml, /data-guest/);
+  assert.deepEqual((await (await request(`/api/library/${publication.id}`)).json()).lesson.content, lesson.content);
+  assert.equal((await request(assetUrl)).status, 200);
+  assert.equal((await request(assetUrl.replace(/[a-f0-9]{64}/, 'a'.repeat(64)))).status, 404);
+  assert.equal((await request('/api/library')).status, 401);
+  assert.equal((await request(sharingRoute, otherCookie, 'PUT', { shared: false })).status, 200);
+  assert.equal((await request(`/library/${publication.id}`)).status, 302);
   assert.equal((await request(assetUrl)).status, 401);
   const range = await fetch(url + assetUrl, { headers: { Cookie: teacherCookie, Range: 'bytes=0-4' } });
   assert.equal(range.status, 206); assert.equal(await range.text(), 'audio');

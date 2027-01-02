@@ -128,6 +128,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(101, 69, 245, .2
 .end-lesson { color: #ef4b57; }
 .end-lesson--classes { color: var(--purple); }
 .schedule-lesson { color: #fff; border-color: var(--purple); background: var(--purple); }
+/* A guest's way to registration; without an icon it keeps its words in the compact header. */
+.start-free { display: flex; align-items: center; justify-content: center; min-height: 54px; padding: 8px 18px; border-radius: 9px; color: #171335; background: #dcff00; font-size: 13px; font-weight: 750; }
+.start-free:hover { filter: brightness(.96); }
 /* The library preview: whose side of the class the page shows. */
 .preview-role { display: flex; padding: 4px; gap: 4px; border: 1px solid var(--line); border-radius: 9px; background: #fff; box-shadow: 0 3px 12px rgba(31, 28, 72, .03); }
 .preview-role button { padding: 0 14px; border-radius: 6px; color: #65677b; background: transparent; font-size: 13px; font-weight: 650; }

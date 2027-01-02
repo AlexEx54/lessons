@@ -23,7 +23,7 @@ const {
   yandexStateCookie,
 } = require('./lib/auth.js');
 const { DEFAULT_DB_PATH, getDatabase } = require('./lib/db.js');
-const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonProgram, hasLibraryAsset } = require('./lib/library-store.js');
+const { listLibraryLessons, listNewLibraryLessons, findLibraryLesson, publishLesson, unpublishLesson, unpublishLibraryLesson, setLibraryLessonBadge, setLibraryLessonSharing, isLibraryLessonShared, setLibraryLessonProgram, hasLibraryAsset } = require('./lib/library-store.js');
 const { listClasses, findClass, updateClass, deleteClass, listClassHistory, createClassSession, updateClassSession, clearClassSessions, findClassSession, listClassSessions, hasClassSessionAsset } = require('./lib/class-store.js');
 const { joinClass, classOverview, pickStudent, authorizeSession, sessionPayload, guestCanReadAsset } = require('./lib/class-live-store.js');
 const { createClassLiveSignaling } = require('./lib/class-live-signaling.js');
@@ -506,6 +506,11 @@ function serveLessonPage(res, user) {
       { user },
     ),
   );
+}
+
+// A guest with the link of a shared lesson has no classes to plan it for; lesson-preview.js reads the mark.
+function serveGuestLessonPage(res) {
+  return serveRenderedPage(res, 'the shared lesson page', async () => (await renderLessonPlayer()).replace('<body>', '<body data-guest>'));
 }
 
 function requireTeacherAuth(req, res) {
@@ -1522,24 +1527,25 @@ async function handleRequest(req, res) {
   const libraryPage = pathname.match(/^\/library\/([a-z0-9-]+)\/?$/i);
   const libraryDetail = pathname.match(/^\/api\/library\/([a-z0-9-]+)$/i);
   if (req.method === 'GET' && (libraryPage || libraryDetail)) {
+    const lessonId = (libraryPage || libraryDetail)[1];
     const user = getAuthenticatedUser(req, database);
-    if (!user) {
+    if (!user && !isLibraryLessonShared(lessonId, database)) {
       if (libraryPage) redirect(res, registrationRedirect(pathname));
       else json(res, 401, { error: 'Войдите для просмотра урока.' });
       return;
     }
-    const lesson = findLibraryLesson((libraryPage || libraryDetail)[1], database);
+    const lesson = findLibraryLesson(lessonId, database);
     if (!lesson) { json(res, 404, { error: 'Урок недоступен.' }); return; }
-    if (libraryPage) serveLessonPage(res, user);
+    if (libraryPage) await (user ? serveLessonPage(res, user) : serveGuestLessonPage(res));
     else json(res, 200, { lesson });
     return;
   }
 
   const libraryAsset = pathname.match(/^\/api\/library\/([a-z0-9-]+)\/assets\/([a-f0-9]{64}\.(?:jpg|png|webp|mp3|wav|m4a|mp4))$/i);
   if (libraryAsset && ['GET', 'HEAD'].includes(req.method)) {
-    const user = requireTeacherAuth(req, res);
-    if (!user) return;
-    if (!hasLibraryAsset(libraryAsset[1], libraryAsset[2], database, user.id)) { json(res, 404, { error: 'Файл недоступен.' }); return; }
+    const user = getAuthenticatedUser(req, database);
+    if (!user && !isLibraryLessonShared(libraryAsset[1], database)) { json(res, 401, { error: 'Войдите для просмотра урока.' }); return; }
+    if (!hasLibraryAsset(libraryAsset[1], libraryAsset[2], database, user?.id)) { json(res, 404, { error: 'Файл недоступен.' }); return; }
     sendFile(req, res, mediaPath(MEDIA_DIR, libraryAsset[2]), IMMUTABLE_MEDIA);
     return;
   }
@@ -1568,6 +1574,20 @@ async function handleRequest(req, res) {
       json(res, 200, { ok: true });
     } catch (error) {
       json(res, error.statusCode || 400, { error: error.statusCode ? error.message : 'Не удалось изменить отметку урока.' });
+    }
+    return;
+  }
+
+  const librarySharing = pathname.match(/^\/api\/library\/([a-z0-9-]+)\/sharing$/i);
+  if (librarySharing && req.method === 'PUT') {
+    const user = requireAdminAuth(req, res);
+    if (!user) return;
+    try {
+      const body = await readJsonBody(req);
+      setLibraryLessonSharing(librarySharing[1], user.id, body?.shared, database);
+      json(res, 200, { ok: true });
+    } catch (error) {
+      json(res, error.statusCode || 400, { error: error.statusCode ? error.message : 'Не удалось изменить доступ к уроку.' });
     }
     return;
   }

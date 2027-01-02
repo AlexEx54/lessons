@@ -84,16 +84,48 @@
     // The menu item that opened the window is hidden by now, so focus goes back to the card's menu button.
     if (!saved) { article.querySelector('.lesson-menu-button').focus(); return; }
     for (const key of ['grammar_point', 'grammar_title', 'topic', 'season', 'season_label']) lesson[key] = saved[key];
+    redrawCard(lesson, article);
+    showToast('Урок обновлён.');
+  }
+
+  function redrawCard(lesson, article) {
     const updated = lessonCard(lesson);
     article.replaceWith(updated);
     updated.querySelector('.lesson-menu-button').focus();
-    showToast('Урок обновлён.');
+  }
+
+  const copyLessonLink = lesson => window.CopyText.copyText(new URL(`/library/${encodeURIComponent(lesson.id)}`, window.location.origin).href)
+    .then(() => true, () => false);
+
+  async function copySharedLink(lesson) {
+    showToast(await copyLessonLink(lesson) ? 'Ссылка скопирована.' : 'Не удалось скопировать ссылку.');
+  }
+
+  async function shareLesson(lesson, article, shared) {
+    // Copying starts before the request: Safari allows it only right after the click.
+    const copying = shared && copyLessonLink(lesson);
+    try {
+      await sendLessonRequest(`/api/library/${encodeURIComponent(lesson.id)}/sharing`, 'PUT', { shared }, 'Не удалось изменить доступ к уроку.');
+    } catch (error) { showToast(error.message); return; }
+    lesson.is_shared = shared;
+    redrawCard(lesson, article);
+    if (!shared) showToast('Доступ по ссылке закрыт.');
+    else showToast(await copying ? 'Урок открыт по ссылке, ссылка скопирована.' : 'Урок открыт по ссылке. Скопируйте её в меню урока.');
+  }
+
+  function sharingItems(lesson, article) {
+    if (!lesson.is_shared) return [{ label: 'Открыть по ссылке', onSelect: () => shareLesson(lesson, article, true) }];
+    return [
+      { label: 'Скопировать ссылку', onSelect: () => copySharedLink(lesson) },
+      { label: 'Закрыть доступ по ссылке', onSelect: () => shareLesson(lesson, article, false) },
+    ];
   }
 
   function lessonMenuItems(lesson, article) {
     const items = BADGE_OPTIONS.map(([badge, label]) => ({
       label, checked: lesson.badge === badge, onSelect: () => { if (lesson.badge !== badge) changeBadge(lesson, article, badge); },
     }));
+    items.push('separator', ...sharingItems(lesson, article));
     items.push('separator', { label: 'Грамматика и тема…', onSelect: () => editProgram(lesson, article) });
     if (lesson.can_unpublish) items.push('separator', { label: 'Снять с публикации', danger: true, onSelect: () => unpublishLesson(lesson, article) });
     return items;
@@ -108,6 +140,7 @@
   function lessonCard(lesson) {
     const article = window.LessonCard.create(lesson, {
       mark: classMark(lesson),
+      note: isAdmin && lesson.is_shared ? 'Открыт по ссылке' : '',
       actions: [
         { label: 'Предпросмотр', onSelect: () => { window.location.href = `/library/${encodeURIComponent(lesson.id)}`; } },
         { label: 'Запланировать', look: 'primary', onSelect: () => window.ClassModal.open({
