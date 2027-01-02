@@ -13,6 +13,8 @@
   const PLACEHOLDER = /\{\{([a-z][A-Za-z0-9]*)\}\}/g;
   const CONTEXT_LABEL_MAX_LENGTH = 80;
   const INPUT_TITLE_MAX_LENGTH = 40;
+  // What the lesson tells its stages beyond the topic, by the words instructions call it.
+  const LESSON_DATA = Object.freeze({ grammar: /\bgrammar\b/i, vocabulary: /\bvocabulary\b/i });
 
   const flattenBlocks = blocks => blocks.flatMap(block => (block.kind === 'row' ? block.blocks : [block]));
 
@@ -172,8 +174,10 @@
 
   // «+ Этап»: a stage right after the stage at `after`, with all a stage needs but blocks.
   // Until it gets one the server lists it among the problems. Its context passes the
-  // lesson topic, which every template has. Returns the stage.
-  function addStage(definition, after) {
+  // lesson topic, which every template has, and the grammar and the words of the lesson,
+  // where there are any: a line too many does no harm, a missing one leaves the model
+  // guessing. Returns the stage.
+  function addStage(definition, after, controls) {
     const taken = new Set(definition.stages.map(stage => stage.id));
     let id = 'new-stage';
     for (let number = 2; taken.has(id); number += 1) id = `new-stage-${number}`;
@@ -186,6 +190,7 @@
       blocks: [],
     };
     definition.stages.splice(after + 1, 0, stage);
+    for (const { source, name } of Object.values(lessonData(definition, stage, controls))) addContextLine(stage, source, name);
     return stage;
   }
 
@@ -228,6 +233,59 @@
     return sources
       .sort((a, b) => b.order[0] - a.order[0] || b.order[1] - a.order[1])
       .map(({ order, ...source }) => source);
+  }
+
+  // Where the stage may take what LESSON_DATA names: the grammar from the creation field
+  // called so, the vocabulary from the nearest earlier stage that gives one away. What the
+  // template does not have is left out.
+  function lessonData(definition, stage, controls) {
+    const grammar = Object.keys(definition.inputs).find(name => /grammar/i.test(name));
+    const [vocabulary] = inputSources(definition, stage, { type: 'vocabulary' }, controls);
+    return {
+      ...(grammar && { grammar: { source: 'input', name: grammar } }),
+      ...(vocabulary && { vocabulary: { source: 'var', name: vocabulary.variable } }),
+    };
+  }
+
+  // Whether the model needs the grammar or the vocabulary of the lesson to write the block:
+  // its instructions, or the rules of its fields, speak of it.
+  function speaksOf(block, kind, controls) {
+    if (block.kind === 'static') {
+      return Object.values(block.slots || {}).some(slot => LESSON_DATA[kind].test(slot?.rule || ''));
+    }
+    const control = controls.get(block.control);
+    return (kind === 'grammar' && Boolean(control?.usesGrammar))
+      || LESSON_DATA[kind].test(block.instructions ?? control?.defaultInstructions ?? '');
+  }
+
+  // What the blocks of the stage speak of while its context does not pass it, though the
+  // template has it: `{ kind, source, name, blocks }`. Only a guess from the words, so it is
+  // a hint and never a problem. A stage that writes the vocabulary itself knows it.
+  function missingLessonData(definition, stage, controls) {
+    const producers = variableProducers(definition);
+    const blocks = flattenBlocks(stage.blocks);
+    const lines = contextLines(stage);
+    const typeOf = name => producers.has(name) && producerType(producers.get(name), controls);
+    const knows = {
+      grammar: ({ name }) => lines.some(line => line.source === 'input' && line.name === name),
+      vocabulary: () => lines.some(line => line.source === 'var' && typeOf(line.name) === 'vocabulary')
+        || [...producers].some(([name, producer]) => producer.stage === stage && typeOf(name) === 'vocabulary'),
+    };
+    return Object.entries(lessonData(definition, stage, controls))
+      .filter(([kind, source]) => !knows[kind](source))
+      .map(([kind, source]) => ({ kind, ...source, blocks: blocks.filter(block => speaksOf(block, kind, controls)).map(block => block.id) }))
+      .filter(({ blocks: speaking }) => speaking.length > 0);
+  }
+
+  // Everything the context of the stage may pass, creation fields first: `passed` tells
+  // what it passes already.
+  function contextSources(definition, stage) {
+    const passed = new Set(contextLines(stage).map(line => line.reference));
+    const elsewhere = [...variableProducers(definition)].filter(([, producer]) => producer.stage !== stage);
+    return [
+      ...Object.keys(definition.inputs).map(name => ({ source: 'input', name })),
+      ...elsewhere.map(([name]) => ({ source: 'var', name })),
+    ].map(item => ({ ...item, passed: passed.has(`$${item.source}.${item.name}`) }));
   }
 
   // What a block of the catalog gets once added at the end of the stage: for every input
@@ -846,6 +904,8 @@
     moveBlock,
     addStage,
     inputSources,
+    missingLessonData,
+    contextSources,
     plannedLinks,
     blockLinks,
     setInputSource,

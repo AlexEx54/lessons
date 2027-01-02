@@ -230,6 +230,90 @@
 .template-chip--missing { color: #b91c1c; background: #fef2f2; }
 .template-chip[aria-expanded="true"] { box-shadow: 0 0 0 2px #93b4ff; }
 
+/* What the model is told before it writes the stage, above its blocks. */
+.stage-kicker[hidden] ~ .stage-knows,
+.stage-kicker[hidden] ~ .stage-knows[hidden] ~ .template-blocks { margin-top: 22px; }
+.stage-knows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fbfaff;
+}
+.stage-knows[hidden] { display: none; }
+.stage-knows__label { margin-right: 4px; color: #5d6278; font-size: 12px; font-weight: 700; }
+.stage-knows__list { display: contents; }
+.stage-knows__item {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 3px 12px;
+  gap: 6px;
+  border: 1px solid #ddd6ff;
+  border-radius: 16px;
+  color: #4327b8;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 650;
+}
+.stage-knows__item:has(button) { padding-right: 3px; }
+.stage-knows__item small { color: #6f748b; font-size: 11px; font-weight: 500; }
+.stage-knows__remove { flex: none; width: 26px; height: 26px; margin-left: -3px; border-radius: 50%; color: #6f748b; background: none; font-size: 15px; line-height: 1; }
+.stage-knows__remove:hover { color: #b91c1c; background: #fef2f2; }
+.stage-knows__add { min-height: 32px; padding: 0 13px; border: 1px dashed #b9a9ff; border-radius: 16px; color: var(--purple); background: #fff; font-size: 12px; font-weight: 700; }
+.stage-knows__add:hover,
+.stage-knows__add[aria-expanded="true"] { background: var(--purple-soft); }
+.stage-knows-option { display: block; width: 100%; padding: 8px; border-radius: 8px; background: none; font-size: 13px; font-weight: 650; text-align: left; }
+.stage-knows-option:hover { color: var(--purple); background: #f8f7fc; }
+.stage-knows-option small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.stage-knows-option--new { margin-top: 8px; color: var(--purple); }
+.template-source-picker h4:has(+ .stage-knows-option) { margin: 0; padding: 4px 8px; color: #6f748b; font-size: 11px; }
+.template-source-picker .stage-knows-option + h4 { margin-top: 10px; }
+
+/* A guess, so it warns and does not stop saving. */
+.stage-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin: -6px 0 18px;
+  padding: 12px 14px;
+  gap: 10px 16px;
+  border: 1px solid #fbd38d;
+  border-radius: 12px;
+  color: #92400e;
+  background: #fffbeb;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.stage-hint[hidden] { display: none; }
+.stage-hint p { flex: 1 1 300px; margin: 0; }
+.stage-hint strong,
+.stage-hint p span { display: block; }
+.stage-hint__actions { display: flex; align-items: center; gap: 12px; }
+.stage-hint__fix { min-height: 36px; padding: 0 14px; border-radius: 9px; color: #fff; background: #b45309; font-size: 12px; font-weight: 700; }
+.stage-hint__fix:hover { background: #92400e; }
+.stage-hint__skip { min-height: 36px; padding: 0; color: #92400e; background: none; font-size: 12px; font-weight: 650; }
+.stage-hint__skip:hover { text-decoration: underline; }
+.template-stage-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #f59e0b; vertical-align: 1px; }
+
+/* A new stage: first what the model knows, then the first block. */
+.new-stage { display: grid; padding: 26px clamp(18px, 3vw, 32px) 30px; gap: 26px; border: 1px dashed #d9d4f2; border-radius: 14px; }
+.new-stage h2 { margin: 0 0 4px; font-size: 16px; letter-spacing: -.01em; }
+.new-stage p { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.new-stage__sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); margin-bottom: 14px; gap: 8px; }
+.new-stage__source { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; padding: 12px 14px; gap: 10px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.new-stage__source:hover,
+.new-stage__source:has(:checked) { border-color: #b9a9ff; }
+.new-stage__source:has(:checked) { background: #f8f6ff; }
+.new-stage__source input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--purple); }
+.new-stage__source strong { display: block; font-size: 13px; }
+.new-stage__source small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+
 /* The choice of an input's source, under its chip. */
 .template-source-picker {
   position: fixed;
@@ -386,7 +470,6 @@ textarea.template-field__input { resize: vertical; }
 }
 .template-context__remove:hover { color: #b91c1c; background: #fef2f2; }
 .template-context__line--kept > .template-field__input { grid-column: 1 / -1; }
-.template-context__add { margin-top: 12px; color: var(--purple); font-weight: 650; cursor: pointer; }
 
 /* Reordering: a handle on every block and stage of a copy, a compact ghost under the
    pointer and a line in the gap the item lands in. */

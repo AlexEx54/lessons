@@ -543,6 +543,7 @@ test('the catalog rejects incomplete controls', () => {
   assert.throws(() => createControlCatalog([{ ...CONTROLS[0], chrome: ['title'], editInBlock: 'yes' }]), /editInBlock — это true/);
   assert.throws(() => createControlCatalog([{ ...CONTROLS[0], chrome: [], editInBlock: true }]), /только у контрола с chrome/);
   assert.throws(() => createControlCatalog([{ ...CONTROLS[1], outputs: { vocabulary: 'wordCloud' } }]), /output vocabulary имеет неизвестный тип wordCloud/);
+  assert.throws(() => createControlCatalog([{ ...CONTROLS[0], usesGrammar: 'yes' }]), /usesGrammar — это true/);
   for (const contextTypes of ['vocabulary', ['wordCloud']]) {
     assert.throws(() => createControlCatalog([{ ...CONTROLS[0], contextTypes }]), /contextTypes — список известных типов/);
   }

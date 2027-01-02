@@ -107,6 +107,12 @@
             <span class="teacher-version" id="stage-duration"></span>
           </div>
           <p class="stage-kicker" id="stage-kicker"></p>
+          <section class="stage-knows" id="stage-knows" aria-label="Что знает ИИ" hidden>
+            <span class="stage-knows__label">ИИ знает:</span>
+            <ul class="stage-knows__list" id="stage-knows-list"></ul>
+            <button class="stage-knows__add" id="stage-knows-add" type="button" aria-haspopup="dialog">+ Данные урока</button>
+          </section>
+          <section class="stage-hint" id="stage-hint" aria-label="Чего не хватает ИИ" hidden></section>
           <div class="stage-components template-blocks" id="template-blocks"></div>
           <button class="template-add-block" id="template-add-block" type="button" hidden>+ Блок</button>
         </div>
@@ -150,7 +156,7 @@
       </div>
     </footer>
   </dialog>
-  <div class="template-source-picker" id="source-picker" popover role="dialog" aria-label="Источник входа"></div>
+  <div class="template-source-picker" id="source-picker" popover role="dialog"></div>
   <div class="lesson-toast" id="lesson-toast" role="status" aria-live="polite"></div>
   <script src="/assets/components/component-tree.js" defer></script>
   <script src="/assets/components/safe-markdown.js" defer></script>

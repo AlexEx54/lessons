@@ -55,6 +55,14 @@ const extremes = (control, side) => Object.fromEntries(Object.entries(control.pa
   .filter(([, spec]) => spec[side] !== undefined)
   .map(([name, spec]) => [name, spec[side]]));
 
+// Without the flag the template editor does not warn that the stage is not told the grammar.
+test('a control whose rules speak of the target grammar says so', () => {
+  for (const control of CONTROL_CATALOG.values()) {
+    const rules = compileTemplate(singleBlockTemplate(control, {}), CONTROL_CATALOG).blockRules('checked-block');
+    assert.equal(Boolean(control.usesGrammar), rules.some(rule => /target grammar/i.test(rule)), control.type);
+  }
+});
+
 test('every control builds its example with default, smallest and largest parameters', t => {
   t.mock.method(console, 'warn', () => {});
   assert.ok(CONTROL_CATALOG.size > 20);

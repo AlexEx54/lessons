@@ -27,6 +27,8 @@ async function openEditor(t) {
   window.scrollTo = () => {};
   window.scrollBy = () => {};
   window.Element.prototype.scrollIntoView = () => {};
+  // jsdom has no popovers; the menus only need their contents.
+  Object.assign(window.HTMLElement.prototype, { showPopover() {}, hidePopover() {} });
   const { definition } = findSystemTemplate('template-1');
   const template = { id: 'copy', title: 'Copy', description: '', system: false, systemTemplateId: 'template-1', revision: 1, definition };
   window.fetch = async (url, { body } = {}) => {
@@ -151,4 +153,79 @@ test('an open block editor without changes stays while the panel is edited', asy
   await page.settle();
   assert.equal(cardTitle(page), 'Guess it!');
   assert.equal(page.frame(GAME).querySelector('.describe-and-guess__steps li').textContent, 'Pick a word.');
+});
+
+const knows = page => [...page.document.querySelectorAll('#stage-knows-list li > span')].map(item => item.textContent);
+const addStage = page => page.document.getElementById('template-add-stage').click();
+const stageDots = page => [...page.document.getElementById('template-stages').children]
+  .map((item, index) => (item.querySelector('.template-stage-dot') ? index + 1 : null)).filter(Boolean);
+
+test('«ИИ знает» shows what the stage is told; the menu adds to it and × takes away', async t => {
+  const page = await openEditor(t);
+  const strip = page.document.getElementById('stage-knows');
+  assert.equal(strip.hidden, false);
+  assert.deepEqual(knows(page), ['Тема урока']);
+
+  page.document.getElementById('stage-knows-add').click();
+  const menu = page.document.getElementById('source-picker');
+  assert.deepEqual([...menu.querySelectorAll('button')].map(item => item.firstChild.textContent), ['Тема Warm-Up', 'Грамматика', 'Новое поле при создании…']);
+  page.click(menu, 'Грамматика');
+  assert.deepEqual(knows(page), ['Тема урока', 'Грамматика']);
+  await page.settle();
+  strip.querySelector('[aria-label="Не передавать: Грамматика"]').click();
+  assert.deepEqual(knows(page), ['Тема урока']);
+});
+
+test('a new stage starts with the lesson data ticked and a first block to add', async t => {
+  const page = await openEditor(t);
+  addStage(page);
+  const boxes = () => Object.fromEntries([...page.document.querySelectorAll('.new-stage__source')]
+    .map(item => [item.querySelector('strong').textContent, item.querySelector('input')]));
+  assert.deepEqual(Object.entries(boxes()).filter(([, box]) => box.checked).map(([name]) => name), ['Тема урока', 'Грамматика', 'Слова урока']);
+  assert.equal(page.document.getElementById('stage-knows').hidden, true);
+
+  // The box keeps the focus when the preview draws the stage anew.
+  const grammar = boxes()['Грамматика'];
+  grammar.focus();
+  grammar.click();
+  await page.settle();
+  assert.equal(boxes()['Грамматика'].checked, false);
+  assert.equal(page.document.activeElement, boxes()['Грамматика']);
+  assert.equal(page.panel.querySelectorAll('.template-context__line').length, 2);
+});
+
+test('a new creation field asked for from a stage goes into its context', async t => {
+  const page = await openEditor(t);
+  page.document.getElementById('stage-knows-add').click();
+  page.click(page.document.getElementById('source-picker'), 'Новое поле при создании…');
+  page.type(panelField(page, 'Название для ИИ'), 'Main character');
+  page.type(panelField(page, 'Подпись для учителя'), 'Главный герой');
+  page.panel.querySelector('form').dispatchEvent(new page.window.Event('submit', { cancelable: true }));
+  assert.deepEqual(knows(page), ['Тема урока', 'Главный герой']);
+});
+
+test('the hint adds what the blocks speak of, or goes away for good', async t => {
+  const page = await openEditor(t);
+  const hint = page.document.getElementById('stage-hint');
+  assert.deepEqual([hint.hidden, stageDots(page)], [true, []]);
+
+  const speakOfGrammar = async () => {
+    page.frame(GAME).click();
+    page.type(page.panel.querySelector('textarea[aria-label="Указания для ИИ"]'), 'Use the grammar of the lesson.');
+    await page.settle();
+  };
+  await speakOfGrammar();
+  assert.equal(hint.hidden, false);
+  assert.match(hint.textContent, /Задание использует грамматику урока, но ИИ её не получит/);
+  assert.deepEqual(stageDots(page), [3]);
+  // A guess does not stop saving.
+  assert.equal(page.document.getElementById('template-save').disabled, false);
+
+  page.click(hint, 'Добавить');
+  assert.deepEqual([hint.hidden, stageDots(page), knows(page)], [true, [], ['Тема урока', 'Грамматика']]);
+
+  page.document.querySelector('[aria-label="Не передавать: Грамматика"]').click();
+  page.click(hint, 'Так и нужно');
+  await page.settle();
+  assert.deepEqual([hint.hidden, stageDots(page), knows(page)], [true, [], ['Тема урока']]);
 });

@@ -100,7 +100,7 @@
   }
 
   const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
-  const quoted = names => names.map(name => `«${name}»`).join(', ');
+  const quoted = names => [...names].map(name => `«${name}»`).join(', ');
   const stageTitle = stage => stage.title || 'Без названия';
   // A duration being typed may be unfinished: the problems list explains it.
   const durationText = stage => (Number.isInteger(stage.durationMinutes) ? `${stage.durationMinutes} мин` : '— мин');
@@ -273,11 +273,22 @@
     return [`В контекст этапа добавится строка «${label}».`];
   }
 
-  // The choice of a source, under its chip. Choosing applies at once. An option is
-  // `{ title, notes, checked, disabled, choose }`.
+  // A menu under the chip or button that opens it.
   const sourcePicker = byId('source-picker');
   let pickerChip = null;
 
+  function showPicker(chip, label, ...content) {
+    sourcePicker.setAttribute('aria-label', label);
+    sourcePicker.replaceChildren(...content);
+    pickerChip?.removeAttribute('aria-expanded');
+    pickerChip = chip;
+    chip.setAttribute('aria-expanded', 'true');
+    sourcePicker.showPopover();
+    placeSourcePicker();
+  }
+
+  // The choice of a source, under its chip. Choosing applies at once. An option is
+  // `{ title, notes, checked, disabled, choose }`.
   function openPicker(chip, heading, options, foot) {
     const items = options.map(({ title, notes = [], checked, disabled = false, choose }) => {
       const item = el('label', `template-source-option${disabled ? ' template-source-option--disabled' : ''}`);
@@ -290,12 +301,7 @@
       item.append(radio, title, ...notes.map(note => el('small', '', note)));
       return item;
     });
-    sourcePicker.replaceChildren(el('h4', '', heading), ...items, el('p', 'template-source-picker__foot', foot));
-    pickerChip?.removeAttribute('aria-expanded');
-    pickerChip = chip;
-    chip.setAttribute('aria-expanded', 'true');
-    sourcePicker.showPopover();
-    placeSourcePicker();
+    showPicker(chip, 'Источник входа', el('h4', '', heading), ...items, el('p', 'template-source-picker__foot', foot));
     // On narrow screens selecting the block has just moved the panel under it: the page
     // settles on the next frame.
     window.requestAnimationFrame(placeSourcePicker);
@@ -704,6 +710,9 @@
     const components = new Map((lessonStage?.content || []).map(component => [component.id, component]));
     renderStageHeading();
     keepingPanelInPlace(() => {
+      renderStageKnows();
+      renderStageHint();
+      const focusedSource = document.activeElement?.dataset.source;
       const frames = stage.blocks.length > 0
         ? stage.blocks.map(block => blockFrame(block, components.get(block.id), components.get(answerKeyId(block.id))))
         : [emptyStageNote()];
@@ -722,6 +731,8 @@
       placeFrames(frames);
       markSelectedFrame();
       placePanel();
+      // A new stage's list is drawn anew: the box being ticked keeps the focus.
+      if (focusedSource) byId('template-blocks').querySelector(`[data-source="${focusedSource}"]`)?.focus({ preventScroll: true });
     });
     byId('template-add-block').hidden = !editable() || stage.blocks.length === 0;
     window.history.replaceState(null, '', `#${encodeURIComponent(stage.id)}`);
@@ -741,16 +752,185 @@
     }]);
   }
 
-  // A stage is left without blocks only while it is new: it cannot be saved like that.
+  // Before the first preview without problems a stage is taken to use the model.
+  const usesModel = stage => state.stageFacts[stage.id]?.usesModel ?? true;
+
+  // What a context line passes, as the strip above the blocks and its menu name it. Texts
+  // of one stage differ only by their names, English as in the prompt.
+  function sourceText({ source, name }) {
+    const { definition } = state.template;
+    if (source === 'input') return { title: definition.inputs[name]?.label || name, place: null };
+    const producer = Edits.variableProducers(definition).get(name);
+    if (!producer) return { title: name, place: null };
+    const type = Edits.producerType(producer, state.controls);
+    const titles = { vocabulary: 'Слова урока', text: Edits.defaultContextLabel(name) };
+    return { title: titles[type] || capitalize(typeLabel(type)), place: stageTitle(producer.stage) };
+  }
+
+  // «ИИ знает»: what the model is told before it writes the stage. The labels it reads
+  // are renamed in the stage's panel. A new stage has the list with boxes instead.
+  function renderStageKnows() {
+    const stage = currentStage();
+    byId('stage-knows').hidden = stage.blocks.length === 0 || !usesModel(stage);
+    byId('stage-knows-add').hidden = !editable();
+    const inUse = Edits.contextVariablesInUse(state.template.definition, stage);
+    byId('stage-knows-list').replaceChildren(...Edits.contextLines(stage).map((line, index) => {
+      const { title, place } = line.source ? sourceText(line) : { title: line.label, place: null };
+      const item = el('li', 'stage-knows__item');
+      item.title = `В запросе: «${line.label}»`;
+      item.append(el('span', '', title));
+      if (place) item.append(el('small', '', place));
+      if (!editable()) return item;
+      if (line.source === 'var' && inUse.has(line.name)) {
+        item.title += '. Эти данные читают блоки этапа';
+        return item;
+      }
+      const remove = button('stage-knows__remove', '×', () => {
+        change(() => Edits.removeContextLine(stage, index));
+        byId('stage-knows-add').focus({ preventScroll: true });
+      });
+      remove.setAttribute('aria-label', `Не передавать: ${title}`);
+      item.append(remove);
+      return item;
+    }));
+  }
+
+  // «+ Данные урока»: what the context does not pass yet, and a new creation field.
+  function openKnowsMenu() {
+    const stage = currentStage();
+    const sources = Edits.contextSources(state.template.definition, stage).filter(({ passed }) => !passed);
+    const option = item => {
+      const { title, place } = sourceText(item);
+      const control = button('stage-knows-option', title, () => {
+        sourcePicker.hidePopover();
+        change(() => Edits.addContextLine(stage, item.source, item.name));
+        byId('stage-knows-add').focus({ preventScroll: true });
+      });
+      if (place) control.append(el('small', '', `Из этапа «${place}»`));
+      return control;
+    };
+    const group = (heading, source) => {
+      const options = sources.filter(item => item.source === source).map(option);
+      return options.length > 0 ? [el('h4', '', heading), ...options] : [];
+    };
+    const create = button('stage-knows-option stage-knows-option--new', 'Новое поле при создании…', () => {
+      sourcePicker.hidePopover();
+      selectNewInput(stage.id);
+    });
+    showPicker(byId('stage-knows-add'), 'Данные урока для ИИ', ...group('Поля при создании', 'input'), ...group('Из других этапов', 'var'), create);
+    sourcePicker.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  // A stage is left without blocks only while it is new: it cannot be saved like that. It
+  // starts with what the model should know, then the first block.
   function emptyStageNote() {
-    const note = el('div', 'template-empty-stage');
-    const text = el('p', '', editable()
-      ? 'Добавьте первый из каталога. Пустой этап не сохранить.'
-      : 'Пустой этап не сохранить: добавьте в него блок или удалите этап.');
-    text.prepend(el('strong', '', 'В этапе пока нет блоков'));
-    note.append(text);
-    if (editable()) note.append(button('template-add-block template-add-block--first', '+ Блок', openCatalog));
+    if (!editable()) {
+      const note = el('div', 'template-empty-stage');
+      const text = el('p', '', 'Пустой этап не сохранить: добавьте в него блок или удалите этап.');
+      text.prepend(el('strong', '', 'В этапе пока нет блоков'));
+      note.append(text);
+      return note;
+    }
+    const stage = currentStage();
+    const list = el('div', 'new-stage__sources');
+    list.append(...Edits.contextSources(state.template.definition, stage).map(item => {
+      const { title, place } = sourceText(item);
+      const reference = `$${item.source}.${item.name}`;
+      const box = el('input');
+      Object.assign(box, { type: 'checkbox', checked: item.passed });
+      box.dataset.source = reference;
+      box.addEventListener('change', () => {
+        edit(() => {
+          if (box.checked) Edits.addContextLine(stage, item.source, item.name);
+          else Edits.removeContextLine(stage, Edits.contextLines(stage).findIndex(line => line.reference === reference));
+        });
+        renderPanel();
+      });
+      const text = el('span');
+      text.append(el('strong', '', title), el('small', '', place ? `Из этапа «${place}»` : 'Поле при создании'));
+      const option = el('label', 'new-stage__source');
+      option.append(box, text);
+      return option;
+    }));
+    const step = (title, hint, ...content) => {
+      const section = el('section');
+      section.append(el('h2', '', title), el('p', '', hint), ...content);
+      return section;
+    };
+    const note = el('div', 'new-stage');
+    note.append(
+      step(
+        '1. Что ИИ должен знать об уроке',
+        'По этим данным он напишет задания этапа. Потом набор можно изменить.',
+        list,
+        button('template-link', '+ Новое поле при создании', () => selectNewInput(stage.id)),
+      ),
+      step(
+        '2. Добавьте первый блок',
+        'Пустой этап не сохранить.',
+        button('template-add-block template-add-block--first', '+ Блок', openCatalog),
+      ),
+    );
     return note;
+  }
+
+  // The hint about what the blocks speak of and the model is not told. It is a guess from
+  // the words of the instructions, so it can be put away, and saving goes on with it. What
+  // was put away is remembered by this browser, until other blocks speak of it.
+  const HINTS_KEY = 'template-hints-off';
+
+  function hintsOff() {
+    try {
+      return JSON.parse(window.localStorage.getItem(HINTS_KEY)) || [];
+    } catch {
+      return [];
+    }
+  }
+
+  const hintId = (stage, { kind, blocks }) => [state.template.id, stage.id, kind, ...blocks].join(' ');
+
+  function stageHints(stage) {
+    if (!editable()) return [];
+    const missing = Edits.missingLessonData(state.template.definition, stage, state.controls);
+    if (missing.length === 0) return [];
+    const off = hintsOff();
+    return missing.filter(item => !off.includes(hintId(stage, item)));
+  }
+
+  function putHintsAway(stage, hints) {
+    try {
+      window.localStorage.setItem(HINTS_KEY, JSON.stringify([...hintsOff(), ...hints.map(item => hintId(stage, item))]));
+    } catch {
+      // Without storage the hint stays.
+    }
+    renderOutline();
+    renderStage();
+  }
+
+  function renderStageHint() {
+    const stage = currentStage();
+    const hints = stageHints(stage);
+    const box = byId('stage-hint');
+    box.hidden = hints.length === 0;
+    if (hints.length === 0) return;
+    const both = hints.length > 1;
+    const what = both ? 'грамматику и слова урока' : { grammar: 'грамматику урока', vocabulary: 'слова урока' }[hints[0].kind];
+    const them = !both && hints[0].kind === 'grammar' ? 'её' : 'их';
+    const ids = new Set(hints.flatMap(item => item.blocks));
+    const text = el('p');
+    text.append(
+      el('strong', '', `${ids.size > 1 ? 'Задания используют' : 'Задание использует'} ${what}, но ИИ ${them} не получит.`),
+      el('span', '', quoted(new Set(Edits.flattenBlocks(stage.blocks).filter(block => ids.has(block.id)).map(blockName)))),
+    );
+    const actions = el('div', 'stage-hint__actions');
+    actions.append(
+      button('stage-hint__fix', both ? 'Добавить оба' : 'Добавить', () => {
+        change(() => hints.forEach(({ source, name }) => Edits.addContextLine(stage, source, name)));
+        showToast(`ИИ получит ${what}`);
+      }),
+      button('stage-hint__skip', 'Так и нужно', () => putHintsAway(stage, hints)),
+    );
+    box.replaceChildren(text, actions);
   }
 
   // Frames are put in place one by one, so a frame that stays where it was is never taken
@@ -852,7 +1032,7 @@
   function addStage() {
     if (!mayLeaveStage()) return;
     change(({ definition }) => {
-      Edits.addStage(definition, state.stageIndex);
+      Edits.addStage(definition, state.stageIndex, state.controls);
       state.stageIndex += 1;
       state.selection = { kind: 'stage' };
     });
@@ -865,9 +1045,10 @@
   const selectTemplate = () => openSettings({ kind: 'template' });
   const selectInput = name => openSettings({ kind: 'input', name });
 
-  // The new field's title and label live in the selection until the field is added.
-  function selectNewInput() {
-    openSettings({ kind: 'newInput', title: '', label: '' });
+  // The new field's title and label live in the selection until the field is added. Asked
+  // for from a stage, the field goes into its context at once.
+  function selectNewInput(stageId = null) {
+    openSettings({ kind: 'newInput', title: '', label: '', stage: stageId });
     panel.querySelector('input')?.focus({ preventScroll: true });
   }
 
@@ -1348,7 +1529,7 @@
     const rows = [];
     if (readers.stages.length === 0) {
       rows.push(el('p', 'template-panel__hint', editable()
-        ? 'Пока не читает ни один этап. Чтобы ИИ получил поле, добавьте его в контекст этапа: «+ Строка» в панели этапа.'
+        ? 'Пока не читает ни один этап. Чтобы ИИ получил поле, откройте этап и нажмите «+ Данные урока» над блоками.'
         : 'Пока не читает ни один этап.'));
     } else {
       const stages = el('div', 'template-readers');
@@ -1484,11 +1665,14 @@
   // «+ Поле»: the title for the AI names the field, the label is what the teacher sees.
   function newInputPanel() {
     const draft = state.selection;
+    const stage = draft.stage && stageById(draft.stage);
     const problemOf = () => Edits.newInputProblem(state.template.definition, draft.title);
     const header = el('header', 'template-panel__header');
     header.append(
       el('h2', '', 'Новое поле'),
-      el('p', '', 'Его заполнит учитель в «Новом уроке», а ИИ получит в контексте этапов, куда вы его добавите.'),
+      el('p', '', stage
+        ? `Его заполнит учитель в «Новом уроке», а ИИ получит на этапе «${stageTitle(stage)}».`
+        : 'Его заполнит учитель в «Новом уроке», а ИИ получит на этапах, куда вы его добавите.'),
     );
 
     const titleError = fieldError('', true);
@@ -1551,7 +1735,9 @@
         labelInput.focus();
       } else {
         change(template => {
-          state.selection = { kind: 'input', name: Edits.addInput(template.definition, draft.title, draft.label) };
+          const name = Edits.addInput(template.definition, draft.title, draft.label);
+          if (stage) Edits.addContextLine(stage, 'input', name);
+          state.selection = { kind: 'input', name };
         });
       }
     });
@@ -2033,55 +2219,23 @@
     return item;
   }
 
-  // «+ Строка»: a field or another stage's value the context does not pass yet.
-  function contextAdder(stage, producers) {
-    const { definition } = state.template;
-    const taken = new Set(Edits.contextLines(stage).map(line => line.reference));
-    const inputs = el('optgroup');
-    inputs.label = 'Поля при создании';
-    for (const [name, input] of Object.entries(definition.inputs)) {
-      if (!taken.has(`$input.${name}`)) inputs.append(new Option(input.label, `input.${name}`));
-    }
-    const variables = el('optgroup');
-    variables.label = 'Другие этапы';
-    for (const [name, producer] of producers) {
-      if (producer.stage === stage || taken.has(`$var.${name}`)) continue;
-      const type = Edits.producerType(producer, state.controls);
-      variables.append(new Option(`${capitalize(typeLabel(type))} · ${stageTitle(producer.stage)}`, `var.${name}`));
-    }
-    const groups = [inputs, variables].filter(group => group.children.length > 0);
-    if (groups.length === 0) return null;
-
-    const select = el('select', 'template-field__input template-context__add');
-    select.setAttribute('aria-label', 'Добавить строку');
-    select.append(new Option('+ Строка', '', true, true), ...groups);
-    select.options[0].disabled = true;
-    select.addEventListener('change', () => {
-      const [source, name] = select.value.split('.');
-      change(() => Edits.addContextLine(stage, source, name));
-      const added = panel.querySelectorAll('.template-context__line .template-field__input');
-      added[added.length - 1]?.select();
-    });
-    return select;
-  }
-
-  // A stage without the model shows its context only for the lesson variables its blocks
-  // put in their texts: nothing else there reaches the lesson.
-  function contextSection(stage, { usesModel = true } = {}) {
+  // The labels of what the strip above the blocks passes. A stage without the model has no
+  // strip: of its context only the lesson variables its blocks put in their texts reach the
+  // lesson, and the other lines can be taken away here.
+  function contextSection(stage) {
     const { definition } = state.template;
     const producers = Edits.variableProducers(definition);
     const scope = { producers, inUse: Edits.contextVariablesInUse(definition, stage) };
     const list = el('ul', 'template-context');
     list.append(...Edits.contextLines(stage).map((line, index) => contextLine(stage, line, index, scope)));
-    if (!usesModel) {
-      return panelSection('Контекст', el('p', 'template-panel__hint', 'Этап ждёт переменные урока, которые его блоки подставляют в текст.'), list);
+    if (!usesModel(stage)) {
+      return panelSection('Контекст', el('p', 'template-panel__hint', 'Строки, которые не читают блоки этапа, можно убрать.'), list);
     }
     return panelSection(
       'Контекст',
-      el('p', 'template-panel__hint', 'Что ИИ получает перед заданием этапа. Подписи — по-английски, как в запросе.'),
+      el('p', 'template-panel__hint', 'Подписи, под которыми ИИ получает данные этапа, — по-английски, как в запросе. Добавить данные можно над блоками.'),
       ...profileRows(),
       list,
-      ...[contextAdder(stage, producers)].filter(Boolean),
     );
   }
 
@@ -2138,7 +2292,7 @@
     return panelSection('Указания для ИИ', head, input);
   }
 
-  function readOnlyStagePanel(stage, { usesModel, readsVariables }) {
+  function readOnlyStagePanel(stage, readsVariables) {
     const icon = el('span', 'template-icon template-icon--shown');
     icon.append(stageIcon(iconName(stage.icon)));
     const settings = el('section', 'template-panel__section');
@@ -2149,12 +2303,12 @@
       settingRow('Иконка', icon),
     );
     const sections = [settings];
-    if (!usesModel && !readsVariables) return sections;
-    if (usesModel) sections.push(panelSection('Указания для ИИ', el('p', 'template-instructions', stage.instructions || '—')));
+    if (!usesModel(stage) && !readsVariables) return sections;
+    if (usesModel(stage)) sections.push(panelSection('Указания для ИИ', el('p', 'template-instructions', stage.instructions || '—')));
     const producers = Edits.variableProducers(state.template.definition);
     sections.push(panelSection(
       'Контекст',
-      ...(usesModel ? profileRows() : []),
+      ...(usesModel(stage) ? profileRows() : []),
       ...Edits.contextLines(stage).map(line => settingRow(line.label, contextSource(line, producers))),
     ));
     return [...sections, answerFieldsSection(stage)].filter(Boolean);
@@ -2163,18 +2317,16 @@
   function stagePanel() {
     const stage = currentStage();
     const facts = state.stageFacts[stage.id];
-    // Before the first preview without problems the stage is taken to use the model.
-    const usesModel = facts?.usesModel ?? true;
     // A stage without the model still waits for the lesson variables its blocks show.
     const readsVariables = Edits.contextVariablesInUse(state.template.definition, stage).size > 0;
     const header = el('header', 'template-panel__header');
     header.append(el('h2', '', `Этап ${state.stageIndex + 1}`));
-    if (!usesModel) {
+    if (!usesModel(stage)) {
       header.append(el('p', '', readsVariables
         ? 'Собирается без ИИ: указания ему не нужны, а из контекста в блоки приходят переменные урока.'
         : 'Собирается без ИИ: указания и контекст ему не нужны.'));
     }
-    if (!editable()) return [header, ...readOnlyStagePanel(stage, { usesModel, readsVariables })];
+    if (!editable()) return [header, ...readOnlyStagePanel(stage, readsVariables)];
     header.append(...orderButtons(state.stageIndex, state.template.definition.stages.length, reorderStage));
 
     const titleHint = fieldError('Без названия этап не сохранить.', Boolean(stage.title));
@@ -2209,14 +2361,14 @@
     const duration = fieldGroup('label', 'Длительность, мин', durationInput, durationHint);
 
     const sections = [header, title, subtitle, duration, fieldGroup('div', 'Иконка', iconPicker(stage))];
-    if (usesModel) {
+    if (usesModel(stage)) {
       sections.push(instructionsSection({
         text: stage.instructions || '',
         fallback: facts?.defaultInstructions,
         apply: text => setOptional(stage, 'instructions', text),
       }), contextSection(stage), ...[answerFieldsSection(stage)].filter(Boolean));
-    } else if (readsVariables) {
-      sections.push(contextSection(stage, { usesModel }));
+    } else if (stage.context) {
+      sections.push(contextSection(stage));
     }
     sections.push(deleteSection('Удалить этап', { stage: stage.id }));
     return sections;
@@ -2582,6 +2734,19 @@
     if (anchor && anchor.nextElementSibling !== panel) anchor.after(panel);
   }
 
+  // The duration in the stage list, with a dot while the stage has a hint.
+  function stageDuration(stage) {
+    const duration = el('span', 'lesson-stage__duration', durationText(stage));
+    if (stageHints(stage).length > 0) {
+      const dot = el('span', 'template-stage-dot');
+      dot.setAttribute('role', 'img');
+      dot.setAttribute('aria-label', 'ИИ не получит часть данных');
+      dot.title = 'ИИ не получит часть данных';
+      duration.prepend(dot);
+    }
+    return duration;
+  }
+
   function renderOutline() {
     const { definition } = state.template;
     byId('template-inputs').replaceChildren(...Object.entries(definition.inputs).map(([name, input]) => {
@@ -2609,7 +2774,7 @@
         icon,
         el('span', 'lesson-stage__number', String(index + 1)),
         el('span', 'lesson-stage__title', stageTitle(stage)),
-        el('span', 'lesson-stage__duration', durationText(stage)),
+        stageDuration(stage),
       );
       return item;
     }));
@@ -2846,7 +3011,8 @@
 
   byId('template-copy').addEventListener('click', copyTemplate);
   byId('template-title').addEventListener('click', selectTemplate);
-  byId('template-add-input').addEventListener('click', selectNewInput);
+  byId('template-add-input').addEventListener('click', () => selectNewInput());
+  byId('stage-knows-add').addEventListener('click', openKnowsMenu);
   byId('template-add-stage').addEventListener('click', addStage);
   byId('template-add-block').addEventListener('click', openCatalog);
   byId('catalog-add').addEventListener('click', addFromCatalog);

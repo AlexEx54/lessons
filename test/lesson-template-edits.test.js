@@ -138,17 +138,18 @@ const controls = new Map(describeControls().controls.map(control => [control.typ
 test('a new stage goes after the given one and is the only problem until it gets a block', () => {
   const definition = templateTwo();
   const second = definition.stages[1].id;
-  const added = Edits.addStage(definition, 1);
+  const added = Edits.addStage(definition, 1, controls);
   assert.equal(definition.stages[2], added);
   assert.deepEqual(added, {
     id: 'new-stage',
     title: 'New Stage',
     durationMinutes: 5,
     icon: 'sparkles',
-    context: { Topic: '$input.topic' },
+    // The vocabulary comes from a later stage here, so only the grammar joins the topic.
+    context: { Topic: '$input.topic', 'Grammar topic': '$input.grammarTopic' },
     blocks: [],
   });
-  assert.equal(Edits.addStage(definition, 2).id, 'new-stage-2');
+  assert.equal(Edits.addStage(definition, 2, controls).id, 'new-stage-2');
   assert.equal(definition.stages[1].id, second);
 
   const { errors } = validateTemplate(definition, CONTROL_CATALOG);
@@ -159,6 +160,82 @@ test('a new stage goes after the given one and is the only problem until it gets
 
   const plan = Edits.deletionPlan(definition, { stage: 'new-stage' });
   assert.deepEqual([plan.blocks, plan.stages, plan.context], [[], ['new-stage'], []]);
+});
+
+test('a new stage is told the topic, the grammar and the nearest vocabulary of the lesson', () => {
+  const definition = templateTwo();
+  const last = Edits.addStage(definition, definition.stages.length - 1, controls);
+  assert.deepEqual(last.context, {
+    Topic: '$input.topic',
+    'Grammar topic': '$input.grammarTopic',
+    'Target vocabulary': '$var.targetVocabulary',
+  });
+
+  // A template without a grammar field passes what it has.
+  const five = structuredClone(require('../lib/templates/template-5.json'));
+  const homework = Edits.addStage(five, five.stages.length - 1, controls);
+  assert.deepEqual(Object.values(homework.context), ['$input.topic', '$var.targetVocabulary']);
+});
+
+test('context sources are the creation fields and the variables of other stages', () => {
+  const definition = templateTwo();
+  const sources = Edits.contextSources(definition, stage(definition, 'target-vocabulary'));
+  assert.deepEqual(sources, [
+    { source: 'input', name: 'topic', passed: true },
+    { source: 'input', name: 'warmUpTopic', passed: false },
+    { source: 'input', name: 'grammarTopic', passed: true },
+    { source: 'var', name: 'leadInGuesses', passed: true },
+  ]);
+});
+
+test('blocks that speak of the grammar or the words the stage is not told are found', () => {
+  const definition = templateTwo();
+  const homework = Edits.addStage(definition, definition.stages.length - 1, controls);
+  homework.context = { Topic: '$input.topic' };
+  const missing = () => Edits.missingLessonData(definition, homework, controls);
+  const add = type => Edits.addBlock(definition, homework, controls.get(type), controls).block;
+  assert.deepEqual(missing(), []);
+
+  // Words of the block's own instructions, of the default ones and of the control's rules.
+  const words = add('fillInBlanks');
+  assert.deepEqual(missing(), []);
+  words.instructions = 'Choose useful words connected to the target vocabulary of the lesson.';
+  const sentences = add('sentenceBuilder');
+  const mistakes = add('sentenceCorrection');
+  assert.deepEqual(missing(), [
+    { kind: 'grammar', source: 'input', name: 'grammarTopic', blocks: [sentences.id, mistakes.id] },
+    { kind: 'vocabulary', source: 'var', name: 'targetVocabulary', blocks: [words.id] },
+  ]);
+
+  for (const { source, name } of missing()) Edits.addContextLine(homework, source, name);
+  assert.deepEqual(missing(), []);
+
+  // A stage that writes the vocabulary itself knows it.
+  homework.context = { Topic: '$input.topic', 'Grammar topic': '$input.grammarTopic' };
+  assert.deepEqual(missing().map(item => item.kind), ['vocabulary']);
+  add('vocabularyList');
+  assert.deepEqual(missing(), []);
+});
+
+test('a field for the AI counts, in a note to the teacher too', () => {
+  const definition = templateTwo();
+  const homework = Edits.addStage(definition, definition.stages.length - 1, controls);
+  homework.context = { Topic: '$input.topic' };
+  const slots = { script: { rule: 'A short talk with the grammar of the lesson.' } };
+  homework.blocks.push({ id: 'plain', kind: 'static', component: { type: 'teacherNote', text: 'Revise the grammar.' } });
+  assert.deepEqual(Edits.missingLessonData(definition, homework, controls), []);
+  homework.blocks.push({ id: 'note', kind: 'static', component: { type: 'teacherNote', text: '{{script}}' }, slots });
+  homework.blocks.push({ id: 'audio', kind: 'static', component: { type: 'audioPlayer', transcript: '{{script}}' }, slots });
+  assert.deepEqual(Edits.missingLessonData(definition, homework, controls).map(item => item.blocks), [['note', 'audio']]);
+});
+
+test('no stage of a system template asks for what it is not told', () => {
+  for (const number of [1, 2, 3, 4, 5]) {
+    const definition = structuredClone(require(`../lib/templates/template-${number}.json`));
+    for (const item of definition.stages) {
+      assert.deepEqual(Edits.missingLessonData(definition, item, controls), [], `template ${number}, ${item.id}`);
+    }
+  }
 });
 
 const { STATIC_BLOCKS } = require('../assets/lesson-template-statics.js');
