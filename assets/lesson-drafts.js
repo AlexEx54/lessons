@@ -32,6 +32,8 @@
   const generationLogDialog = generationLog?.querySelector('.generation-log__dialog');
   const generationLogTitle = document.getElementById('generation-log-title');
   const generationLogStatus = document.getElementById('generation-log-status');
+  const generationLogWishes = document.getElementById('generation-log-wishes');
+  const generationLogWishesText = document.getElementById('generation-log-wishes-text');
   const generationLogReasoning = document.getElementById('generation-log-reasoning');
   const generationLogOutput = document.getElementById('generation-log-output');
   let pollTimer = null;
@@ -225,6 +227,8 @@
     generationLog.hidden = false;
     document.body.classList.add('generation-log-open');
     generationLogTitle.textContent = draft.topic;
+    generationLogWishes.hidden = !draft.wishes;
+    generationLogWishesText.textContent = draft.wishes || '';
     generationLogReasoning.textContent = 'Ожидаем данные…';
     generationLogOutput.textContent = 'Ожидаем результат…';
     setGenerationStatus(draft.status === 'generating' ? 'Подключаемся к генерации…' : 'Загружаем сохранённый журнал…');

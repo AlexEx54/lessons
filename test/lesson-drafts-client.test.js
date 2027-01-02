@@ -20,6 +20,7 @@ function draft(topic, fields = {}) {
 
 async function openDrafts(t, drafts) {
   const { window } = new JSDOM(html, { runScripts: 'outside-only' });
+  window.EventSource = class { addEventListener() {} close() {} };
   t.after(() => {
     window.dispatchEvent(new window.Event('pagehide'));
     window.close();
@@ -32,6 +33,8 @@ async function openDrafts(t, drafts) {
   return {
     texts,
     choose: filter => document.querySelector(`[data-filter="${filter}"]`).click(),
+    openLog: topic => document.querySelector(`[aria-label="Открыть журнал генерации урока «${topic}»"]`).click(),
+    wishes: () => (document.getElementById('generation-log-wishes').hidden ? null : document.getElementById('generation-log-wishes-text').textContent),
     emptyTitle: () => (document.getElementById('draft-empty').hidden ? null : document.getElementById('draft-empty-title').textContent),
   };
 }
@@ -78,4 +81,16 @@ test('an empty list explains why it is empty', async t => {
   const nothingPublished = await openDrafts(t, [draft('new')]);
   nothingPublished.choose('library');
   assert.equal(nothingPublished.emptyTitle(), 'В библиотеке пока нет ваших уроков');
+});
+
+test('the generation log shows what the teacher asked for, when they asked', async t => {
+  const generation = { mode: 'ai', model: 'google/gemini-3.7-flash', status: 'completed', costUsd: 0.1 };
+  const page = await openDrafts(t, [
+    draft('asked', { generation, wishes: 'Слова: kettle\n<b>Аниме</b>' }),
+    draft('plain', { generation, wishes: '' }),
+  ]);
+  page.openLog('asked');
+  assert.equal(page.wishes(), 'Слова: kettle\n<b>Аниме</b>');
+  page.openLog('plain');
+  assert.equal(page.wishes(), null);
 });

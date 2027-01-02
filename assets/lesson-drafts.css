@@ -351,6 +351,23 @@ body.generation-log-open { overflow: hidden; }
 .generation-log__status[data-state="completed"] { color: #197044; background: #e5f8ed; }
 .generation-log__status[data-state="failed"] { color: #94323a; background: #fff0f1; }
 
+.generation-log__wishes {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #e5e1f2;
+  border-radius: 13px;
+}
+.generation-log__wishes h3 { margin-bottom: 6px; color: #5d3bcf; font-size: 13px; }
+.generation-log__wishes p {
+  max-height: 130px;
+  overflow: auto;
+  color: #343149;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .generation-log__panels {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

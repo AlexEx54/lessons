@@ -155,7 +155,14 @@ test('an open block editor without changes stays while the panel is edited', asy
   assert.equal(page.frame(GAME).querySelector('.describe-and-guess__steps li').textContent, 'Pick a word.');
 });
 
-const knows = page => [...page.document.querySelectorAll('#stage-knows-list li > span')].map(item => item.textContent);
+// What the template passes; the teacher's wishes always close the list and cannot be taken away.
+const knows = page => {
+  const items = [...page.document.querySelectorAll('#stage-knows-list li')];
+  const wishes = items.pop();
+  assert.equal(wishes.textContent, 'Пожелания учителя');
+  assert.equal(wishes.querySelector('button'), null);
+  return items.map(item => item.querySelector('span').textContent);
+};
 const addStage = page => page.document.getElementById('template-add-stage').click();
 const stageDots = page => [...page.document.getElementById('template-stages').children]
   .map((item, index) => (item.querySelector('.template-stage-dot') ? index + 1 : null)).filter(Boolean);

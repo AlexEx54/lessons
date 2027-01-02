@@ -27,6 +27,7 @@
   const newLessonModal = document.getElementById('new-lesson-modal');
   const newLessonDialog = newLessonModal?.querySelector('.new-lesson-dialog');
   const newLessonInputs = newLessonModal?.querySelector('[data-new-lesson-inputs]');
+  const newLessonWishes = document.getElementById('new-lesson-wishes');
   const newLessonSynthetic = document.getElementById('new-lesson-synthetic');
   const createLessonDraftButton = newLessonModal?.querySelector('[data-create-lesson-draft]');
   const newLessonSelects = newLessonModal
@@ -328,6 +329,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           inputs: Object.fromEntries(fields.map(field => [field.name, field.value.trim()])),
+          wishes: newLessonWishes && !newLessonWishes.disabled ? newLessonWishes.value.trim() : '',
           ageGroup,
           level,
           template: template.id,
@@ -347,7 +349,7 @@
 
   function keepFocusInsideNewLessonModal(event) {
     if (event.key !== 'Tab' || !newLessonModal?.classList.contains('new-lesson-modal--visible')) return;
-    const focusable = [...newLessonDialog.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"])')]
+    const focusable = [...newLessonDialog.querySelectorAll('button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"])')]
       .filter(el => !el.classList.contains('new-lesson-select__option'));
     const first = focusable[0];
     const last = focusable.at(-1);
@@ -488,6 +490,8 @@
   newLessonInputs?.addEventListener('input', event => {
     newLessonInputValues.set(event.target.name, event.target.value);
   });
+  // A synthetic lesson is built without the model: nobody would read the wishes.
+  newLessonSynthetic?.addEventListener('change', () => { newLessonWishes.disabled = newLessonSynthetic.checked; });
   createLessonDraftButton?.addEventListener('click', createLessonDraft);
   document.addEventListener('click', event => {
     if (!headerMenus.some(([, menu]) => menu.contains(event.target))) closeHeaderMenus();

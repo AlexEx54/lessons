@@ -792,7 +792,15 @@
       remove.setAttribute('aria-label', `Не передавать: ${title}`);
       item.append(remove);
       return item;
-    }));
+    }), wishesItem());
+  }
+
+  // «Пожелания к уроку» go to every stage of any template, so there is nothing to remove.
+  function wishesItem() {
+    const item = el('li', 'stage-knows__item stage-knows__item--always');
+    item.title = 'Поле «Пожелания к уроку» в окне «Новый урок». Уходит в каждый запрос, если учитель его заполнил';
+    item.append(el('span', '', 'Пожелания учителя'));
+    return item;
   }
 
   // «+ Данные урока»: what the context does not pass yet, and a new creation field.
@@ -2239,9 +2247,11 @@
     );
   }
 
-  // The learner profile goes to the model with every stage; the template does not set it.
-  const profileRows = () => state.learnerProfile
-    .map(label => settingRow(label, el('small', '', 'Профиль ученика · в каждом запросе')));
+  // What goes to the model with every stage; the template does not set it.
+  const profileRows = () => [
+    ...state.learnerProfile.map(label => settingRow(label, el('small', '', 'Профиль ученика · в каждом запросе'))),
+    settingRow('Пожелания учителя', el('small', '', 'В каждом запросе, если заполнены')),
+  ];
 
   // The fields the model fills in its answer for the stage. The instructions of the
   // stage and of its blocks may refer to them by name.

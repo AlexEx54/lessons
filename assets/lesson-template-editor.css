@@ -260,6 +260,7 @@
   font-size: 12px;
   font-weight: 650;
 }
+.stage-knows__item--always { border-color: #e1e2ea; color: #5d6278; }
 .stage-knows__item:has(button) { padding-right: 3px; }
 .stage-knows__item small { color: #6f748b; font-size: 11px; font-weight: 500; }
 .stage-knows__remove { flex: none; width: 26px; height: 26px; margin-left: -3px; border-radius: 50%; color: #6f748b; background: none; font-size: 15px; line-height: 1; }
